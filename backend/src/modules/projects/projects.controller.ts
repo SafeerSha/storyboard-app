@@ -1,0 +1,211 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { AllowedActors, CurrentActor } from '../../common/decorators/auth.decorators.js';
+import type { AuthActor } from '../../common/auth/auth.types.js';
+import {
+  AddProjectTeamMemberDto,
+  CreateProjectDto,
+  CreateProjectMeetingDto,
+  CreateProjectNoteDto,
+  ShareMeetingDto,
+  UpdateProjectDto,
+  UpdateProjectMeetingDto,
+  UpdateProjectNoteDto,
+} from './projects.dto.js';
+import { ProjectsService } from './projects.service.js';
+
+@Controller('projects')
+export class ProjectsController {
+  constructor(private readonly projectsService: ProjectsService) {}
+
+  @Get()
+  list(@CurrentActor() actor: AuthActor) {
+    return this.projectsService.list(actor);
+  }
+
+  @Post()
+  @AllowedActors('freelancer', 'super_admin')
+  create(@Body() dto: CreateProjectDto, @CurrentActor() actor: AuthActor) {
+    return this.projectsService.create(dto, actor);
+  }
+
+  @Get(':id')
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.findOne(id, actor);
+  }
+
+  @Patch(':id')
+  @AllowedActors('freelancer', 'super_admin')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProjectDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.update(id, dto, actor);
+  }
+
+  @Delete(':id')
+  @AllowedActors('freelancer', 'super_admin')
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.remove(id, actor);
+  }
+
+  @Get(':id/assignees')
+  getAssignees(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.getAssignees(id, actor);
+  }
+
+  @Get(':id/feedback-counts')
+  getFeedbackCounts(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.getFeedbackCounts(id, actor);
+  }
+
+  @Get(':id/stories/options')
+  getStoryOptions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.getStoryOptions(id, actor);
+  }
+
+  @Get(':id/remuneration')
+  getProjectRemuneration(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.getProjectRemuneration(id, actor);
+  }
+
+  @Get(':id/team-members')
+  listTeamMembers(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.listTeamMembers(id, actor);
+  }
+
+  @Post(':id/team-members')
+  @AllowedActors('freelancer', 'super_admin')
+  addTeamMember(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AddProjectTeamMemberDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.addTeamMember(id, dto.teamUserId, actor);
+  }
+
+  @Delete(':id/team-members')
+  @AllowedActors('freelancer', 'super_admin')
+  removeTeamMember(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('teamUserId', ParseUUIDPipe) teamUserId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.removeTeamMember(id, teamUserId, actor);
+  }
+
+  @Get(':id/notes')
+  listNotes(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.listNotes(id, actor);
+  }
+
+  @Post(':id/notes')
+  createNote(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateProjectNoteDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.createNote(id, dto, actor);
+  }
+
+  @Patch(':id/notes/:noteId')
+  updateNote(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @Body() dto: UpdateProjectNoteDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.updateNote(id, noteId, dto, actor);
+  }
+
+  @Delete(':id/notes/:noteId')
+  @AllowedActors('freelancer', 'super_admin')
+  deleteNote(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.deleteNote(id, noteId, actor);
+  }
+
+  @Get(':id/meetings')
+  listMeetings(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.listMeetings(id, actor);
+  }
+
+  @Post(':id/meetings')
+  createMeeting(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateProjectMeetingDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.createMeeting(id, dto, actor);
+  }
+
+  @Patch(':id/meetings/:meetingId')
+  updateMeeting(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+    @Body() dto: UpdateProjectMeetingDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.updateMeeting(id, meetingId, dto, actor);
+  }
+
+  @Delete(':id/meetings/:meetingId')
+  @AllowedActors('freelancer', 'super_admin')
+  deleteMeeting(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.deleteMeeting(id, meetingId, actor);
+  }
+
+  @Post(':id/meetings/:meetingId/share')
+  shareMeeting(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+    @Body() dto: ShareMeetingDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.shareMeeting(id, meetingId, dto, actor);
+  }
+}

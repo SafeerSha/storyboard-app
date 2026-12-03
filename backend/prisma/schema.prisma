@@ -1,0 +1,1064 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Identity, Auth & Audit
+// ============================================================================
+
+model FreelancerProfile {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String?
+  fullName     String?  @map("full_name")
+  email        String   @unique
+  passwordHash String?  @map("password_hash")
+  role         String   @default("freelancer") // 'super_admin' | 'freelancer'
+  status       String   @default("active")     // 'active' | 'disabled'
+  emailFrom    String?  @map("email_from")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  projects              Project[]
+  inboxItems            ProjectInboxItem[]
+  remunerationEstimates RemunerationEstimate[]
+  remunerations         Remuneration[]
+
+  @@map("freelancer_profiles")
+}
+
+model PasswordResetOtp {
+  id         String    @id @default(uuid()) @db.Uuid
+  email      String
+  otpHash    String    @map("otp_hash")
+  resetToken String?   @map("reset_token")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz
+  attempts   Int       @default(0)
+  isVerified Boolean   @default(false) @map("is_verified")
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([email, expiresAt], map: "idx_password_reset_otps_email_exp")
+  @@index([resetToken], map: "idx_password_reset_otps_token")
+  @@map("password_reset_otps")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  action     String
+  actorId    String   @map("actor_id")
+  actorType  String   @map("actor_type")
+  actorName  String?  @map("actor_name")
+  targetType String?  @map("target_type")
+  targetId   String?  @map("target_id")
+  details    Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([action], map: "idx_audit_logs_action")
+  @@index([createdAt], map: "idx_audit_logs_created_at")
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// Core Workspace: Projects, Epics, Stories, Revisions, Comments, Share Links
+// ============================================================================
+
+model Project {
+  id          String   @id @default(uuid()) @db.Uuid
+  ownerId     String?  @map("owner_id") @db.Uuid
+  name        String
+  description String?
+  status      String   @default("active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  owner                 FreelancerProfile?     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  epics                 Epic[]
+  stories               Story[]
+  shareLinks            ShareLink[]
+  clients               Client[]
+  teamUsers             TeamUser[]
+  projectTeamMembers    ProjectTeamMember[]
+  notes                 ProjectNote[]
+  meetings              ProjectMeeting[]
+  meetingEvents         ProjectMeetingEvent[]
+  tasks                 Task[]
+  recurringTasks        RecurringTask[]
+  convertedInboxItems   ProjectInboxItem[]
+  remunerationEstimates RemunerationEstimate[]
+  remunerations         Remuneration[]
+  botConversations      WorkspaceBotConversation[]
+
+  @@index([ownerId, createdAt(sort: Desc)], map: "idx_projects_owner_created")
+  @@index([status], map: "idx_projects_status")
+  @@map("projects")
+}
+
+model Epic {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  name        String
+  description String?
+  status      String   @default("active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  priority    String   @default("medium") // 'low' | 'medium' | 'high'
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  project                   Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stories                   Story[]
+  storyRevisions            StoryRevision[]
+  notes                     ProjectNote[]              @relation("EpicNotes")
+  convertedFromNotes        ProjectNote[]              @relation("ConvertedNoteEpic")
+  feedbackThreads           EpicFeedbackThread[]
+  remunerationStoryEstimates RemunerationStoryEstimate[]
+
+  @@index([projectId], map: "epics_project_id_idx")
+  @@index([projectId, sortOrder, createdAt], map: "idx_epics_project_sort")
+  @@index([priority], map: "idx_epics_priority")
+  @@index([projectId, priority], map: "idx_epics_project_priority")
+  @@index([createdById], map: "idx_epics_created_by")
+  @@map("epics")
+}
+
+model Story {
+  id                   String    @id @default(uuid()) @db.Uuid
+  projectId            String    @map("project_id") @db.Uuid
+  epicId               String?   @map("epic_id") @db.Uuid
+  rawRequirement       String?   @map("raw_requirement")
+  title                String
+  description          String    @default("")
+  acceptanceCriteria   Json      @default("[]") @map("acceptance_criteria")
+  assumptions          Json      @default("[]")
+  clarifications       Json      @default("[]")
+  status               String    @default("new")
+  featureBranch        String?   @map("feature_branch")
+  pullRequestUrl       String?   @map("pull_request_url")
+  createdById          String?   @map("created_by_id") @db.Uuid
+  teamReviewStatus     String    @default("pending") @map("team_review_status")
+  teamApprovedById     String?   @map("team_approved_by_id") @db.Uuid
+  teamApprovedByName   String?   @map("team_approved_by_name")
+  teamApprovedAt       DateTime? @map("team_approved_at") @db.Timestamptz
+  clientReviewStatus   String    @default("pending") @map("client_review_status")
+  clientApprovedById   String?   @map("client_approved_by_id") @db.Uuid
+  clientApprovedByName String?   @map("client_approved_by_name")
+  clientApprovedAt     DateTime? @map("client_approved_at") @db.Timestamptz
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  project                    Project                     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  epic                       Epic?                       @relation(fields: [epicId], references: [id], onDelete: SetNull)
+  teamApprovedBy             TeamUser?                   @relation("StoryTeamApprover", fields: [teamApprovedById], references: [id], onDelete: SetNull)
+  clientApprovedBy           Client?                     @relation("StoryClientApprover", fields: [clientApprovedById], references: [id], onDelete: SetNull)
+  comments                   StoryComment[]
+  revisions                  StoryRevision[]
+  feedbackThreads            StoryFeedbackThread[]
+  reviewers                  StoryReviewer[]
+  tasks                      Task[]
+  recurringTasks             RecurringTask[]
+  remunerationStoryEstimates RemunerationStoryEstimate[]
+
+  @@index([projectId, createdAt], map: "idx_stories_project_created")
+  @@index([projectId, status], map: "idx_stories_project_status")
+  @@index([epicId], map: "idx_stories_epic_id")
+  @@index([createdById], map: "idx_stories_created_by")
+  @@index([projectId, updatedAt(sort: Desc)], map: "stories_project_updated_at_idx")
+  @@map("stories")
+}
+
+model StoryComment {
+  id         String   @id @default(uuid()) @db.Uuid
+  storyId    String   @map("story_id") @db.Uuid
+  authorName String   @map("author_name")
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@index([storyId, createdAt], map: "idx_story_comments_story_created")
+  @@map("story_comments")
+}
+
+model StoryRevision {
+  id                 String   @id @default(uuid()) @db.Uuid
+  storyId            String   @map("story_id") @db.Uuid
+  revisionNumber     Int      @map("revision_number")
+  title              String
+  description        String?
+  epicId             String?  @map("epic_id") @db.Uuid
+  acceptanceCriteria Json?    @map("acceptance_criteria")
+  assumptions        Json?
+  clarifications     Json?
+  status             String
+  snapshot           Json?
+  createdBy          String?  @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  epic  Epic? @relation(fields: [epicId], references: [id], onDelete: SetNull)
+
+  @@index([storyId, revisionNumber(sort: Desc)], map: "idx_story_revisions_story_rev")
+  @@map("story_revisions")
+}
+
+model ShareLink {
+  id        String    @id @default(uuid()) @db.Uuid
+  projectId String    @map("project_id") @db.Uuid
+  token     String    @unique
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId], map: "idx_share_links_project_id")
+  @@map("share_links")
+}
+
+// ============================================================================
+// Feedback Threads (Stories & Epics)
+// ============================================================================
+
+model StoryFeedbackThread {
+  id            String   @id @default(uuid()) @db.Uuid
+  storyId       String   @map("story_id") @db.Uuid
+  sectionType   String   @map("section_type") // 'acceptance_criteria' | 'assumption' | 'clarification' | 'general'
+  itemId        String?  @map("item_id")
+  itemText      String?  @map("item_text")
+  status        String   @default("open")     // 'open' | 'resolved'
+  createdByType String   @map("created_by_type") // 'client' | 'freelancer' | 'team_user'
+  createdById   String   @map("created_by_id")
+  createdByName String   @map("created_by_name")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  story    Story                  @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  messages StoryFeedbackMessage[]
+
+  @@index([storyId], map: "idx_story_feedback_threads_story_id")
+  @@index([storyId, sectionType, itemId], map: "idx_story_feedback_threads_item")
+  @@index([storyId, status], map: "idx_story_feedback_threads_story_status")
+  @@map("story_feedback_threads")
+}
+
+model StoryFeedbackMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  threadId   String   @map("thread_id") @db.Uuid
+  authorType String   @map("author_type") // 'client' | 'freelancer' | 'team_user'
+  authorId   String   @map("author_id")
+  authorName String   @map("author_name")
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  thread StoryFeedbackThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId], map: "idx_story_feedback_messages_thread_id")
+  @@index([threadId, createdAt], map: "idx_story_feedback_messages_thread_created")
+  @@map("story_feedback_messages")
+}
+
+model EpicFeedbackThread {
+  id            String   @id @default(uuid()) @db.Uuid
+  epicId        String   @map("epic_id") @db.Uuid
+  status        String   @default("open")        // 'open' | 'resolved'
+  createdByType String   @map("created_by_type") // 'client' | 'admin' | 'team_user'
+  createdById   String   @map("created_by_id")
+  createdByName String   @map("created_by_name")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  epic     Epic                  @relation(fields: [epicId], references: [id], onDelete: Cascade)
+  messages EpicFeedbackMessage[]
+
+  @@index([epicId], map: "idx_epic_feedback_threads_epic_id")
+  @@map("epic_feedback_threads")
+}
+
+model EpicFeedbackMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  threadId   String   @map("thread_id") @db.Uuid
+  authorType String   @map("author_type") // 'client' | 'admin' | 'team_user'
+  authorId   String   @map("author_id")
+  authorName String   @map("author_name")
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  thread EpicFeedbackThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId], map: "idx_epic_feedback_messages_thread_id")
+  @@map("epic_feedback_messages")
+}
+
+// ============================================================================
+// Client & Team Portals
+// ============================================================================
+
+model Client {
+  id                String    @id @default(uuid()) @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  name              String
+  email             String?
+  loginId           String    @unique @map("login_id") @db.VarChar(6)
+  passwordHash      String    @map("password_hash")
+  status            String    @default("active") // 'active' | 'disabled'
+  isPasswordChanged Boolean   @default(false) @map("is_password_changed")
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  project         Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sessions        ClientSession[]
+  approvedStories Story[]         @relation("StoryClientApprover")
+
+  @@index([projectId], map: "idx_clients_project_id")
+  @@index([loginId, status], map: "idx_clients_login_status")
+  @@index([email], map: "idx_clients_email")
+  @@index([isPasswordChanged], map: "idx_clients_is_password_changed")
+  @@map("clients")
+}
+
+model ClientSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  clientId  String   @map("client_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash, expiresAt], map: "idx_client_sessions_token_expires")
+  @@map("client_sessions")
+}
+
+model TeamUser {
+  id           String   @id @default(uuid()) @db.Uuid
+  projectId    String?  @map("project_id") @db.Uuid
+  name         String
+  username     String   @unique
+  email        String?
+  role         String   @default("member")
+  passwordHash String   @map("password_hash")
+  status       String   @default("active") // 'active' | 'disabled'
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  project         Project?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sessions        TeamSession[]
+  projectMembers  ProjectTeamMember[]
+  storyReviewers  StoryReviewer[]
+  approvedStories Story[]             @relation("StoryTeamApprover")
+
+  @@index([projectId], map: "idx_team_users_project_id")
+  @@index([username], map: "idx_team_users_username")
+  @@index([email], map: "idx_team_users_email")
+  @@map("team_users")
+}
+
+model TeamSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  teamUserId String   @map("team_user_id") @db.Uuid
+  tokenHash  String   @unique @map("token_hash")
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  teamUser TeamUser @relation(fields: [teamUserId], references: [id], onDelete: Cascade)
+
+  @@index([tokenHash], map: "idx_team_sessions_token_hash")
+  @@index([teamUserId], map: "idx_team_sessions_team_user_id")
+  @@index([tokenHash, expiresAt], map: "idx_team_sessions_token_expires")
+  @@map("team_sessions")
+}
+
+model ProjectTeamMember {
+  id         String   @id @default(uuid()) @db.Uuid
+  projectId  String   @map("project_id") @db.Uuid
+  teamUserId String   @map("team_user_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz
+  assignedBy String?  @map("assigned_by") @db.Uuid
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  teamUser TeamUser @relation(fields: [teamUserId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, teamUserId], map: "uq_project_team_members")
+  @@index([projectId, teamUserId], map: "idx_project_team_members_project_user")
+  @@index([teamUserId, projectId], map: "idx_project_team_members_user_project")
+  @@map("project_team_members")
+}
+
+model StoryReviewer {
+  id         String   @id @default(uuid()) @db.Uuid
+  storyId    String   @map("story_id") @db.Uuid
+  teamUserId String   @map("team_user_id") @db.Uuid
+  assignedBy String?  @map("assigned_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  story    Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  teamUser TeamUser @relation(fields: [teamUserId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, teamUserId], map: "story_reviewers_story_user_unique")
+  @@index([storyId], map: "idx_story_reviewers_story_id")
+  @@index([teamUserId], map: "idx_story_reviewers_team_user_id")
+  @@index([teamUserId, createdAt(sort: Desc)], map: "idx_story_reviewers_team_user_created")
+  @@map("story_reviewers")
+}
+
+// ============================================================================
+// Notes, Meetings, Tasks
+// ============================================================================
+
+model ProjectNote {
+  id              String    @id @default(uuid()) @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  epicId          String?   @map("epic_id") @db.Uuid
+  title           String    @default("Untitled Note")
+  content         String    @default("")
+  tags            String[]  @default([])
+  status          String    @default("active") // 'active' | 'converted' | 'archived'
+  images          Json      @default("[]")
+  isClientVisible Boolean   @default(false) @map("is_client_visible")
+  convertedEpicId String?   @map("converted_epic_id") @db.Uuid
+  convertedAt     DateTime? @map("converted_at") @db.Timestamptz
+  createdById     String?   @map("created_by_id")
+  createdByName   String?   @map("created_by_name")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  project       Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  epic          Epic?   @relation("EpicNotes", fields: [epicId], references: [id], onDelete: Cascade)
+  convertedEpic Epic?   @relation("ConvertedNoteEpic", fields: [convertedEpicId], references: [id], onDelete: SetNull)
+
+  @@index([projectId], map: "idx_project_notes_project_id")
+  @@index([projectId, status], map: "idx_project_notes_status")
+  @@index([epicId], map: "idx_project_notes_epic_id")
+  @@index([projectId, isClientVisible], map: "idx_project_notes_client_visible")
+  @@index([createdAt(sort: Desc)], map: "idx_project_notes_created_at")
+  @@map("project_notes")
+}
+
+model ProjectMeeting {
+  id                 String    @id @default(uuid()) @db.Uuid
+  projectId          String    @map("project_id") @db.Uuid
+  title              String
+  agenda             String
+  meetingType        String    @map("meeting_type") // 'demo' | 'planning' | 'discussion'
+  platform           String                         // 'whatsapp_call' | 'teams' | 'google_meet' | 'zoom'
+  meetingUrl         String?   @map("meeting_url")
+  startAt            DateTime  @map("start_at") @db.Timestamptz
+  endAt              DateTime  @map("end_at") @db.Timestamptz
+  timezone           String    @default("UTC")
+  invitationMessage  String?   @map("invitation_message")
+  internalNote       String?   @map("internal_note")
+  status             String    @default("scheduled") // 'scheduled' | 'completed' | 'cancelled'
+  cancellationReason String?   @map("cancellation_reason")
+  lastSharedAt       DateTime? @map("last_shared_at") @db.Timestamptz
+  lastSharedChannel  String?   @map("last_shared_channel") // 'whatsapp' | 'email' | 'clipboard'
+  createdById        String    @map("created_by_id")
+  createdByName      String    @map("created_by_name")
+  createdByType      String    @default("freelancer") @map("created_by_type")
+  updatedById        String?   @map("updated_by_id")
+  updatedByName      String?   @map("updated_by_name")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  project Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  events  ProjectMeetingEvent[]
+
+  @@index([projectId], map: "idx_project_meetings_project_id")
+  @@index([startAt], map: "idx_project_meetings_start_at")
+  @@index([status], map: "idx_project_meetings_status")
+  @@map("project_meetings")
+}
+
+model ProjectMeetingEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  meetingId   String   @map("meeting_id") @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  action      String
+  actorId     String   @map("actor_id")
+  actorName   String   @map("actor_name")
+  actorType   String   @map("actor_type")
+  title       String
+  description String?
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  meeting ProjectMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  project Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId], map: "idx_project_meeting_events_meeting_id")
+  @@index([projectId], map: "idx_project_meeting_events_project_id")
+  @@index([createdAt], map: "idx_project_meeting_events_created_at")
+  @@map("project_meeting_events")
+}
+
+model Task {
+  id            String    @id @default(uuid()) @db.Uuid
+  projectId     String    @map("project_id") @db.Uuid
+  storyId       String?   @map("story_id") @db.Uuid
+  title         String
+  description   String    @default("")
+  status        String    @default("todo")   // 'todo' | 'in_progress' | 'in_review' | 'done'
+  priority      String    @default("medium") // 'low' | 'medium' | 'high' | 'urgent'
+  category      String?                      // 'frontend' | 'backend' | 'fullstack' | 'test'
+  dueDate       DateTime? @map("due_date") @db.Timestamptz
+  assigneeId    String?   @map("assignee_id") @db.Uuid
+  assigneeType  String?   @map("assignee_type")
+  assigneeName  String?   @map("assignee_name")
+  assigneeEmail String?   @map("assignee_email")
+  assignees     Json      @default("[]")
+  createdById   String?   @map("created_by_id") @db.Uuid
+  createdByType String?   @default("freelancer") @map("created_by_type")
+  createdByName String?   @map("created_by_name")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  story       Story?           @relation(fields: [storyId], references: [id], onDelete: SetNull)
+  notes       TaskNote[]
+  attachments TaskAttachment[]
+
+  @@index([projectId], map: "idx_tasks_project_id")
+  @@index([storyId], map: "idx_tasks_story_id")
+  @@index([status], map: "idx_tasks_status")
+  @@index([assigneeId], map: "idx_tasks_assignee_id")
+  @@index([dueDate], map: "idx_tasks_due_date")
+  @@index([category], map: "idx_tasks_category")
+  @@index([updatedAt(sort: Desc)], map: "idx_tasks_updated_at")
+  @@map("tasks")
+}
+
+model TaskNote {
+  id         String   @id @default(uuid()) @db.Uuid
+  taskId     String   @map("task_id") @db.Uuid
+  authorId   String?  @map("author_id") @db.Uuid
+  authorType String   @default("freelancer") @map("author_type")
+  authorName String   @map("author_name")
+  content    String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId], map: "idx_task_notes_task_id")
+  @@index([createdAt], map: "idx_task_notes_created_at")
+  @@map("task_notes")
+}
+
+model TaskAttachment {
+  id             String   @id @default(uuid()) @db.Uuid
+  taskId         String   @map("task_id") @db.Uuid
+  name           String
+  fileUrl        String   @map("file_url")
+  fileKey        String?  @map("file_key")
+  fileType       String?  @map("file_type")
+  fileSize       BigInt?  @map("file_size")
+  uploadedById   String?  @map("uploaded_by_id") @db.Uuid
+  uploadedByName String?  @map("uploaded_by_name")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId], map: "idx_task_attachments_task_id")
+  @@map("task_attachments")
+}
+
+model RecurringTask {
+  id             String    @id @default(uuid()) @db.Uuid
+  projectId      String    @map("project_id") @db.Uuid
+  storyId        String?   @map("story_id") @db.Uuid
+  title          String
+  description    String?
+  priority       String?   @default("medium") @db.VarChar(20)
+  category       String?   @db.VarChar(50)
+  cronExpression String    @map("cron_expression") @db.VarChar(100)
+  nextRunAt      DateTime? @map("next_run_at") @db.Timestamptz
+  lastRunAt      DateTime? @map("last_run_at") @db.Timestamptz
+  isActive       Boolean   @default(true) @map("is_active")
+  createdBy      String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  story   Story?  @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@index([projectId], map: "idx_recurring_tasks_project")
+  @@index([nextRunAt], map: "idx_recurring_tasks_next_run")
+  @@map("recurring_tasks")
+}
+
+// ============================================================================
+// Project Inbox & Collaboration
+// ============================================================================
+
+model ProjectInboxItem {
+  id                 String    @id @default(uuid()) @db.Uuid
+  ownerId            String    @map("owner_id") @db.Uuid
+  title              String
+  description        String    @default("")
+  type               String    @default("idea")
+  status             String    @default("inbox")
+  priority           String    @default("medium")
+  notes              String    @default("")
+  researchNotes      String    @default("") @map("research_notes")
+  convertedProjectId String?   @map("converted_project_id") @db.Uuid
+  convertedAt        DateTime? @map("converted_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  owner            FreelancerProfile          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  convertedProject Project?                   @relation(fields: [convertedProjectId], references: [id], onDelete: SetNull)
+  links            ProjectInboxLink[]
+  aiThreads        ProjectInboxAiThread[]
+  members          ProjectInboxMember[]
+  conversations    ProjectInboxConversation[]
+  insights         ProjectInboxInsight[]
+
+  @@index([ownerId], map: "idx_project_inbox_items_owner")
+  @@index([status], map: "idx_project_inbox_items_status")
+  @@index([updatedAt(sort: Desc)], map: "idx_project_inbox_items_updated")
+  @@map("project_inbox_items")
+}
+
+model ProjectInboxLink {
+  id          String   @id @default(uuid()) @db.Uuid
+  inboxItemId String   @map("inbox_item_id") @db.Uuid
+  title       String
+  url         String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  inboxItem ProjectInboxItem @relation(fields: [inboxItemId], references: [id], onDelete: Cascade)
+
+  @@index([inboxItemId], map: "idx_project_inbox_links_item")
+  @@map("project_inbox_links")
+}
+
+model ProjectInboxAiThread {
+  id          String   @id @default(uuid()) @db.Uuid
+  inboxItemId String   @map("inbox_item_id") @db.Uuid
+  title       String   @default("General Discussion")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  inboxItem ProjectInboxItem        @relation(fields: [inboxItemId], references: [id], onDelete: Cascade)
+  messages  ProjectInboxAiMessage[]
+
+  @@index([inboxItemId], map: "idx_project_inbox_threads_item")
+  @@map("project_inbox_ai_threads")
+}
+
+model ProjectInboxAiMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  threadId  String   @map("thread_id") @db.Uuid
+  role      String   // 'user' | 'assistant'
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  thread ProjectInboxAiThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt], map: "idx_project_inbox_messages_thread")
+  @@map("project_inbox_ai_messages")
+}
+
+model ProjectInboxMember {
+  id          String   @id @default(uuid()) @db.Uuid
+  inboxItemId String   @map("inbox_item_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  userType    String   @default("team_user") @map("user_type") // 'freelancer' | 'team_user'
+  role        String   @default("collaborator")               // 'owner' | 'collaborator'
+  addedBy     String?  @map("added_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  inboxItem ProjectInboxItem @relation(fields: [inboxItemId], references: [id], onDelete: Cascade)
+
+  @@unique([inboxItemId, userId], map: "uq_project_inbox_member")
+  @@index([inboxItemId, userId], map: "idx_project_inbox_members_item_user")
+  @@index([userId, inboxItemId], map: "idx_project_inbox_members_user_item")
+  @@map("project_inbox_members")
+}
+
+model ProjectInboxConversation {
+  id          String   @id @default(uuid()) @db.Uuid
+  inboxItemId String   @map("inbox_item_id") @db.Uuid
+  title       String   @default("General Discussion")
+  createdBy   String?  @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  inboxItem ProjectInboxItem      @relation(fields: [inboxItemId], references: [id], onDelete: Cascade)
+  messages  ProjectInboxMessage[]
+  insights  ProjectInboxInsight[]
+
+  @@index([inboxItemId, updatedAt(sort: Desc)], map: "idx_project_inbox_conversations_item_updated")
+  @@map("project_inbox_conversations")
+}
+
+model ProjectInboxMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  senderType     String   @map("sender_type") // 'user' | 'ai'
+  userId         String?  @map("user_id") @db.Uuid
+  userType       String?  @map("user_type")   // 'freelancer' | 'team_user'
+  userName       String   @map("user_name")
+  message        String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation ProjectInboxConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  insights     ProjectInboxInsight[]
+
+  @@index([conversationId, createdAt(sort: Desc)], map: "idx_project_inbox_messages_conv_created")
+  @@index([createdAt], map: "idx_project_inbox_messages_created")
+  @@map("project_inbox_messages")
+}
+
+model ProjectInboxInsight {
+  id                String   @id @default(uuid()) @db.Uuid
+  inboxItemId       String   @map("inbox_item_id") @db.Uuid
+  conversationId    String   @map("conversation_id") @db.Uuid
+  messageId         String   @map("message_id") @db.Uuid
+  type              String   @default("insight")
+  title             String   @default("")
+  question          String
+  questionSummary   String   @default("") @map("question_summary")
+  aiResponse        String   @map("ai_response")
+  aiResponseSummary String   @default("") @map("ai_response_summary")
+  savedBy           String   @map("saved_by") @db.Uuid
+  savedByName       String   @map("saved_by_name")
+  savedByType       String   @default("team_user") @map("saved_by_type")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  inboxItem    ProjectInboxItem         @relation(fields: [inboxItemId], references: [id], onDelete: Cascade)
+  conversation ProjectInboxConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  message      ProjectInboxMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([inboxItemId, messageId], map: "uq_project_inbox_insights_message")
+  @@index([inboxItemId, createdAt(sort: Desc)], map: "idx_project_inbox_insights_item_created")
+  @@index([savedBy, createdAt(sort: Desc)], map: "idx_project_inbox_insights_saved_by")
+  @@index([inboxItemId, type], map: "idx_project_inbox_insights_item_type")
+  @@map("project_inbox_insights")
+}
+
+// ============================================================================
+// Remuneration, Estimates, Installments, Payments & Notifications
+// ============================================================================
+
+model RemunerationEstimate {
+  id                    String   @id @default(uuid()) @db.Uuid
+  projectId             String   @map("project_id") @db.Uuid
+  createdBy             String   @map("created_by") @db.Uuid
+  hourlyRate            Decimal  @default(0) @map("hourly_rate")
+  currency              String   @default("USD")
+  contingencyPercentage Decimal  @default(0) @map("contingency_percentage")
+  aiTotalHours          Decimal  @default(0) @map("ai_total_hours")
+  finalTotalHours       Decimal  @default(0) @map("final_total_hours")
+  baseAmount            Decimal  @default(0) @map("base_amount")
+  contingencyAmount     Decimal  @default(0) @map("contingency_amount")
+  finalAmount           Decimal  @default(0) @map("final_amount")
+  projectSummary        Json     @default("{}") @map("project_summary")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  project        Project                     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator        FreelancerProfile           @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  storyEstimates RemunerationStoryEstimate[]
+
+  @@index([projectId], map: "idx_remuneration_estimates_project_id")
+  @@index([createdBy], map: "idx_remuneration_estimates_created_by")
+  @@map("remuneration_estimates")
+}
+
+model RemunerationStoryEstimate {
+  id                     String   @id @default(uuid()) @db.Uuid
+  remunerationEstimateId String   @map("remuneration_estimate_id") @db.Uuid
+  epicId                 String?  @map("epic_id") @db.Uuid
+  storyId                String?  @map("story_id") @db.Uuid
+  storyTitle             String   @map("story_title")
+  epicName               String   @map("epic_name")
+  complexity             String?
+  aiEstimatedHours       Decimal  @default(0) @map("ai_estimated_hours")
+  finalHours             Decimal  @default(0) @map("final_hours")
+  frontendHours          Decimal  @default(0) @map("frontend_hours")
+  backendHours           Decimal  @default(0) @map("backend_hours")
+  databaseHours          Decimal  @default(0) @map("database_hours")
+  integrationHours       Decimal  @default(0) @map("integration_hours")
+  testingHours           Decimal  @default(0) @map("testing_hours")
+  confidence             String?
+  reasoning              String?
+  assumptions            Json     @default("[]")
+  risks                  Json     @default("[]")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  estimate RemunerationEstimate @relation(fields: [remunerationEstimateId], references: [id], onDelete: Cascade)
+  epic     Epic?                @relation(fields: [epicId], references: [id], onDelete: SetNull)
+  story    Story?               @relation(fields: [storyId], references: [id], onDelete: SetNull)
+
+  @@index([remunerationEstimateId], map: "idx_remuneration_story_estimates_estimate_id")
+  @@map("remuneration_story_estimates")
+}
+
+model Remuneration {
+  id               String   @id @default(uuid()) @db.Uuid
+  projectId        String   @map("project_id") @db.Uuid
+  createdBy        String   @map("created_by") @db.Uuid
+  totalAmount      Decimal  @map("total_amount") @db.Decimal(12, 2)
+  currency         String   @default("INR") @db.VarChar(10)
+  paymentMethod    String   @map("payment_method") @db.VarChar(20) // 'single' | 'installments'
+  status           String   @default("new") @db.VarChar(20)          // 'new' | 'requested' | 'completed'
+  agreementDate    DateTime? @default(now()) @map("agreement_date") @db.Date
+  agreementStatus  String?  @default("active") @map("agreement_status") @db.VarChar(20)
+  sendReceiptEmail Boolean  @default(true) @map("send_receipt_email")
+  splits           Json     @default("[]")
+  notes            String?
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  project                 Project                              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator                 FreelancerProfile                    @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  installments            RemunerationInstallment[]
+  payments                RemunerationPayment[]
+  proofs                  RemunerationProof[]
+  events                  RemunerationEvent[]
+  remunerationSplits      RemunerationSplit[]
+  paymentTeamSplits       PaymentTeamSplit[]
+  notificationPreferences RemunerationNotificationPreference?
+  notificationLogs        NotificationLog[]
+
+  @@index([projectId], map: "idx_remunerations_project_id")
+  @@index([createdBy], map: "idx_remunerations_created_by")
+  @@index([status], map: "idx_remunerations_status")
+  @@map("remunerations")
+}
+
+model RemunerationInstallment {
+  id                String    @id @default(uuid()) @db.Uuid
+  remunerationId    String    @map("remuneration_id") @db.Uuid
+  installmentNumber Int       @map("installment_number")
+  name              String?
+  description       String?
+  amount            Decimal   @db.Decimal(12, 2)
+  dueDate           DateTime? @map("due_date") @db.Date
+  status            String    @default("new") @db.VarChar(20)
+  requestedDate     DateTime? @map("requested_date") @db.Timestamptz
+  receivedDate      DateTime? @map("received_date") @db.Timestamptz
+  receivedAmount    Decimal   @default(0) @map("received_amount") @db.Decimal(12, 2)
+  paymentMethod     String?   @map("payment_method") @db.VarChar(50)
+  paymentReference  String?   @map("payment_reference")
+  notes             String?
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  remuneration     Remuneration          @relation(fields: [remunerationId], references: [id], onDelete: Cascade)
+  payments         RemunerationPayment[]
+  proofs           RemunerationProof[]
+  events           RemunerationEvent[]
+  notificationLogs NotificationLog[]
+
+  @@unique([remunerationId, installmentNumber], map: "uq_remuneration_installment_number")
+  @@index([remunerationId], map: "idx_remuneration_installments_rem_id")
+  @@index([dueDate], map: "idx_remuneration_installments_due_date")
+  @@index([status], map: "idx_remuneration_installments_status")
+  @@map("remuneration_installments")
+}
+
+model RemunerationPayment {
+  id               String   @id @default(uuid()) @db.Uuid
+  remunerationId   String   @map("remuneration_id") @db.Uuid
+  installmentId    String   @map("installment_id") @db.Uuid
+  amount           Decimal  @db.Decimal(12, 2)
+  paymentDate      DateTime @default(now()) @map("payment_date") @db.Timestamptz
+  paymentMethod    String   @map("payment_method") @db.VarChar(50)
+  paymentReference String?  @map("payment_reference")
+  status           String?  @default("completed") @db.VarChar(20)
+  notes            String?
+  recordedBy       String   @map("recorded_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  remuneration     Remuneration            @relation(fields: [remunerationId], references: [id], onDelete: Cascade)
+  installment      RemunerationInstallment @relation(fields: [installmentId], references: [id], onDelete: Cascade)
+  proofs           RemunerationProof[]
+  teamSplits       PaymentTeamSplit[]
+  notificationLogs NotificationLog[]
+
+  @@index([installmentId], map: "idx_remuneration_payments_installment")
+  @@index([remunerationId], map: "idx_remuneration_payments_rem_id")
+  @@map("remuneration_payments")
+}
+
+model RemunerationProof {
+  id             String   @id @default(uuid()) @db.Uuid
+  remunerationId String   @map("remuneration_id") @db.Uuid
+  installmentId  String   @map("installment_id") @db.Uuid
+  paymentId      String?  @map("payment_id") @db.Uuid
+  fileName       String   @map("file_name")
+  storageKey     String   @unique @map("storage_key")
+  fileSize       BigInt   @map("file_size")
+  mimeType       String   @map("mime_type") @db.VarChar(100)
+  uploadedBy     String   @map("uploaded_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  remuneration Remuneration            @relation(fields: [remunerationId], references: [id], onDelete: Cascade)
+  installment  RemunerationInstallment @relation(fields: [installmentId], references: [id], onDelete: Cascade)
+  payment      RemunerationPayment?    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([installmentId], map: "idx_remuneration_proofs_installment")
+  @@index([remunerationId], map: "idx_remuneration_proofs_rem_id")
+  @@map("remuneration_proofs")
+}
+
+model RemunerationEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  remunerationId String   @map("remuneration_id") @db.Uuid
+  installmentId  String?  @map("installment_id") @db.Uuid
+  actorId        String   @map("actor_id") @db.Uuid
+  actorName      String   @map("actor_name")
+  action         String   @db.VarChar(50)
+  title          String
+  description    String?
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  remuneration Remuneration             @relation(fields: [remunerationId], references: [id], onDelete: Cascade)
+  installment  RemunerationInstallment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+
+  @@index([remunerationId], map: "idx_remuneration_events_rem_id")
+  @@index([createdAt(sort: Desc)], map: "idx_remuneration_events_created_at")
+  @@map("remuneration_events")
+}
+
+model RemunerationSplit {
+  id             String   @id @default(uuid()) @db.Uuid
+  remunerationId String   @map("remuneration_id") @db.Uuid
+  teamUserId     String   @map("team_user_id")
+  memberName     String   @map("member_name")
+  role           String?
+  percentage     Decimal? @db.Decimal(5, 2)
+  amount         Decimal  @default(0) @db.Decimal(12, 2)
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  remuneration Remuneration @relation(fields: [remunerationId], references: [id], onDelete: Cascade)
+
+  @@index([remunerationId], map: "idx_remuneration_splits_rem_id")
+  @@map("remuneration_splits")
+}
+
+model PaymentTeamSplit {
+  id             String   @id @default(uuid()) @db.Uuid
+  paymentId      String   @map("payment_id") @db.Uuid
+  remunerationId String   @map("remuneration_id") @db.Uuid
+  teamUserId     String   @map("team_user_id")
+  memberName     String   @map("member_name")
+  role           String?
+  amount         Decimal  @default(0) @db.Decimal(12, 2)
+  percentage     Decimal? @db.Decimal(5, 2)
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  payment      RemunerationPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  remuneration Remuneration        @relation(fields: [remunerationId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId], map: "idx_payment_team_splits_payment_id")
+  @@index([remunerationId], map: "idx_payment_team_splits_rem_id")
+  @@index([teamUserId], map: "idx_payment_team_splits_team_user_id")
+  @@map("payment_team_splits")
+}
+
+model RemunerationNotificationPreference {
+  id                       String   @id @default(uuid()) @db.Uuid
+  remunerationId           String   @unique(map: "uq_rem_notification_preferences") @map("remuneration_id") @db.Uuid
+  clientEmailSettings      Json     @default("{}") @map("client_email_settings")
+  teamNotificationSettings Json     @default("{}") @map("team_notification_settings")
+  requireFullSplit         Boolean  @default(false) @map("require_full_split")
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  remuneration Remuneration @relation(fields: [remunerationId], references: [id], onDelete: Cascade)
+
+  @@index([remunerationId], map: "idx_rem_notif_prefs_rem_id")
+  @@map("remuneration_notification_preferences")
+}
+
+model NotificationLog {
+  id               String   @id @default(uuid()) @db.Uuid
+  remunerationId   String?  @map("remuneration_id") @db.Uuid
+  installmentId    String?  @map("installment_id") @db.Uuid
+  paymentId        String?  @map("payment_id") @db.Uuid
+  recipient        String
+  recipientName    String?  @map("recipient_name")
+  recipientType    String   @map("recipient_type") @db.VarChar(30)
+  notificationType String   @map("notification_type") @db.VarChar(50)
+  channel          String   @db.VarChar(20)
+  status           String   @default("sent") @db.VarChar(20)
+  title            String?
+  message          String?
+  failureReason    String?  @map("failure_reason")
+  metadata         Json     @default("{}")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  remuneration Remuneration?            @relation(fields: [remunerationId], references: [id], onDelete: Cascade)
+  installment  RemunerationInstallment? @relation(fields: [installmentId], references: [id], onDelete: SetNull)
+  payment      RemunerationPayment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([remunerationId], map: "idx_notification_logs_rem_id")
+  @@index([recipient], map: "idx_notification_logs_recipient")
+  @@index([notificationType], map: "idx_notification_logs_type")
+  @@index([createdAt(sort: Desc)], map: "idx_notification_logs_created_at")
+  @@map("notification_logs")
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String
+  message   String
+  type      String   @default("remuneration") @db.VarChar(50)
+  linkUrl   String?  @map("link_url")
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId, isRead], map: "idx_notifications_user_unread")
+  @@index([createdAt(sort: Desc)], map: "idx_notifications_created_at")
+  @@map("notifications")
+}
+
+// ============================================================================
+// Workspace Bot
+// ============================================================================
+
+model WorkspaceBotConversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  userType  String   @default("freelancer") @map("user_type") // 'freelancer' | 'team_user'
+  projectId String?  @map("project_id") @db.Uuid
+  title     String   @default("New Discussion")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  project  Project?              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages WorkspaceBotMessage[]
+
+  @@index([userId, updatedAt(sort: Desc)], map: "idx_workspace_bot_conv_user")
+  @@index([projectId], map: "idx_workspace_bot_conv_project")
+  @@map("workspace_bot_conversations")
+}
+
+model WorkspaceBotMessage {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  senderType     String   @map("sender_type") // 'user' | 'assistant' | 'system'
+  content        String
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation WorkspaceBotConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt], map: "idx_workspace_bot_msgs_conv")
+  @@map("workspace_bot_messages")
+}

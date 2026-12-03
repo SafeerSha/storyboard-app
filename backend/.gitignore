@@ -1,0 +1,19 @@
+# compiled output
+dist/
+*.tsbuildinfo
+
+# dependencies
+node_modules/
+
+# test coverage
+coverage/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# logs & OS
+logs/
+*.log
+.DS_Store

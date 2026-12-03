@@ -1,0 +1,144 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import type { AuthActor } from '../../common/auth/auth.types.js';
+import type {
+  CreateEpicDto,
+  CreateEpicFeedbackDto,
+  UpdateEpicDto,
+  UpdateEpicFeedbackThreadDto,
+} from './epics.dto.js';
+
+@Injectable()
+export class EpicsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly projectAccess: ProjectAccessService,
+  ) {}
+
+  async list(projectId: string, actor: AuthActor) {
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+    return this.prisma.epic.findMany({
+      where: { projectId },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  async create(dto: CreateEpicDto, actor: AuthActor) {
+    await this.projectAccess.assertProjectAccess(dto.projectId, actor);
+    return this.prisma.epic.create({
+      data: {
+        projectId: dto.projectId,
+        name: dto.name,
+        description: dto.description ?? null,
+        priority: dto.priority ?? 'medium',
+        sortOrder: dto.sortOrder ?? 0,
+        createdById: actor.id,
+      },
+    });
+  }
+
+  async update(id: string, dto: UpdateEpicDto, actor: AuthActor) {
+    const epic = await this.prisma.epic.findUnique({ where: { id } });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectAccess(epic.projectId, actor);
+
+    return this.prisma.epic.update({
+      where: { id },
+      data: {
+        name: dto.name,
+        description: dto.description,
+        status: dto.status,
+        priority: dto.priority,
+        sortOrder: dto.sortOrder,
+      },
+    });
+  }
+
+  async remove(id: string, actor: AuthActor) {
+    const epic = await this.prisma.epic.findUnique({ where: { id } });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectOwnerOrAdmin(epic.projectId, actor);
+    await this.prisma.epic.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  async listFeedback(epicId: string, actor: AuthActor) {
+    const epic = await this.prisma.epic.findUnique({ where: { id: epicId } });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectAccess(epic.projectId, actor);
+
+    return this.prisma.epicFeedbackThread.findMany({
+      where: { epicId },
+      include: { messages: { orderBy: { createdAt: 'asc' } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async addFeedback(epicId: string, dto: CreateEpicFeedbackDto, actor: AuthActor) {
+    const epic = await this.prisma.epic.findUnique({ where: { id: epicId } });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectAccess(epic.projectId, actor);
+
+    const authorType =
+      actor.actorType === 'client'
+        ? 'client'
+        : actor.actorType === 'team_user'
+          ? 'team_user'
+          : 'admin';
+
+    if (dto.threadId) {
+      return this.prisma.epicFeedbackMessage.create({
+        data: {
+          threadId: dto.threadId,
+          authorType,
+          authorId: actor.id,
+          authorName: actor.name,
+          body: dto.body,
+        },
+      });
+    }
+
+    return this.prisma.epicFeedbackThread.create({
+      data: {
+        epicId,
+        createdByType: authorType,
+        createdById: actor.id,
+        createdByName: actor.name,
+        messages: {
+          create: {
+            authorType,
+            authorId: actor.id,
+            authorName: actor.name,
+            body: dto.body,
+          },
+        },
+      },
+      include: { messages: true },
+    });
+  }
+
+  async updateFeedbackThread(
+    epicId: string,
+    threadId: string,
+    dto: UpdateEpicFeedbackThreadDto,
+    actor: AuthActor,
+  ) {
+    const epic = await this.prisma.epic.findUnique({ where: { id: epicId } });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectAccess(epic.projectId, actor);
+
+    return this.prisma.epicFeedbackThread.update({
+      where: { id: threadId },
+      data: { status: dto.status },
+    });
+  }
+
+  async deleteFeedbackMessage(epicId: string, messageId: string, actor: AuthActor) {
+    const epic = await this.prisma.epic.findUnique({ where: { id: epicId } });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectOwnerOrAdmin(epic.projectId, actor);
+    await this.prisma.epicFeedbackMessage.delete({ where: { id: messageId } });
+    return { deleted: true };
+  }
+}
