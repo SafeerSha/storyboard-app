@@ -12,3 +12,15 @@ services:
       - path: .env
         required: false
     restart: unless-stopped
+
+  backend:
+    profiles: ["backend"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "${BACKEND_PORT:-4000}:4000"
+    env_file:
+      - path: ./backend/.env
+        required: false
+    restart: unless-stopped
