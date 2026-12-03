@@ -38,7 +38,7 @@ export function DashboardHeader({
   const desc = description || subtitle;
 
   return (
-    <header className="w-full sticky top-0 z-20 border-b border-[rgba(15,23,42,0.08)] bg-white/68 backdrop-blur-[20px] transition-colors">
+    <header className="w-full sticky top-0 z-20 border-b border-zinc-800 bg-[#141417]/90 backdrop-blur-[20px] transition-colors">
       <div
         className={`w-full mx-auto ${maxWidth} px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4`}
       >

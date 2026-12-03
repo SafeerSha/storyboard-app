@@ -791,7 +791,7 @@ export function TeamSidebar({
 
       {/* Desktop Classic Sidebar Mode */}
       {desktopNavMode === "sidebar" && (
-        <aside className="hidden md:flex md:w-56 md:flex-col fixed inset-y-0 left-0 z-30 border-r border-[rgba(15,23,42,0.08)] bg-[rgba(250,249,252,0.80)] backdrop-blur-[20px]">
+        <aside className="hidden md:flex md:w-56 md:flex-col fixed inset-y-0 left-0 z-30 border-r border-zinc-800 bg-[#111114]/95 backdrop-blur-[20px]">
           {renderNavContent()}
         </aside>
       )}

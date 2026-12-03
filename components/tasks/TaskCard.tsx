@@ -27,6 +27,10 @@ interface TaskCardProps {
   onStatusChange?: (newStatus: TaskStatus) => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  draggable?: boolean;
+  isDragging?: boolean;
+  onPointerDown?: (e: React.PointerEvent<HTMLDivElement>) => void;
+  className?: string;
 }
 
 export function TaskCard({
@@ -36,6 +40,10 @@ export function TaskCard({
   onStatusChange,
   onEdit,
   onDelete,
+  draggable = false,
+  isDragging = false,
+  onPointerDown,
+  className = "",
 }: TaskCardProps) {
   const priorityConfig: Record<
     TaskPriority,
@@ -129,10 +137,13 @@ export function TaskCard({
 
   return (
     <div
+      onPointerDown={onPointerDown}
       onClick={onClick}
-      className={`group relative rounded-xl border border-[rgba(15,23,42,0.08)] bg-white p-3.5 shadow-xs hover:border-[#CCA038]/30 hover:shadow-[0_4px_20px_rgba(15,23,42,0.06)] transition-all duration-150 cursor-pointer ${
+      className={`group relative rounded-xl border border-[rgba(15,23,42,0.08)] bg-white p-3.5 shadow-xs hover:border-[#CCA038]/30 hover:shadow-[0_4px_20px_rgba(15,23,42,0.06)] transition-all duration-150 ${
+        draggable ? "cursor-grab active:cursor-grabbing select-none touch-none" : "cursor-pointer"
+      } ${isDragging ? "opacity-30 border-dashed border-[#CCA038]/60" : ""} ${
         task.status === "done" ? "opacity-75 bg-[#F8F9FB]" : ""
-      }`}
+      } ${className}`}
     >
       {/* Top Meta: Priority + Category + Project + Status action */}
       <div className="flex items-center justify-between gap-1.5 mb-2">

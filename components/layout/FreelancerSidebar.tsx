@@ -346,7 +346,7 @@ export function FreelancerSidebar({
   const renderDesktopNav = () => (
     <div className="flex h-full flex-col bg-transparent">
       {/* Brand Header */}
-      <div className="flex h-[76px] items-center border-b border-[rgba(15,23,42,0.08)] px-5 bg-transparent">
+      <div className="flex h-[76px] items-center border-b border-zinc-800 px-5 bg-transparent">
         <Link
           href="/"
           className="flex items-center group focus-visible:outline-none"
@@ -363,7 +363,7 @@ export function FreelancerSidebar({
       <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
         {/* Workspace group */}
         <div>
-          <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
             Workspace
           </p>
           <nav className="space-y-0.5">
@@ -371,13 +371,13 @@ export function FreelancerSidebar({
               href="/"
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 isOverviewActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <LayoutDashboard
                 size={16}
-                className={isOverviewActive ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={isOverviewActive ? "text-[#CCA038]" : "text-zinc-400"}
               />
               <span>Overview</span>
             </Link>
@@ -385,13 +385,13 @@ export function FreelancerSidebar({
               href="/projects"
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 isProjectsActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <FolderKanban
                 size={16}
-                className={isProjectsActive ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={isProjectsActive ? "text-[#CCA038]" : "text-zinc-400"}
               />
               <span>Projects</span>
             </Link>
@@ -400,13 +400,13 @@ export function FreelancerSidebar({
               href="/tasks"
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 isTasksActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <CheckSquare
                 size={16}
-                className={isTasksActive ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={isTasksActive ? "text-[#CCA038]" : "text-zinc-400"}
               />
               <span>Tasks</span>
             </Link>
@@ -415,13 +415,13 @@ export function FreelancerSidebar({
               href="/meetings"
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 isMeetingsActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <Calendar
                 size={16}
-                className={isMeetingsActive ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={isMeetingsActive ? "text-[#CCA038]" : "text-zinc-400"}
               />
               <span>Meetings</span>
             </Link>
@@ -430,8 +430,8 @@ export function FreelancerSidebar({
               href="/inbox"
               className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors group ${
                 isInboxActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -440,12 +440,12 @@ export function FreelancerSidebar({
                   className={
                     isInboxActive
                       ? "text-[#CCA038]"
-                      : "text-[#64748B] group-hover:text-[#CCA038]"
+                      : "text-zinc-400 group-hover:text-[#CCA038]"
                   }
                 />
                 <span className="truncate">Project Inbox</span>
               </div>
-              <span className="rounded bg-[rgba(204,160,56,0.10)] px-1.5 py-0.5 text-[10px] font-semibold text-[#785312] border border-[rgba(204,160,56,0.14)]">
+              <span className="rounded bg-[#CCA038]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#E8C97E] border border-[#CCA038]/30">
                 Ideas
               </span>
             </Link>
@@ -453,13 +453,13 @@ export function FreelancerSidebar({
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent("storyboard:open-copilot"))}
-              className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors text-[#785312] bg-[rgba(204,160,56,0.09)] hover:bg-[rgba(204,160,56,0.16)] border border-[rgba(204,160,56,0.20)] font-medium group cursor-pointer"
+              className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors text-[#E8C97E] bg-[#CCA038]/12 hover:bg-[#CCA038]/20 border border-[#CCA038]/30 font-medium group cursor-pointer"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <BotMessageSquare size={16} className="text-[#CCA038] group-hover:scale-110 transition-transform" />
                 <span className="truncate">AI Copilot</span>
               </div>
-              <span className="rounded bg-[rgba(204,160,56,0.12)] px-1.5 py-0.5 text-[10px] font-mono text-[#785312] font-semibold border border-[rgba(204,160,56,0.24)]">
+              <span className="rounded bg-[#09090B] px-1.5 py-0.5 text-[10px] font-mono text-[#E8C97E] font-semibold border border-[#CCA038]/30">
                 Ctrl+J
               </span>
             </button>
@@ -468,7 +468,7 @@ export function FreelancerSidebar({
 
         {/* Manage group */}
         <div>
-          <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <p className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
             Manage
           </p>
           <nav className="space-y-0.5">
@@ -476,13 +476,13 @@ export function FreelancerSidebar({
               href="/remunerations"
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 isRemunerationsActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <Receipt
                 size={16}
-                className={isRemunerationsActive ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={isRemunerationsActive ? "text-[#CCA038]" : "text-zinc-400"}
               />
               <span>Remunerations</span>
             </Link>
@@ -490,13 +490,13 @@ export function FreelancerSidebar({
               href="/clients"
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 isClientsActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <Users
                 size={16}
-                className={isClientsActive ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={isClientsActive ? "text-[#CCA038]" : "text-zinc-400"}
               />
               <span>Clients</span>
             </Link>
@@ -504,13 +504,13 @@ export function FreelancerSidebar({
               href="/users"
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 isUsersActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <ShieldCheck
                 size={16}
-                className={isUsersActive ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={isUsersActive ? "text-[#CCA038]" : "text-zinc-400"}
               />
               <span>Users</span>
             </Link>
@@ -518,14 +518,14 @@ export function FreelancerSidebar({
               href="/settings"
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 isSettingsActive && !isUsersActive
-                  ? "bg-[rgba(204,160,56,0.09)] border border-[rgba(204,160,56,0.12)] text-[#785312] font-medium"
-                  : "text-[#334155] hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent font-medium"
+                  ? "bg-[#CCA038]/15 border border-[#CCA038]/35 text-[#E8C97E] font-medium"
+                  : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-50 border border-transparent font-medium"
               }`}
             >
               <Settings
                 size={16}
                 className={
-                  isSettingsActive && !isUsersActive ? "text-[#CCA038]" : "text-[#64748B]"
+                  isSettingsActive && !isUsersActive ? "text-[#CCA038]" : "text-zinc-400"
                 }
               />
               <span>Settings</span>
@@ -535,36 +535,36 @@ export function FreelancerSidebar({
       </div>
 
       {/* User Profile Pill & Popover Menu */}
-      <div className="relative border-t border-[rgba(15,23,42,0.08)] p-3 space-y-2" ref={menuRef}>
+      <div className="relative border-t border-zinc-800 p-3 space-y-2" ref={menuRef}>
         {/* Switch to Bottom Dock Button */}
         <button
           type="button"
           onClick={toggleDesktopNavMode}
           title="Switch to macOS Bottom Dock"
           aria-label="Switch to macOS Bottom Dock"
-          className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-950 bg-white/60 hover:bg-[rgba(204,160,56,0.08)] border border-zinc-200/80 hover:border-[#CCA038]/40 transition-all cursor-pointer group shadow-2xs"
+          className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 hover:text-zinc-50 bg-[#18181B] hover:bg-[#CCA038]/12 border border-zinc-800 hover:border-[#CCA038]/40 transition-all cursor-pointer group"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <PanelBottom size={15} className="text-zinc-500 group-hover:text-[#CCA038] transition-colors shrink-0" />
+            <PanelBottom size={15} className="text-zinc-400 group-hover:text-[#CCA038] transition-colors shrink-0" />
             <span className="truncate">Dock Layout</span>
           </div>
-          <span className="text-[10px] font-bold text-zinc-400 group-hover:text-[#785312] uppercase tracking-wider shrink-0">Switch</span>
+          <span className="text-[10px] font-bold text-zinc-400 group-hover:text-[#E8C97E] uppercase tracking-wider shrink-0">Switch</span>
         </button>
 
         {showUserMenu && (
-          <div className="absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-xl border border-[rgba(15,23,42,0.10)] bg-white/94 backdrop-blur-[20px] p-1 shadow-[0_15px_40px_rgba(15,23,42,0.12)] animate-in fade-in zoom-in-95 duration-100">
-            <div className="border-b border-[rgba(15,23,42,0.08)] px-3 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+          <div className="absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-xl border border-zinc-800 bg-[#18181B]/98 backdrop-blur-[20px] p-1 shadow-[0_15px_40px_rgba(0,0,0,0.7)] animate-in fade-in zoom-in-95 duration-100">
+            <div className="border-b border-zinc-800 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                 Signed in as
               </p>
-              <p className="truncate text-xs font-medium text-[#0F172A]">
+              <p className="truncate text-xs font-medium text-zinc-100">
                 {userEmail || "freelancer@reqly.io"}
               </p>
             </div>
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#E11D48] hover:bg-rose-50/80 transition cursor-pointer"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/15 transition cursor-pointer"
             >
               <LogOut size={14} />
               <span>Sign out</span>
@@ -575,18 +575,18 @@ export function FreelancerSidebar({
         <button
           type="button"
           onClick={() => setShowUserMenu((prev) => !prev)}
-          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-[rgba(204,160,56,0.05)] cursor-pointer"
+          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-zinc-900 cursor-pointer"
         >
           <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#CCA038] text-[11px] font-semibold text-white">
             {userInitials}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-medium text-[#0F172A]">{userName}</p>
-            <p className="truncate text-[11px] text-[#334155] font-medium">{roleDisplay}</p>
+            <p className="truncate text-xs font-medium text-zinc-100">{userName}</p>
+            <p className="truncate text-[11px] text-zinc-400 font-medium">{roleDisplay}</p>
           </div>
           <ChevronDown
             size={14}
-            className={`text-[#64748B] transition-transform duration-150 ${
+            className={`text-zinc-400 transition-transform duration-150 ${
               showUserMenu ? "rotate-180" : ""
             }`}
           />
@@ -621,7 +621,7 @@ export function FreelancerSidebar({
 
       {/* Desktop Persistent Sidebar (when sidebar mode selected) */}
       {desktopNavMode === "sidebar" && (
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-[rgba(15,23,42,0.08)] bg-[rgba(250,249,252,0.80)] backdrop-blur-[20px] md:flex md:flex-col">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-zinc-800 bg-[#111114]/95 backdrop-blur-[20px] md:flex md:flex-col">
           {renderDesktopNav()}
         </aside>
       )}

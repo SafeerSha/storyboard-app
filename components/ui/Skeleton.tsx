@@ -3,7 +3,7 @@ import React from "react";
 export function Skeleton({ className = "", ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`animate-pulse rounded-md bg-zinc-200/70 ${className}`}
+      className={`animate-pulse rounded-md bg-gradient-to-r from-[#CCA038]/15 via-[#E8C97E]/30 to-[#CCA038]/15 border border-[#CCA038]/20 ${className}`}
       {...props}
     />
   );
@@ -11,7 +11,7 @@ export function Skeleton({ className = "", ...props }: React.HTMLAttributes<HTML
 
 export function ProjectCardSkeleton() {
   return (
-    <div className="rounded-xl border border-zinc-200/80 bg-white p-5 shadow-card">
+    <div className="rounded-xl border border-zinc-800 bg-[#141417] p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 space-y-2.5">
           <div className="flex items-center gap-2">
@@ -27,7 +27,7 @@ export function ProjectCardSkeleton() {
         </div>
         <Skeleton className="h-8 w-8 rounded-lg" />
       </div>
-      <div className="mt-4 pt-3 border-t border-zinc-100 flex items-center justify-between">
+      <div className="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between">
         <Skeleton className="h-3 w-28" />
         <Skeleton className="h-3 w-12" />
       </div>
@@ -37,7 +37,7 @@ export function ProjectCardSkeleton() {
 
 export function StoryRowSkeleton() {
   return (
-    <div className="rounded-xl border border-zinc-200/80 bg-white p-4 shadow-card space-y-3">
+    <div className="rounded-xl border border-zinc-800 bg-[#141417] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 space-y-2">
           <div className="flex items-center gap-2">
@@ -55,7 +55,7 @@ export function StoryRowSkeleton() {
 
 export function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-zinc-100 py-3.5 px-4">
+    <div className="flex items-center justify-between gap-4 border-b border-zinc-800/80 py-3.5 px-4">
       {Array.from({ length: cols }).map((_, i) => (
         <Skeleton
           key={i}

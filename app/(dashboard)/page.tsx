@@ -1,21 +1,61 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CheckCircle2,
-  Clock,
-  FolderKanban,
-  Layers,
-  Plus,
-  Sparkles,
-} from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { DashboardHeader } from "@/components/layout/DashboardHeader";
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  OverviewWorkspace,
+  type OverviewActivityItem,
+  type OverviewAttentionItem,
+  type OverviewProject,
+  type OverviewTotals,
+} from "@/components/overview/OverviewWorkspace";
 
 export const dynamic = "force-dynamic";
+
+type StoryRow = {
+  id: string;
+  project_id: string;
+  title: string;
+  status: string;
+  client_review_status: string | null;
+  team_review_status: string | null;
+  created_at: string;
+  updated_at: string | null;
+};
+
+type EpicRow = {
+  id: string;
+  project_id: string;
+  name: string;
+};
+
+type TaskRow = {
+  id: string;
+  project_id: string;
+  title: string;
+  status: string;
+  priority: string;
+  due_date: string | null;
+  updated_at: string | null;
+};
+
+type MeetingRow = {
+  id: string;
+  project_id: string;
+  title: string;
+  start_at: string;
+  status: string;
+};
+
+function formatShortMeetingTime(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return "Upcoming";
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 export default async function Home() {
   const supabase = await createClient();
@@ -27,238 +67,243 @@ export default async function Home() {
     redirect("/login");
   }
 
-  // 1. Fetch user's projects
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const oneWeekAgoMs = nowMs - 7 * 24 * 60 * 60 * 1000;
+
+  // 1. Fetch authenticated owner's projects
   const { data: projectsData, error } = await supabase
     .from("projects")
     .select("id,name,description,status,created_at,updated_at")
     .eq("owner_id", user.id)
+    .order("updated_at", { ascending: false })
     .order("created_at", { ascending: false });
 
   const rawProjects = projectsData ?? [];
   const projectIds = rawProjects.map((p) => p.id);
+  const projectNameById = new Map(rawProjects.map((p) => [p.id, p.name]));
 
-  // 2. Fetch stories and epics in parallel
-  const [{ data: storiesData }, { data: epicsData }] = await Promise.all([
+  // 2. Fetch project-scoped stories, epics, open tasks, and upcoming meetings in parallel.
+  // Admin client is used for tasks/meetings only after projectIds are verified as owned by user.id.
+  const adminDb = projectIds.length > 0 ? createAdminClient() : null;
+
+  const [storiesRes, epicsRes, tasksRes, meetingsRes] = await Promise.all([
     projectIds.length > 0
-      ? supabase.from("stories").select("project_id,status").in("project_id", projectIds)
-      : Promise.resolve({ data: [] as { project_id: string; status: string }[] }),
+      ? supabase
+          .from("stories")
+          .select("id,project_id,title,status,client_review_status,team_review_status,created_at,updated_at")
+          .in("project_id", projectIds)
+      : Promise.resolve({ data: [] as StoryRow[] }),
     projectIds.length > 0
-      ? supabase.from("epics").select("project_id").in("project_id", projectIds)
-      : Promise.resolve({ data: [] as { project_id: string }[] }),
+      ? supabase
+          .from("epics")
+          .select("id,project_id,name")
+          .in("project_id", projectIds)
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [] as EpicRow[] }),
+    adminDb
+      ? adminDb
+          .from("tasks")
+          .select("id,project_id,title,status,priority,due_date,updated_at")
+          .in("project_id", projectIds)
+          .neq("status", "done")
+          .order("updated_at", { ascending: false })
+          .limit(10)
+      : Promise.resolve({ data: [] as TaskRow[] }),
+    adminDb
+      ? adminDb
+          .from("project_meetings")
+          .select("id,project_id,title,start_at,status")
+          .in("project_id", projectIds)
+          .eq("status", "scheduled")
+          .gte("start_at", nowIso)
+          .order("start_at", { ascending: true })
+          .limit(5)
+      : Promise.resolve({ data: [] as MeetingRow[] }),
   ]);
 
-  // Aggregate project statistics
-  const counts: Record<string, { total: number; approved: number; review: number; epics: number }> = {};
-  for (const s of storiesData ?? []) {
-    const c = counts[s.project_id] ?? { total: 0, approved: 0, review: 0, epics: 0 };
+  const stories = (storiesRes.data ?? []) as StoryRow[];
+  const epics = (epicsRes.data ?? []) as EpicRow[];
+  const openTasks = (tasksRes.data ?? []) as TaskRow[];
+  const upcomingMeetings = (meetingsRes.data ?? []) as MeetingRow[];
+
+  // 3. Aggregate per-project counts & epic lists
+  const counts: Record<
+    string,
+    {
+      total: number;
+      approved: number;
+      review: number;
+      changesRequested: number;
+      epics: number;
+      epicList: { id: string; name: string }[];
+    }
+  > = {};
+
+  let addedThisWeek = 0;
+  for (const s of stories) {
+    const c = counts[s.project_id] ?? {
+      total: 0,
+      approved: 0,
+      review: 0,
+      changesRequested: 0,
+      epics: 0,
+      epicList: [],
+    };
+    const normalizedStatus = (s.status || "").toLowerCase();
+    const isApproved =
+      normalizedStatus === "approved" ||
+      normalizedStatus === "done" ||
+      normalizedStatus === "completed" ||
+      s.client_review_status === "approved";
+    const isChangesRequested = !isApproved && normalizedStatus === "changes_requested";
+    const isInReviewOrActive =
+      !isApproved &&
+      !isChangesRequested &&
+      (normalizedStatus === "review" ||
+        normalizedStatus === "active" ||
+        normalizedStatus === "in_development" ||
+        s.team_review_status === "approved");
+
     c.total += 1;
-    if (s.status === "approved") c.approved += 1;
-    if (s.status === "review") c.review += 1;
+    if (isApproved) c.approved += 1;
+    else if (isChangesRequested) c.changesRequested += 1;
+    else if (isInReviewOrActive) c.review += 1;
     counts[s.project_id] = c;
+
+    const createdMs = Date.parse(s.created_at);
+    if (!Number.isNaN(createdMs) && createdMs >= oneWeekAgoMs) {
+      addedThisWeek += 1;
+    }
   }
-  for (const e of epicsData ?? []) {
-    const c = counts[e.project_id] ?? { total: 0, approved: 0, review: 0, epics: 0 };
+
+  for (const e of epics) {
+    const c = counts[e.project_id] ?? {
+      total: 0,
+      approved: 0,
+      review: 0,
+      changesRequested: 0,
+      epics: 0,
+      epicList: [],
+    };
     c.epics += 1;
+    c.epicList.push({ id: e.id, name: e.name });
     counts[e.project_id] = c;
   }
 
-  const projects = rawProjects.map((p) => ({
-    ...p,
-    ...(counts[p.id] ?? { total: 0, approved: 0, review: 0, epics: 0 }),
-  }));
+  const projects: OverviewProject[] = rawProjects
+    .map((p) => {
+      const stats = counts[p.id] ?? {
+        total: 0,
+        approved: 0,
+        review: 0,
+        changesRequested: 0,
+        epics: 0,
+        epicList: [],
+      };
+      return {
+        id: p.id,
+        name: p.name,
+        description: p.description ?? "",
+        status: p.status ?? "active",
+        created_at: p.created_at,
+        updated_at: p.updated_at ?? p.created_at,
+        ...stats,
+      };
+    })
+    .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
 
-  const totalProjects = projects.length;
-  const totalEpics = projects.reduce((sum, p) => sum + (p.epics || 0), 0);
-  const totalStories = projects.reduce((sum, p) => sum + (p.total || 0), 0);
-  const totalApproved = projects.reduce((sum, p) => sum + (p.approved || 0), 0);
-  const awaitingReview = projects.reduce(
-    (sum, p) => sum + Math.max((p.total || 0) - (p.approved || 0), 0),
-    0
+  const totalStories = projects.reduce((sum, p) => sum + p.total, 0);
+  const totalApproved = projects.reduce((sum, p) => sum + p.approved, 0);
+  const totalReview = projects.reduce((sum, p) => sum + p.review, 0);
+  const totalChangesRequested = projects.reduce((sum, p) => sum + p.changesRequested, 0);
+
+  const totals: OverviewTotals = {
+    projects: projects.length,
+    activeProjects: projects.filter(
+      (p) => p.status !== "completed" && p.status !== "archived"
+    ).length,
+    epics: projects.reduce((sum, p) => sum + p.epics, 0),
+    stories: totalStories,
+    approved: totalApproved,
+    review: totalReview,
+    changesRequested: totalChangesRequested,
+    draft: Math.max(0, totalStories - totalApproved - totalReview - totalChangesRequested),
+    addedThisWeek,
+  };
+
+  // 4. Build "Needs Attention" items
+  const attentionItems: OverviewAttentionItem[] = [];
+
+  for (const m of upcomingMeetings.slice(0, 2)) {
+    const projectName = projectNameById.get(m.project_id) ?? "Project";
+    attentionItems.push({
+      id: `meeting-${m.id}`,
+      kind: "meeting",
+      title: m.title,
+      subtitle: `${projectName} · ${formatShortMeetingTime(m.start_at)}`,
+      ctaLabel: "Meetings →",
+      href: "/meetings",
+    });
+  }
+
+  const projectsNeedingReview = [...projects]
+    .filter((p) => p.review > 0 || p.changesRequested > 0)
+    .sort((a, b) => b.review + b.changesRequested - (a.review + a.changesRequested));
+
+  for (const p of projectsNeedingReview.slice(0, 2)) {
+    const pendingCount = p.review + p.changesRequested;
+    attentionItems.push({
+      id: `review-${p.id}`,
+      kind: "review",
+      title: `${pendingCount} ${pendingCount === 1 ? "story" : "stories"} awaiting review`,
+      subtitle: `${p.name} · ${p.changesRequested > 0 ? `${p.changesRequested} changes requested` : "Ready for sign-off"}`,
+      ctaLabel: "Review →",
+      href: `/project/${p.id}`,
+    });
+  }
+
+  const priorityRank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
+  const sortedTasks = [...openTasks].sort(
+    (a, b) => (priorityRank[a.priority] ?? 4) - (priorityRank[b.priority] ?? 4)
   );
 
+  for (const t of sortedTasks.slice(0, 2)) {
+    const projectName = projectNameById.get(t.project_id) ?? "Workspace";
+    attentionItems.push({
+      id: `task-${t.id}`,
+      kind: "task",
+      title: t.title,
+      subtitle: `${projectName} · ${t.priority} priority`,
+      ctaLabel: "Tasks →",
+      href: "/tasks",
+    });
+  }
+
+  // 5. Build Recent Activity (latest 4 updated stories)
+  const recentActivity: OverviewActivityItem[] = [...stories]
+    .sort(
+      (a, b) =>
+        Date.parse(b.updated_at || b.created_at) - Date.parse(a.updated_at || a.created_at)
+    )
+    .slice(0, 4)
+    .map((s) => ({
+      id: s.id,
+      title: s.title,
+      status: s.status,
+      projectId: s.project_id,
+      projectName: projectNameById.get(s.project_id) ?? "Project",
+      updatedAt: s.updated_at || s.created_at,
+    }));
+
   return (
-    <div>
-      <DashboardHeader
-        eyebrow="WORKSPACE"
-        title="Overview"
-        description="Requirements at a glance"
-        actions={
-          <Link href="/projects">
-            <Button variant="primary" size="md" leftIcon={<Plus size={14} />}>
-              New project
-            </Button>
-          </Link>
-        }
-      />
-
-      <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6">
-        {/* Metric Summary Grid */}
-        <section className="grid gap-3 sm:gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-          {[
-            { label: "Active Projects", value: totalProjects, note: "Across workspace", icon: FolderKanban },
-            { label: "Total Epics", value: totalEpics, note: "Product areas", icon: Layers },
-            { label: "Feature Stories", value: totalStories, note: "Defined requirements", icon: Sparkles },
-            {
-              label: "Approved",
-              value: totalApproved,
-              note: `${totalStories ? Math.round((totalApproved / totalStories) * 100) : 0}% of all stories`,
-              icon: CheckCircle2,
-            },
-            { label: "In Review", value: awaitingReview, note: "Awaiting client sign-off", icon: Clock },
-          ].map((stat, i) => {
-            const Icon = stat.icon;
-            return (
-              <div
-                key={i}
-                className="rounded-[18px] border border-[rgba(15,23,42,0.08)] bg-white/82 p-4 sm:p-5 shadow-[0_8px_30px_rgba(15,23,42,0.055)] backdrop-blur-[16px] flex flex-col justify-between transition hover:border-[rgba(15,23,42,0.15)]"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                    {stat.label}
-                  </span>
-                  <div className="grid h-7 w-7 place-items-center rounded-lg bg-[rgba(204,160,56,0.10)] text-[#CCA038]">
-                    <Icon size={14} />
-                  </div>
-                </div>
-                <div className="mt-3">
-                  <p className="text-2xl font-bold tracking-tight text-[#0F172A] truncate">
-                    {stat.value}
-                  </p>
-                  <p className="text-[11px] text-[#334155] truncate mt-0.5">{stat.note}</p>
-                </div>
-              </div>
-            );
-          })}
-        </section>
-
-        {error && (
-          <div className="rounded-xl border border-rose-200/80 bg-rose-50/80 p-4 text-xs sm:text-sm text-[#E11D48]">
-            {error.message}
-          </div>
-        )}
-
-        {/* Workspace Split Layout: Recent Projects on Left, AI Helper on Right */}
-        <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr] items-start">
-          {/* Recent Projects Card */}
-          <div className="rounded-[18px] border border-[rgba(15,23,42,0.08)] bg-white/82 shadow-[0_8px_30px_rgba(15,23,42,0.055)] backdrop-blur-[16px] overflow-hidden">
-            <div className="flex items-center justify-between border-b border-[rgba(15,23,42,0.06)] px-5 py-4">
-              <div>
-                <h3 className="text-sm sm:text-base font-semibold text-[#0F172A] tracking-tight">
-                  Recent Projects
-                </h3>
-                <p className="text-xs text-[#334155]">Your active requirements workspaces</p>
-              </div>
-              <Link
-                href="/projects"
-                className="text-xs font-medium text-[#785312] hover:text-[#B58422] transition"
-              >
-                View all
-              </Link>
-            </div>
-
-            {projects.length === 0 ? (
-              <EmptyState
-                icon={FolderKanban}
-                title="Your workspace is empty"
-                description="Create your first project to start turning client requirements into feature stories."
-                action={
-                  <Link href="/projects">
-                    <Button variant="primary" size="sm" leftIcon={<Plus size={14} />}>
-                      Create project
-                    </Button>
-                  </Link>
-                }
-                className="border-none rounded-none py-10"
-              />
-            ) : (
-              <div className="divide-y divide-[rgba(15,23,42,0.06)]">
-                {projects.slice(0, 5).map((project) => {
-                  const progress = project.total
-                    ? Math.round((project.approved / project.total) * 100)
-                    : 0;
-
-                  return (
-                    <Link
-                      href={`/project/${project.id}`}
-                      key={project.id}
-                      className="group flex items-center justify-between gap-4 px-5 py-4 transition hover:bg-[#F8F9FB]/80"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#CCA038] text-xs font-semibold text-white">
-                          {project.name.slice(0, 1).toUpperCase()}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h4 className="text-sm font-semibold text-[#0F172A] group-hover:text-[#785312] transition truncate">
-                            {project.name}
-                          </h4>
-                          <p className="text-xs text-[#334155] truncate mt-0.5">
-                            {project.total || 0} stories · {project.approved || 0} approved
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="hidden sm:flex items-center gap-3 shrink-0">
-                        <div className="w-24 text-right">
-                          <div className="text-[11px] font-medium text-[#334155] mb-1">
-                            {progress}%
-                          </div>
-                          <div className="h-1.5 w-full bg-[rgba(15,23,42,0.06)] rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-[#CCA038] rounded-full transition-all duration-300"
-                              style={{ width: `${progress}%` }}
-                            />
-                          </div>
-                        </div>
-                        <ArrowRight
-                          size={15}
-                          className="text-[#64748B] transition group-hover:text-[#785312] group-hover:translate-x-0.5"
-                        />
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* AI Story Generation Highlight */}
-          <div 
-            className="rounded-[18px] border border-[rgba(15,23,42,0.08)] p-6 shadow-[0_8px_30px_rgba(15,23,42,0.055)] backdrop-blur-[16px] space-y-4"
-            style={{ background: "linear-gradient(135deg, rgba(233, 227, 244, 0.90), rgba(241, 221, 232, 0.78))" }}
-          >
-            <div className="flex items-center gap-2">
-              <div className="grid h-8 w-8 place-items-center rounded-lg bg-white/80 text-[#CCA038] shadow-xs">
-                <Sparkles size={16} />
-              </div>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#785312]">
-                AI Requirements Breakdown
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              <h3 className="text-base sm:text-lg font-semibold tracking-tight text-[#0F172A]">
-                Turn rough requirements into structured stories.
-              </h3>
-              <p className="text-xs text-[#334155] leading-relaxed">
-                Gemini GenAI breaks client scope into atomic user stories with acceptance criteria, technical assumptions, and open clarification questions.
-              </p>
-            </div>
-
-            <div className="pt-2">
-              <Link href="/projects">
-                <Button
-                  variant="secondary"
-                  size="md"
-                  className="w-full sm:w-auto"
-                  rightIcon={<ArrowUpRight size={14} />}
-                >
-                  Explore projects
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
+    <OverviewWorkspace
+      projects={projects}
+      totals={totals}
+      attentionItems={attentionItems.slice(0, 4)}
+      recentActivity={recentActivity}
+      serverNowMs={nowMs}
+      errorMessage={error?.message}
+    />
   );
 }

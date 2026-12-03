@@ -187,14 +187,14 @@ export function SearchableSelect({
         aria-label={ariaLabel}
         className={
           triggerClassName ||
-          `group flex items-center justify-between gap-2 rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] hover:bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] transition-all hover:border-[rgba(204,160,56,0.35)] hover:shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038] cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
-            isOpen ? "bg-white border-[#CCA038] ring-2 ring-[#CCA038]/15 shadow-2xs" : ""
+          `group flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-[#141417] hover:bg-[#18181B] px-3 py-2 text-xs font-medium text-zinc-100 transition-all hover:border-[#CCA038]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038] cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
+            isOpen ? "bg-[#18181B] border-[#CCA038] ring-2 ring-[#CCA038]/20" : ""
           }`
         }
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {icon ? (
-            <span className="shrink-0 text-[#64748B] group-hover:text-[#785312] transition-colors">
+            <span className="shrink-0 text-zinc-400 group-hover:text-[#CCA038] transition-colors">
               {icon}
             </span>
           ) : selectedOption?.icon ? (
@@ -206,15 +206,15 @@ export function SearchableSelect({
           </span>
 
           {typeof selectedOption?.count === "number" && (
-            <span className="rounded-full bg-[rgba(204,160,56,0.14)] px-1.5 py-0.2 text-[9px] font-bold text-[#785312] tabular-nums shrink-0">
+            <span className="rounded-full bg-[#CCA038]/20 px-1.5 py-0.2 text-[10px] font-bold text-[#E8C97E] tabular-nums shrink-0">
               {selectedOption.count}
             </span>
           )}
         </div>
 
         <ChevronDown
-          size={12}
-          className={`shrink-0 text-[#64748B] transition-transform duration-200 group-hover:text-[#0F172A] ${
+          size={13}
+          className={`shrink-0 text-zinc-400 transition-transform duration-200 group-hover:text-zinc-100 ${
             isOpen ? "rotate-180 text-[#CCA038]" : ""
           }`}
         />
@@ -227,26 +227,26 @@ export function SearchableSelect({
             align === "right" ? "right-0" : "left-0"
           } ${
             openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
-          } ${menuWidthClass} z-50 rounded-2xl border border-[rgba(15,23,42,0.10)] bg-white/98 backdrop-blur-xl shadow-[0_12px_36px_rgba(15,23,42,0.14)] p-1.5 animate-in fade-in-50 zoom-in-95 duration-150`}
+          } ${menuWidthClass} z-50 rounded-2xl border border-zinc-800 bg-[#141417]/98 backdrop-blur-xl shadow-[0_18px_40px_rgba(0,0,0,0.7)] p-1.5 animate-in fade-in-50 zoom-in-95 duration-150`}
         >
           {/* Integrated Search Bar (only when searchable) */}
           {isSearchable && (
             <div className="relative mb-1">
-              <div className="flex items-center gap-1.5 rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] px-2.5 py-1.5 transition-all focus-within:border-[#CCA038] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#CCA038]/20">
-                <Search size={12} className="text-[#94A3B8] shrink-0" />
+              <div className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 transition-all focus-within:border-[#CCA038] focus-within:ring-2 focus-within:ring-[#CCA038]/20">
+                <Search size={12} className="text-zinc-400 shrink-0" />
                 <input
                   ref={searchInputRef}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={searchPlaceholder}
-                  className="w-full bg-transparent text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none"
+                  className="w-full bg-transparent text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    className="rounded-md p-0.5 text-[#94A3B8] hover:text-[#0F172A] hover:bg-slate-200/60 transition cursor-pointer"
+                    className="rounded-md p-0.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition cursor-pointer"
                     title="Clear search"
                   >
                     <X size={11} />
@@ -284,10 +284,10 @@ export function SearchableSelect({
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs text-left transition cursor-pointer ${
                       isSelected
-                        ? "bg-gradient-to-r from-[#FEF9EE] to-[#FBF5E6] text-[#785312] font-semibold shadow-2xs border border-[#CCA038]/30"
+                        ? "bg-[#CCA038]/18 text-[#E8C97E] font-semibold border border-[#CCA038]/35"
                         : isHighlighted
-                        ? "bg-slate-100/70 text-[#0F172A]"
-                        : "text-[#334155] hover:bg-slate-50 hover:text-[#0F172A]"
+                        ? "bg-zinc-800/80 text-zinc-100"
+                        : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100"
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -299,21 +299,21 @@ export function SearchableSelect({
                             <span
                               className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold tabular-nums shrink-0 ${
                                 isSelected
-                                  ? "bg-[rgba(204,160,56,0.22)] text-[#785312]"
-                                  : "bg-slate-100 text-slate-600"
+                                  ? "bg-[#CCA038]/25 text-[#E8C97E]"
+                                  : "bg-zinc-800 text-zinc-400"
                               }`}
                             >
                               {opt.count}
                             </span>
                           )}
                           {opt.badge && (
-                            <span className="rounded bg-slate-100 px-1 py-0.2 text-[8.5px] font-semibold text-slate-600 uppercase tracking-wider shrink-0">
+                            <span className="rounded bg-zinc-800 px-1 py-0.2 text-[8.5px] font-semibold text-zinc-300 uppercase tracking-wider shrink-0">
                               {opt.badge}
                             </span>
                           )}
                         </div>
                         {opt.description && (
-                          <p className="text-[10px] text-slate-500 truncate mt-0.5">
+                          <p className="text-[10px] text-zinc-400 truncate mt-0.5">
                             {opt.description}
                           </p>
                         )}

@@ -64,22 +64,22 @@ export function Modal({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-150"
+        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity animate-in fade-in duration-150"
         onClick={onClose}
       />
 
       {/* Dialog Surface */}
       <div
-        className={`relative z-10 flex w-full ${widthClasses} flex-col rounded-2xl border border-zinc-200 bg-white shadow-2xl animate-in zoom-in-95 duration-150 max-h-[90vh] my-auto overflow-hidden`}
+        className={`relative z-10 flex w-full ${widthClasses} flex-col rounded-2xl border border-zinc-800 bg-[#141417] shadow-[0_25px_70px_rgba(0,0,0,0.8)] animate-in zoom-in-95 duration-150 max-h-[90vh] my-auto overflow-hidden`}
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-zinc-200 px-5 sm:px-6 py-4 bg-white">
+        <div className="flex items-start justify-between border-b border-zinc-800 px-5 sm:px-6 py-4 bg-[#141417]">
           <div className="min-w-0 pr-4">
-            <h2 id="modal-title" className="text-base sm:text-lg font-semibold tracking-tight text-[#0F172A]">
+            <h2 id="modal-title" className="text-base sm:text-lg font-semibold tracking-tight text-slate-50">
               {title}
             </h2>
             {description && (
-              <p className="mt-0.5 text-xs sm:text-sm text-[#334155] line-clamp-2">
+              <p className="mt-0.5 text-xs sm:text-sm text-slate-400 line-clamp-2">
                 {description}
               </p>
             )}
@@ -88,20 +88,20 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]/30 hover:text-[#0F172A] transition"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 bg-white">
+        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 bg-[#141417]">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 border-t border-zinc-200 bg-[#F8F9FB] px-5 sm:px-6 py-3.5">
+          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 border-t border-zinc-800 bg-[#09090B] px-5 sm:px-6 py-3.5">
             {footer}
           </div>
         )}

@@ -3,24 +3,24 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
-  --background: #F8F9FA;
-  --surface: #F8F9FB;
-  --surface-elevated: #FFFFFF;
-  --lavender: #F1F5F9;
-  --rose: #FFE4E6;
-  --blue: #EFF6FF;
-  --champagne: #FEF3C7;
+  color-scheme: dark;
+  --background: #09090B;
+  --surface: #141417;
+  --surface-elevated: #18181B;
+  --lavender: #18181B;
+  --rose: rgba(244, 63, 94, 0.14);
+  --blue: rgba(59, 130, 246, 0.14);
+  --champagne: rgba(204, 160, 56, 0.14);
   --primary: #CCA038;
-  --primary-hover: #B58422;
+  --primary-hover: #E0B44B;
   --primary-light: #E8C97E;
-  --primary-dark: #785312;
+  --primary-dark: #9B711C;
   --primary-tint: rgba(204, 160, 56, 0.12);
-  --primary-focus: rgba(204, 160, 56, 0.18);
-  --text-primary: #0F172A;
-  --text-secondary: #334155;
-  --text-muted: #64748B;
-  --border: rgba(15, 23, 42, 0.08);
+  --primary-focus: rgba(204, 160, 56, 0.22);
+  --text-primary: #F4F4F5;
+  --text-secondary: #D4D4D8;
+  --text-muted: #A1A1AA;
+  --border: #27272A;
 }
 
 * {
@@ -41,13 +41,8 @@ body {
   min-width: 320px;
   max-width: 100vw;
   overflow-x: hidden;
-  background-color: #F8F9FA;
-  background-image: 
-    radial-gradient(circle at 50% 0%, rgba(204, 160, 56, 0.025), transparent 50%),
-    radial-gradient(circle at 90% 10%, rgba(15, 23, 42, 0.015), transparent 40%);
-  background-attachment: fixed;
-  background-repeat: no-repeat;
-  color: #0F172A;
+  background-color: #09090B;
+  color: #F4F4F5;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   letter-spacing: -0.011em;
   position: relative;
@@ -59,8 +54,8 @@ button, input, textarea, select {
 }
 
 ::selection {
-  background: rgba(204, 160, 56, 0.18);
-  color: #785312;
+  background: rgba(204, 160, 56, 0.28);
+  color: #FEF3C7;
 }
 
 /* Accessible focus visible rings */
@@ -69,7 +64,7 @@ button, input, textarea, select {
   outline-offset: 2px;
 }
 
-/* Subtle scrollbars */
+/* Subtle dark scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -78,11 +73,11 @@ button, input, textarea, select {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.15);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(15, 23, 42, 0.28);
+  background: rgba(204, 160, 56, 0.45);
 }
 
 /* Auto-grow textareas to avoid vertical overflow, internal scrolling, and height limits */
@@ -93,25 +88,254 @@ textarea.auto-grow-field {
   max-height: none !important;
 }
 
-/* 3D Metallic Gold Styling Utilities */
+/* 3D Metallic Gold Styling Utilities (Obsidian & Gold) */
 .gold-3d-surface {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FDFBF7 100%);
-  border: 1px solid #CCA038;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(150, 105, 25, 0.12);
+  background: linear-gradient(180deg, #18181B 0%, #111114 100%);
+  border: 1px solid rgba(204, 160, 56, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
 .gold-3d-badge {
-  background: linear-gradient(180deg, #FEF9EE 0%, #F5EAD4 100%);
-  border: 1px solid rgba(204, 160, 56, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(120, 80, 15, 0.06);
-  color: #785312;
+  background: linear-gradient(180deg, rgba(204, 160, 56, 0.22) 0%, rgba(155, 113, 28, 0.14) 100%);
+  border: 1px solid rgba(204, 160, 56, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 3px rgba(0, 0, 0, 0.35);
+  color: #E8C97E;
 }
 
 .gold-3d-button {
-  background: linear-gradient(180deg, #D4A73B 0%, #C2932E 50%, #AB7E20 100%);
-  border: 1px solid #B0801E;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1.5px 0 rgba(70, 45, 10, 0.25), 0 2px 4px rgba(120, 80, 15, 0.18);
+  background: linear-gradient(180deg, #D9AE43 0%, #C2932E 52%, #A6791D 100%);
+  border: 1px solid #C89B34;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1.5px 0 rgba(40, 25, 5, 0.35), 0 4px 14px rgba(204, 160, 56, 0.25);
   color: #FFFFFF;
 }
 
+/* ============================================================================
+   App-Wide Obsidian & Gold Theme Adaptation
+   Maps legacy hardcoded light-mode utility classes across existing pages,
+   modals, tables, and drawers into high-contrast Obsidian + Gold surfaces.
+   ============================================================================ */
 
+html.obsidian body {
+  color-scheme: dark;
+}
+
+/* Light page/card backgrounds -> Neutral Obsidian surfaces */
+html.obsidian .bg-white {
+  background-color: #141417;
+}
+
+html.obsidian [class*="bg-white/"] {
+  background-color: rgba(20, 20, 23, 0.94);
+}
+
+html.obsidian .bg-\[\#F8F9FA\],
+html.obsidian .bg-\[\#F8F9FB\],
+html.obsidian .bg-\[\#F9FAFB\],
+html.obsidian .bg-\[\#FAF5EC\],
+html.obsidian .bg-\[\#FEF9EE\],
+html.obsidian .bg-\[\#FDFBF7\] {
+  background-color: #09090B;
+}
+
+html.obsidian [class*="bg-\[rgba\(250,249,252"] {
+  background-color: rgba(17, 17, 20, 0.95);
+}
+
+html.obsidian [class*="bg-\[\#F8F9FB\]/"],
+html.obsidian [class*="bg-\[\#F8F9FA\]/"],
+html.obsidian [class*="bg-\[\#F1F5F9\]/"] {
+  background-color: rgba(24, 24, 27, 0.85);
+}
+
+html.obsidian .bg-slate-50,
+html.obsidian [class*="bg-slate-50/"],
+html.obsidian .bg-zinc-50,
+html.obsidian [class*="bg-zinc-50/"],
+html.obsidian .bg-gray-50,
+html.obsidian [class*="bg-gray-50/"] {
+  background-color: #18181B;
+}
+
+html.obsidian .bg-slate-100,
+html.obsidian [class*="bg-slate-100/"],
+html.obsidian .bg-zinc-100,
+html.obsidian [class*="bg-zinc-100/"],
+html.obsidian .bg-gray-100 {
+  background-color: #1F1F24;
+}
+
+html.obsidian .hover\:bg-white:hover,
+html.obsidian .hover\:bg-slate-50:hover,
+html.obsidian .hover\:bg-slate-100:hover,
+html.obsidian [class*="hover:bg-slate-100/"]:hover,
+html.obsidian .hover\:bg-zinc-50:hover,
+html.obsidian .hover\:bg-zinc-100:hover,
+html.obsidian [class*="hover:bg-\[\#F8F9FB\]"]:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* Light gradient cards/buttons -> Neutral Obsidian gradients */
+html.obsidian .from-white {
+  --tw-gradient-from: #18181B var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(24 24 27 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+html.obsidian .to-\[\#F9FAFB\],
+html.obsidian .to-\[\#FDFBF7\],
+html.obsidian .to-\[\#F9F4EB\],
+html.obsidian .to-\[\#F5EAD4\] {
+  --tw-gradient-to: #111114 var(--tw-gradient-to-position);
+}
+
+/* Dark ink text -> Crisp neutral high-contrast text */
+html.obsidian .text-\[\#0F172A\],
+html.obsidian .text-slate-900,
+html.obsidian .text-slate-950,
+html.obsidian .text-zinc-900,
+html.obsidian .text-zinc-950,
+html.obsidian .text-gray-900 {
+  color: #F4F4F5;
+}
+
+html.obsidian .text-\[\#334155\],
+html.obsidian .text-slate-700,
+html.obsidian .text-slate-800,
+html.obsidian .text-zinc-700,
+html.obsidian .text-zinc-800,
+html.obsidian .text-gray-700,
+html.obsidian .text-gray-800 {
+  color: #D4D4D8;
+}
+
+html.obsidian .text-\[\#64748B\],
+html.obsidian .text-slate-500,
+html.obsidian .text-slate-600,
+html.obsidian .text-zinc-500,
+html.obsidian .text-zinc-600,
+html.obsidian .text-gray-500,
+html.obsidian .text-gray-600 {
+  color: #A1A1AA;
+}
+
+html.obsidian .hover\:text-\[\#0F172A\]:hover,
+html.obsidian .hover\:text-zinc-950:hover,
+html.obsidian .hover\:text-slate-900:hover {
+  color: #FFFFFF;
+}
+
+/* Dark-brown gold text on light badges -> Luminous champagne gold on obsidian */
+html.obsidian .text-\[\#785312\],
+html.obsidian .text-\[\#7A5B20\] {
+  color: #E8C97E;
+}
+
+html.obsidian .hover\:text-\[\#B58422\]:hover,
+html.obsidian .group:hover .group-hover\:text-\[\#785312\] {
+  color: #F3D999;
+}
+
+/* Light borders & dividers -> Subtle obsidian glass borders */
+html.obsidian [class*="border-\[rgba\(15,23,42"],
+html.obsidian .border-slate-200,
+html.obsidian [class*="border-slate-200/"],
+html.obsidian .border-slate-300,
+html.obsidian .border-zinc-100,
+html.obsidian .border-zinc-200,
+html.obsidian [class*="border-zinc-200/"],
+html.obsidian .border-zinc-300,
+html.obsidian [class*="border-zinc-300/"],
+html.obsidian .border-gray-200 {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+html.obsidian [class*="divide-\[rgba\(15,23,42"] > :not([hidden]) ~ :not([hidden]),
+html.obsidian .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+html.obsidian .divide-zinc-200 > :not([hidden]) ~ :not([hidden]),
+html.obsidian .divide-zinc-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Pastel status surfaces -> Dark translucent status chips */
+html.obsidian .bg-emerald-50,
+html.obsidian [class*="bg-emerald-50/"] {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+html.obsidian .text-emerald-700,
+html.obsidian .text-emerald-800 {
+  color: #6EE7B7;
+}
+html.obsidian .border-emerald-200,
+html.obsidian [class*="border-emerald-300"] {
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+html.obsidian .bg-amber-50,
+html.obsidian [class*="bg-amber-50/"] {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+html.obsidian .text-amber-700,
+html.obsidian .text-amber-800,
+html.obsidian .text-amber-900 {
+  color: #FCD34D;
+}
+html.obsidian .border-amber-200,
+html.obsidian [class*="border-amber-300"] {
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+html.obsidian .bg-sky-50,
+html.obsidian .bg-blue-50,
+html.obsidian [class*="bg-blue-50/"] {
+  background-color: rgba(56, 189, 248, 0.14);
+}
+html.obsidian .text-sky-700,
+html.obsidian .text-sky-800,
+html.obsidian .text-blue-700,
+html.obsidian .text-blue-800 {
+  color: #7DD3FC;
+}
+html.obsidian .border-sky-200,
+html.obsidian [class*="border-sky-300"],
+html.obsidian .border-blue-200,
+html.obsidian [class*="border-blue-300"] {
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+html.obsidian .bg-rose-50,
+html.obsidian [class*="bg-rose-50/"] {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+html.obsidian .text-rose-700,
+html.obsidian .text-rose-800,
+html.obsidian .text-\[\#E11D48\] {
+  color: #FDA4AF;
+}
+html.obsidian .border-rose-200,
+html.obsidian [class*="border-rose-200/"],
+html.obsidian [class*="border-rose-300"] {
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+html.obsidian .bg-purple-50,
+html.obsidian .bg-violet-50 {
+  background-color: rgba(167, 139, 250, 0.14);
+}
+html.obsidian .text-purple-700,
+html.obsidian .text-violet-800 {
+  color: #DDD6FE;
+}
+
+/* Native form inputs inside dark theme */
+html.obsidian input:not([type="checkbox"]):not([type="radio"]),
+html.obsidian textarea,
+html.obsidian select {
+  background-color: #09090B;
+  color: #F4F4F5;
+  border-color: #27272A;
+}
+
+html.obsidian input::placeholder,
+html.obsidian textarea::placeholder {
+  color: #71717A;
+}

@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   Briefcase,
   Edit3,
   FolderKanban,
@@ -12,15 +11,14 @@ import {
   Trash2,
 } from "lucide-react";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { ProjectCardSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { toast } from "@/lib/toast";
 import { Textarea } from "@/components/ui/Textarea";
+import { toast } from "@/lib/toast";
 
 type Project = {
   id: string;
@@ -29,20 +27,52 @@ type Project = {
   status?: string;
   total: number;
   approved: number;
+  review?: number;
   epics?: number;
   created_at?: string;
+  updated_at?: string;
   owner_id?: string;
   owner?: { id: string; name: string; email: string; role: string } | null;
 };
+
+type FilterKey = "all" | "active" | "needs_scope" | "archived";
+type SortKey = "recent" | "stories" | "progress";
+type ViewMode = "cards" | "table";
+
+const MONOGRAM_TONES = [
+  "bg-sky-500/15 text-sky-300 border-sky-400/30",
+  "bg-amber-500/15 text-amber-300 border-amber-400/30",
+  "bg-[#CCA038]/18 text-[#E8C97E] border-[#CCA038]/35",
+  "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+  "bg-violet-500/15 text-violet-300 border-violet-400/30",
+];
+
+function formatRelativeTime(isoDate?: string): string {
+  if (!isoDate) return "recently";
+  const ts = Date.parse(isoDate);
+  if (Number.isNaN(ts)) return "recently";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  const diffWeeks = Math.floor(diffDays / 7);
+  return `${diffWeeks}w ago`;
+}
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Search & Filter state
+  // Search, Filter, Sort, & View state
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<FilterKey>("all");
+  const [sortBy, setSortBy] = useState<SortKey>("recent");
+  const [viewMode, setViewMode] = useState<ViewMode>("cards");
 
   // Create Modal state
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -63,7 +93,9 @@ export default function ProjectsPage() {
 
   // Super Admin state & Freelancers
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
-  const [freelancers, setFreelancers] = useState<Array<{ id: string; name: string; email: string; role: string }>>([]);
+  const [freelancers, setFreelancers] = useState<
+    Array<{ id: string; name: string; email: string; role: string }>
+  >([]);
 
   // Delete Project Confirmation Dialog State
   const [deletingProject, setDeletingProject] = useState<{ id: string; name: string } | null>(null);
@@ -175,80 +207,219 @@ export default function ProjectsPage() {
     }
   }
 
+  const portfolioStats = useMemo(() => {
+    const totalProjects = projects.length;
+    const totalEpics = projects.reduce((sum, p) => sum + (p.epics || 0), 0);
+    const totalStories = projects.reduce((sum, p) => sum + (p.total || 0), 0);
+    const totalApproved = projects.reduce((sum, p) => sum + (p.approved || 0), 0);
+    const signedOffPct = totalStories ? Math.round((totalApproved / totalStories) * 100) : 0;
+
+    const activeCount = projects.filter(
+      (p) => (p.status || "active").toLowerCase() === "active"
+    ).length;
+    const needsScopeCount = projects.filter((p) => (p.approved || 0) === 0).length;
+    const archivedCount = projects.filter(
+      (p) => (p.status || "active").toLowerCase() === "archived"
+    ).length;
+
+    return {
+      totalProjects,
+      totalEpics,
+      totalStories,
+      signedOffPct,
+      activeCount,
+      needsScopeCount,
+      archivedCount,
+    };
+  }, [projects]);
+
   const filteredProjects = useMemo(() => {
-    return projects.filter((p) => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = projects.filter((p) => {
       const matchesSearch =
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (p.description && p.description.toLowerCase().includes(searchQuery.toLowerCase()));
-      const matchesStatus =
-        statusFilter === "all" || (p.status || "active").toLowerCase() === statusFilter;
-      return matchesSearch && matchesStatus;
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.description && p.description.toLowerCase().includes(q));
+      const statusRaw = (p.status || "active").toLowerCase();
+      const matchesFilter =
+        statusFilter === "all" ||
+        (statusFilter === "active" && statusRaw === "active") ||
+        (statusFilter === "archived" && statusRaw === "archived") ||
+        (statusFilter === "needs_scope" && (p.approved || 0) === 0);
+      return matchesSearch && matchesFilter;
     });
-  }, [projects, searchQuery, statusFilter]);
+
+    if (sortBy === "stories") {
+      return [...list].sort((a, b) => (b.total || 0) - (a.total || 0));
+    }
+    if (sortBy === "progress") {
+      return [...list].sort(
+        (a, b) =>
+          (b.total ? (b.approved || 0) / b.total : 0) -
+          (a.total ? (a.approved || 0) / a.total : 0)
+      );
+    }
+    return [...list].sort(
+      (a, b) =>
+        Date.parse(b.updated_at || b.created_at || "") -
+        Date.parse(a.updated_at || a.created_at || "")
+    );
+  }, [projects, searchQuery, statusFilter, sortBy]);
+
+  function openEditModal(project: Project) {
+    setEditing(project);
+    setEditName(project.name);
+    setEditDesc(project.description || "");
+    setEditStatus(project.status || "active");
+    setEditOwnerId(project.owner_id || "");
+    setEditError("");
+  }
 
   return (
     <div>
       <DashboardHeader
-        eyebrow="PROJECTS"
+        eyebrow="WORKSPACE"
         title="Projects"
-        description="Organize requirements by client or initiative."
         actions={
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<Plus size={15} />}
-            onClick={() => {
-              setName("");
-              setDescription("");
-              setCreateError("");
-              setCreateModalOpen(true);
-            }}
-          >
-            New project
-          </Button>
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search projects..."
+                aria-label="Search projects"
+                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] pl-9 pr-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCA038] focus:outline-none"
+              />
+            </div>
+            <Button
+              variant="primary"
+              size="md"
+              leftIcon={<Plus size={15} />}
+              onClick={() => {
+                setName("");
+                setDescription("");
+                setCreateError("");
+                setCreateModalOpen(true);
+              }}
+            >
+              New project
+            </Button>
+          </div>
         }
       />
 
-      <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6">
-        {/* Search and Filters Bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search projects..."
-              className="h-9 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white/85 pl-9 pr-3.5 text-xs sm:text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
-            />
+      <main className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:px-8 space-y-6">
+        {/* Subtle 4-Pill Portfolio Strip */}
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-2xl border border-zinc-800 bg-[#141417] px-4 py-3.5">
+            <div className="text-xs text-zinc-400">Total Projects</div>
+            <div className="text-xl font-bold text-zinc-50 mt-0.5 tabular-nums">
+              {portfolioStats.totalProjects}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-zinc-800 bg-[#141417] px-4 py-3.5">
+            <div className="text-xs text-zinc-400">Total Epics</div>
+            <div className="text-xl font-bold text-zinc-50 mt-0.5 tabular-nums">
+              {portfolioStats.totalEpics}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-zinc-800 bg-[#141417] px-4 py-3.5">
+            <div className="text-xs text-zinc-400">Defined Stories</div>
+            <div className="text-xl font-bold text-zinc-50 mt-0.5 tabular-nums">
+              {portfolioStats.totalStories}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-[#CCA038]/30 bg-[#141417] px-4 py-3.5">
+            <div className="text-xs text-[#E8C97E]">Signed Off</div>
+            <div className="text-xl font-bold text-[#CCA038] mt-0.5 tabular-nums">
+              {portfolioStats.signedOffPct}%
+            </div>
+          </div>
+        </section>
+
+        {/* Filter + View Bar */}
+        <section className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+            {(
+              [
+                { key: "all", label: `All (${portfolioStats.totalProjects})` },
+                { key: "active", label: `Active (${portfolioStats.activeCount})` },
+                { key: "needs_scope", label: `Needs Scope (${portfolioStats.needsScopeCount})` },
+                { key: "archived", label: `Archived (${portfolioStats.archivedCount})` },
+              ] as const
+            ).map((chip) => {
+              const active = statusFilter === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => setStatusFilter(chip.key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                    active
+                      ? "bg-[#CCA038]/18 text-[#E8C97E] border-[#CCA038]/40"
+                      : "bg-[#141417] text-zinc-400 border-zinc-800 hover:text-zinc-100"
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-auto">
+          <div className="flex items-center gap-2">
             <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-9 rounded-xl border border-[rgba(15,23,42,0.11)] bg-white/85 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+              aria-label="Sort projects"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+              className="rounded-xl border border-zinc-800 bg-[#141417] px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-[#CCA038] cursor-pointer"
             >
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="completed">Completed</option>
-              <option value="archived">Archived</option>
+              <option value="recent">Recently Updated</option>
+              <option value="stories">Most Stories</option>
+              <option value="progress">Highest Approval</option>
             </select>
+
+            <div className="inline-flex rounded-xl border border-zinc-800 bg-[#141417] p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode("cards")}
+                className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+                  viewMode === "cards"
+                    ? "bg-[#CCA038] text-white"
+                    : "text-zinc-400 hover:text-zinc-100"
+                }`}
+              >
+                Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+                  viewMode === "table"
+                    ? "bg-[#CCA038] text-white"
+                    : "text-zinc-400 hover:text-zinc-100"
+                }`}
+              >
+                Table
+              </button>
+            </div>
           </div>
-        </div>
+        </section>
 
         {error && (
-          <div className="rounded-xl border border-rose-200/80 bg-rose-50/80 p-4 text-xs sm:text-sm text-[#E11D48]">
+          <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 p-4 text-xs sm:text-sm text-rose-300">
             {error}
           </div>
         )}
 
-        {/* Project Cards Grid */}
+        {/* Content Area: Wide 2-Column Editorial Cards or Compact Table */}
         {loading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <ProjectCardSkeleton />
             <ProjectCardSkeleton />
             <ProjectCardSkeleton />
             <ProjectCardSkeleton />
@@ -270,10 +441,10 @@ export default function ProjectsPage() {
               }
             />
           ) : (
-            <div className="rounded-[18px] border border-dashed border-[rgba(15,23,42,0.14)] bg-white/50 p-8 text-center">
-              <p className="text-sm font-medium text-[#0F172A]">No projects found</p>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Try searching with a different term or reset the status filter.
+            <div className="rounded-2xl border border-dashed border-zinc-800 bg-[#141417] p-10 text-center">
+              <p className="text-sm font-medium text-zinc-100">No projects found</p>
+              <p className="mt-1 text-xs text-zinc-400">
+                Try searching with a different term or reset the filter.
               </p>
               <Button
                 variant="outline"
@@ -288,119 +459,209 @@ export default function ProjectsPage() {
               </Button>
             </div>
           )
+        ) : viewMode === "table" ? (
+          <div className="rounded-2xl border border-zinc-800 bg-[#141417] overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+            <div className="divide-y divide-zinc-800/80">
+              {filteredProjects.map((project, idx) => {
+                const total = project.total || 0;
+                const approved = project.approved || 0;
+                const review = project.review || 0;
+                const epics = project.epics || 0;
+                const appPct = total ? Math.round((approved / total) * 100) : 0;
+                const revPct = total ? Math.round((review / total) * 100) : 0;
+                const statusRaw = (project.status || "active").toLowerCase();
+                const toneClass = MONOGRAM_TONES[idx % MONOGRAM_TONES.length];
+
+                return (
+                  <div
+                    key={project.id}
+                    className="px-5 py-4 hover:bg-zinc-900/70 transition flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <Link
+                      href={`/project/${project.id}`}
+                      className="flex items-center gap-3.5 min-w-0 flex-1"
+                    >
+                      <span
+                        className={`h-9 w-9 rounded-xl border ${toneClass} font-bold text-xs grid place-items-center shrink-0`}
+                      >
+                        {project.name.slice(0, 1).toUpperCase()}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-zinc-100 hover:text-[#E8C97E] transition truncate">
+                            {project.name}
+                          </span>
+                          <span className="text-xs text-zinc-400 capitalize">· {statusRaw}</span>
+                        </div>
+                        <div className="text-xs text-zinc-400 truncate mt-0.5">
+                          {epics} {epics === 1 ? "Epic" : "Epics"} · {total}{" "}
+                          {total === 1 ? "Story" : "Stories"} · Updated{" "}
+                          {formatRelativeTime(project.updated_at || project.created_at)}
+                        </div>
+                      </div>
+                    </Link>
+
+                    <div className="flex items-center gap-4 shrink-0">
+                      <div className="w-32 space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-zinc-300 tabular-nums">
+                            {approved}/{total}
+                          </span>
+                          <span className="text-[#E8C97E] tabular-nums">{appPct}%</span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[#09090B] border border-zinc-800 overflow-hidden flex">
+                          <div className="h-full bg-[#CCA038]" style={{ width: `${appPct}%` }} />
+                          <div className="h-full bg-sky-400" style={{ width: `${revPct}%` }} />
+                        </div>
+                      </div>
+
+                      <DropdownMenu
+                        ariaLabel={`Options for ${project.name}`}
+                        items={[
+                          {
+                            label: "Edit details",
+                            icon: <Edit3 size={14} />,
+                            onClick: () => openEditModal(project),
+                          },
+                          {
+                            label: "Delete project",
+                            icon: <Trash2 size={14} />,
+                            variant: "danger",
+                            onClick: () => handleRemove(project.id, project.name),
+                          },
+                        ]}
+                      />
+
+                      <Link
+                        href={`/project/${project.id}`}
+                        className="text-xs font-semibold text-[#CCA038] hover:text-[#E8C97E] transition"
+                      >
+                        Open →
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredProjects.map((project) => {
-              const progress = project.total
-                ? Math.round((project.approved / project.total) * 100)
-                : 0;
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredProjects.map((project, idx) => {
+              const total = project.total || 0;
+              const approved = project.approved || 0;
+              const review = project.review || 0;
+              const draft = Math.max(0, total - approved - review);
+              const epics = project.epics || 0;
+              const appPct = total ? Math.round((approved / total) * 100) : 0;
+              const revPct = total ? Math.round((review / total) * 100) : 0;
               const statusRaw = (project.status || "active").toLowerCase();
-              const badgeVariant =
-                statusRaw === "completed"
-                  ? "completed"
-                  : statusRaw === "archived"
-                  ? "neutral"
-                  : "approved";
+              const dotClass =
+                statusRaw === "archived"
+                  ? "bg-zinc-500"
+                  : statusRaw === "completed"
+                  ? "bg-sky-400"
+                  : "bg-emerald-400";
+              const toneClass = MONOGRAM_TONES[idx % MONOGRAM_TONES.length];
 
               return (
                 <div
                   key={project.id}
-                  className="group relative flex flex-col justify-between rounded-[18px] border border-[rgba(15,23,42,0.08)] bg-white/82 p-5 shadow-[0_8px_30px_rgba(15,23,42,0.055)] backdrop-blur-[16px] transition-all hover:border-[rgba(15,23,42,0.16)] hover:shadow-[0_12px_35px_rgba(15,23,42,0.08)]"
+                  className="group rounded-2xl border border-zinc-800 bg-[#141417] p-5 hover:border-[#CCA038]/55 transition flex flex-col justify-between gap-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
                 >
-                  <div>
-                    {/* Top Row: Title, Status Badge, & Menu */}
+                  <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F8F9FB] border border-[rgba(204,160,56,0.16)] text-xs font-semibold text-[#785312]">
+                      <Link
+                        href={`/project/${project.id}`}
+                        className="flex items-center gap-3.5 min-w-0 flex-1"
+                      >
+                        <div
+                          className={`h-11 w-11 rounded-xl border ${toneClass} font-bold text-sm grid place-items-center shrink-0`}
+                        >
                           {project.name.slice(0, 1).toUpperCase()}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <Link
-                            href={`/project/${project.id}`}
-                            className="block text-base font-semibold tracking-tight text-[#0F172A] group-hover:text-[#785312] transition truncate"
-                          >
-                            {project.name}
-                          </Link>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                            <Badge
-                              variant={badgeVariant}
-                              size="sm"
-                              showIcon={false}
-                            >
-                              {project.status || "Active"}
-                            </Badge>
-                            {isSuperAdmin && project.owner && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 border border-rose-200">
-                                <Briefcase size={10} />
-                                {project.owner.name}
-                              </span>
-                            )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <h3 className="text-base font-semibold text-zinc-50 group-hover:text-[#E8C97E] transition truncate">
+                              {project.name}
+                            </h3>
+                            <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400 capitalize">
+                              <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+                              {statusRaw}
+                            </span>
                           </div>
+                          <p className="text-xs text-zinc-400 mt-0.5 truncate">
+                            Updated {formatRelativeTime(project.updated_at || project.created_at)}
+                            {isSuperAdmin && project.owner ? ` · Lead: ${project.owner.name}` : ""}
+                          </p>
                         </div>
-                      </div>
+                      </Link>
 
-                      <div className="flex items-center shrink-0">
-                        <DropdownMenu
-                          ariaLabel={`Options for ${project.name}`}
-                          items={[
-                            {
-                              label: "Edit details",
-                              icon: <Edit3 size={14} />,
-                              onClick: () => {
-                                setEditing(project);
-                                setEditName(project.name);
-                                setEditDesc(project.description || "");
-                                setEditStatus(project.status || "active");
-                                setEditOwnerId(project.owner_id || "");
-                                setEditError("");
-                              },
-                            },
-                            {
-                              label: "Delete project",
-                              icon: <Trash2 size={14} />,
-                              variant: "danger",
-                              onClick: () => handleRemove(project.id, project.name),
-                            },
-                          ]}
+                      <DropdownMenu
+                        ariaLabel={`Options for ${project.name}`}
+                        items={[
+                          {
+                            label: "Edit details",
+                            icon: <Edit3 size={14} />,
+                            onClick: () => openEditModal(project),
+                          },
+                          {
+                            label: "Delete project",
+                            icon: <Trash2 size={14} />,
+                            variant: "danger",
+                            onClick: () => handleRemove(project.id, project.name),
+                          },
+                        ]}
+                      />
+                    </div>
+
+                    <p
+                      className={`text-xs leading-relaxed line-clamp-2 min-h-[2.25rem] ${
+                        project.description ? "text-zinc-300" : "text-zinc-500 italic"
+                      }`}
+                    >
+                      {project.description ||
+                        "No brief added yet — open workspace to add scope or generate stories."}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-zinc-400">
+                          <strong className="text-[#E8C97E]">{approved}</strong> approved ·{" "}
+                          <strong className="text-sky-300">{review}</strong> review ·{" "}
+                          <strong className="text-zinc-300">{draft}</strong> draft
+                        </span>
+                        <span className="font-semibold text-zinc-200 tabular-nums">{appPct}%</span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-[#09090B] border border-zinc-800 overflow-hidden flex">
+                        <div
+                          className="h-full bg-[#CCA038] transition-all duration-300"
+                          style={{ width: `${appPct}%` }}
+                        />
+                        <div
+                          className="h-full bg-sky-400 transition-all duration-300"
+                          style={{ width: `${revPct}%` }}
                         />
                       </div>
                     </div>
 
-                    {/* Description */}
-                    <p className="mt-3 text-xs sm:text-sm text-[#334155] line-clamp-2 leading-relaxed min-h-[2.5rem]">
-                      {project.description || "No project description provided."}
-                    </p>
-
-                    {/* Stats Hierarchy */}
-                    <div className="mt-4 flex items-center gap-3 text-xs text-[#334155] font-medium">
-                      <span>{project.epics || 0} Epics</span>
-                      <span className="text-[rgba(15,23,42,0.2)]">•</span>
-                      <span>{project.total || 0} Stories</span>
-                      <span className="text-[rgba(15,23,42,0.2)]">•</span>
-                      <span className="text-[#059669] font-semibold">
-                        {project.approved || 0} Approved
-                      </span>
+                    <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2.5 py-1 rounded-lg bg-[#09090B] border border-zinc-800 text-zinc-300">
+                          {epics} {epics === 1 ? "Epic" : "Epics"}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg bg-[#09090B] border border-zinc-800 text-zinc-300">
+                          {total} {total === 1 ? "Story" : "Stories"}
+                        </span>
+                      </div>
+                      <Link
+                        href={`/project/${project.id}`}
+                        className="font-semibold text-[#CCA038] group-hover:text-[#E8C97E] group-hover:translate-x-0.5 transition shrink-0"
+                      >
+                        Open Workspace →
+                      </Link>
                     </div>
-
-                    {/* Progress Bar */}
-                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[rgba(15,23,42,0.06)]">
-                      <div
-                        className="h-full rounded-full bg-[#CCA038] transition-all duration-300"
-                        style={{ width: `${progress}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Card Footer */}
-                  <div className="mt-4 pt-3 border-t border-[rgba(15,23,42,0.06)] flex items-center justify-between text-xs text-[#334155]">
-                    <span>{progress}% reviewed</span>
-                    <Link
-                      href={`/project/${project.id}`}
-                      className="inline-flex items-center gap-1 font-medium text-[#0F172A] group-hover:text-[#785312] transition"
-                    >
-                      <span>Open</span>
-                      <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-                    </Link>
                   </div>
                 </div>
               );
@@ -438,8 +699,8 @@ export default function ProjectsPage() {
       >
         <form id="create-project-form" onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
-              Project Name <span className="text-rose-500">*</span>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Project Name <span className="text-rose-400">*</span>
             </label>
             <input
               type="text"
@@ -448,12 +709,12 @@ export default function ProjectsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. OfferNearU, Customer Portal"
-              className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#334155] mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
               Short Description
             </label>
             <Textarea
@@ -461,19 +722,19 @@ export default function ProjectsPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Brief description of the product or initiative..."
-              className="w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] resize-none"
+              className="w-full rounded-xl border border-zinc-800 bg-[#09090B] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] resize-none"
             />
           </div>
 
           {isSuperAdmin && (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#334155] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
                 Assign to Freelancer (Lead)
               </label>
               <select
                 value={createOwnerId}
                 onChange={(e) => setCreateOwnerId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] cursor-pointer"
               >
                 <option value="">Default (Super Admin)</option>
                 {freelancers.map((f) => (
@@ -482,14 +743,15 @@ export default function ProjectsPage() {
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[11px] text-[#64748B]">
-                The mapped freelancer will see this project on their dashboard with project lead access.
+              <p className="mt-1 text-[11px] text-zinc-400">
+                The mapped freelancer will see this project on their dashboard with project lead
+                access.
               </p>
             </div>
           )}
 
           {createError && (
-            <p className="text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg">
+            <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 p-2.5 rounded-lg">
               {createError}
             </p>
           )}
@@ -504,11 +766,7 @@ export default function ProjectsPage() {
         description="Update project details or manage status."
         footer={
           <>
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => setEditing(null)}
-            >
+            <Button variant="outline" type="button" onClick={() => setEditing(null)}>
               Cancel
             </Button>
             <Button
@@ -525,38 +783,38 @@ export default function ProjectsPage() {
       >
         <form id="edit-project-form" onSubmit={handleUpdate} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#334155] mb-1.5">
-              Project Name <span className="text-rose-500">*</span>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Project Name <span className="text-rose-400">*</span>
             </label>
             <input
               type="text"
               required
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#334155] mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
               Description
             </label>
             <Textarea
               rows={3}
               value={editDesc}
               onChange={(e) => setEditDesc(e.target.value)}
-              className="w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] resize-none"
+              className="w-full rounded-xl border border-zinc-800 bg-[#09090B] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] resize-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#334155] mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
               Status
             </label>
             <select
               value={editStatus}
               onChange={(e) => setEditStatus(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] cursor-pointer"
             >
               <option value="active">Active</option>
               <option value="completed">Completed</option>
@@ -566,13 +824,13 @@ export default function ProjectsPage() {
 
           {isSuperAdmin && (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#334155] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
                 Assigned Freelancer / Project Lead
               </label>
               <select
                 value={editOwnerId}
                 onChange={(e) => setEditOwnerId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] cursor-pointer"
               >
                 <option value="">Unassigned (Super Admin)</option>
                 {freelancers.map((f) => (
@@ -581,14 +839,15 @@ export default function ProjectsPage() {
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[11px] text-[#64748B]">
-                Reassigning this project will map it directly to the selected freelancer as Project Lead.
+              <p className="mt-1 text-[11px] text-zinc-400">
+                Reassigning this project will map it directly to the selected freelancer as Project
+                Lead.
               </p>
             </div>
           )}
 
           {editError && (
-            <p className="text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg">
+            <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 p-2.5 rounded-lg">
               {editError}
             </p>
           )}

@@ -28,6 +28,7 @@ export async function GET() {
   let query = adminClient
     .from("projects")
     .select("id,name,description,status,created_at,updated_at,owner_id")
+    .order("updated_at", { ascending: false })
     .order("created_at", { ascending: false });
 
   if (!isSuperAdmin) {
@@ -52,7 +53,10 @@ export async function GET() {
 
   const [{ data: stories }, { data: epics }] = await Promise.all([
     projectIds.length > 0
-      ? adminClient.from("stories").select("project_id,status").in("project_id", projectIds)
+      ? adminClient
+          .from("stories")
+          .select("project_id,status,client_review_status,team_review_status")
+          .in("project_id", projectIds)
       : Promise.resolve({ data: [] }),
     projectIds.length > 0
       ? adminClient.from("epics").select("project_id").in("project_id", projectIds)
@@ -62,9 +66,23 @@ export async function GET() {
   const counts: Record<string, { total: number; approved: number; review: number; epics: number }> = {};
   for (const s of stories ?? []) {
     const c = counts[s.project_id] ?? { total: 0, approved: 0, review: 0, epics: 0 };
+    const normalizedStatus = (s.status || "").toLowerCase();
+    const isApproved =
+      normalizedStatus === "approved" ||
+      normalizedStatus === "done" ||
+      normalizedStatus === "completed" ||
+      s.client_review_status === "approved";
+    const isInReview =
+      !isApproved &&
+      (normalizedStatus === "review" ||
+        normalizedStatus === "active" ||
+        normalizedStatus === "in_development" ||
+        normalizedStatus === "changes_requested" ||
+        s.team_review_status === "approved");
+
     c.total += 1;
-    if (s.status === "approved") c.approved += 1;
-    if (s.status === "review") c.review += 1;
+    if (isApproved) c.approved += 1;
+    else if (isInReview) c.review += 1;
     counts[s.project_id] = c;
   }
   for (const e of epics ?? []) {
