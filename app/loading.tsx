@@ -87,10 +87,10 @@ export default function Loading() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#F8F9FA",
+          background: "#09090B",
           backgroundImage:
-            "radial-gradient(ellipse at 20% 10%, rgba(210,193,235,0.28) 0%, transparent 50%), " +
-            "radial-gradient(ellipse at 80% 90%, rgba(202,220,240,0.20) 0%, transparent 50%)",
+            "radial-gradient(ellipse at 20% 15%, rgba(204,160,56,0.12) 0%, transparent 48%), " +
+            "radial-gradient(ellipse at 80% 85%, rgba(232,201,126,0.07) 0%, transparent 48%)",
           fontFamily:
             '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
         }}
@@ -114,7 +114,7 @@ export default function Loading() {
                 fontWeight: 700,
                 letterSpacing: "-0.04em",
                 lineHeight: 1,
-                color: "#0F172A",
+                color: "#F4F4F5",
               }}
             >
               REQ<span style={{ color: "#CCA038" }}>ly</span>
@@ -130,7 +130,7 @@ export default function Loading() {
                 fontWeight: 700,
                 letterSpacing: "0.06em",
                 textTransform: "uppercase",
-                color: "#0F172A", // Default to black/dark for the base text
+                color: "#A1A1AA",
               }}
             >
               From <span style={{ color: "#CCA038" }}>requirements</span> to <span style={{ color: "#CCA038" }}>delivery</span>

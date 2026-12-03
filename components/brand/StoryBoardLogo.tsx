@@ -32,10 +32,9 @@ const SIZE_MAP = {
 };
 
 /**
- * Reqly Signature Vector Logo Mark — Concept B: 3D Stepped Hierarchy Cubes
- * Architectural 3D isometric ingots representing Requirements -> Breakdown -> Delivery.
- * Free-standing on transparent background (or optional clean white porcelain badge).
- * Pure geometric architectural symbol — non-lettermark.
+ * Reqly Signature Vector Logo Mark — Concept C: Modular Aperture Core
+ * Interlocking titanium & champagne-gold brackets framing a diamond core.
+ * Pure geometric modular symbol — crisp at 16px favicon and 56px hero scale.
  */
 export function ReqlyLogoMark({
   size = 32,
@@ -64,7 +63,7 @@ export function ReqlyLogoMark({
         <defs>
           {/* Optional Porcelain Pearl Squircle Gradient */}
           <linearGradient
-            id={`cube-white-bg-${id}`}
+            id={`ap-white-bg-${id}`}
             x1="0"
             y1="0"
             x2="32"
@@ -77,7 +76,7 @@ export function ReqlyLogoMark({
 
           {/* Champagne Gold Perimeter Hairline Rim */}
           <linearGradient
-            id={`cube-rim-${id}`}
+            id={`ap-rim-${id}`}
             x1="0"
             y1="0"
             x2="32"
@@ -90,37 +89,30 @@ export function ReqlyLogoMark({
             <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.1" />
           </linearGradient>
 
-          {/* Top Face (Specular Champagne Light) */}
-          <linearGradient id={`cube-top-${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FFFDF7" />
-            <stop offset="35%" stopColor="#FCEAB8" />
-            <stop offset="100%" stopColor="#E2B74B" />
+          {/* Top-Left Titanium / Silver Bracket */}
+          <linearGradient id={`ap-titanium-${id}`} x1="5" y1="5" x2="18" y2="18" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#F4F4F5" />
+            <stop offset="55%" stopColor="#D4D4D8" />
+            <stop offset="100%" stopColor="#A1A1AA" />
           </linearGradient>
 
-          {/* Left Face (Warm Satin Metallic Midtone) */}
-          <linearGradient id={`cube-left-${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#ECC670" />
-            <stop offset="55%" stopColor="#CCA038" />
-            <stop offset="100%" stopColor="#A1741D" />
+          {/* Bottom-Right Champagne Gold Bracket */}
+          <linearGradient id={`ap-gold-${id}`} x1="12" y1="12" x2="27" y2="27" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FCEAB8" />
+            <stop offset="50%" stopColor="#CCA038" />
+            <stop offset="100%" stopColor="#8A6014" />
           </linearGradient>
 
-          {/* Right Face (Deep Honey-Bronze Shadow) */}
-          <linearGradient id={`cube-right-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#996D14" />
-            <stop offset="60%" stopColor="#734F0C" />
-            <stop offset="100%" stopColor="#473005" />
+          {/* Center Diamond Core */}
+          <linearGradient id={`ap-core-${id}`} x1="12.5" y1="12.5" x2="19.5" y2="19.5" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFF7DF" />
+            <stop offset="45%" stopColor="#E8C97E" />
+            <stop offset="100%" stopColor="#B88622" />
           </linearGradient>
 
-          {/* Edge Specular Glint */}
-          <linearGradient id={`cube-glint-${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
-            <stop offset="60%" stopColor="#FCE5A4" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#CCA038" stopOpacity="0.1" />
-          </linearGradient>
-
-          {/* Warm Amber-Bronze Ambient Drop Shadow (No harsh black) */}
+          {/* Warm Amber Ambient Drop Shadow */}
           <filter
-            id={`cube-drop-${id}`}
+            id={`ap-drop-${id}`}
             x="-20%"
             y="-20%"
             width="140%"
@@ -137,8 +129,8 @@ export function ReqlyLogoMark({
               dx="0"
               dy="0.5"
               stdDeviation="0.4"
-              floodColor="#2A1B05"
-              floodOpacity="0.20"
+              floodColor="#09090B"
+              floodOpacity="0.25"
             />
           </filter>
         </defs>
@@ -146,44 +138,41 @@ export function ReqlyLogoMark({
         {/* 1. Optional White Porcelain Badge (Only rendered if bg === "white") */}
         {bg === "white" && (
           <>
-            <rect width="32" height="32" rx="8" fill={`url(#cube-white-bg-${id})`} />
+            <rect width="32" height="32" rx="8" fill={`url(#ap-white-bg-${id})`} />
             <rect
               x="0.5"
               y="0.5"
               width="31"
               height="31"
               rx="7.5"
-              stroke={`url(#cube-rim-${id})`}
+              stroke={`url(#ap-rim-${id})`}
               strokeWidth="1"
             />
           </>
         )}
 
-        {/* 2. 3D Stepped Hierarchy Cubes (Free-standing, no 'R' letter, no dark box) */}
-        <g filter={`url(#cube-drop-${id})`}>
-          {/* ================= 1. TOP CUBE (Peak / Verified Delivery) ================= */}
-          <path d="M16.5 8.5L16.5 15L21 17.5L21 11Z" fill={`url(#cube-left-${id})`} />
-          <path d="M21 11L21 17.5L25.5 15L25.5 8.5Z" fill={`url(#cube-right-${id})`} />
-          <path d="M21 6L25.5 8.5L21 11L16.5 8.5Z" fill={`url(#cube-top-${id})`} />
-          <path d="M21 6L16.5 8.5L21 11" stroke={`url(#cube-glint-${id})`} strokeWidth="0.6" strokeLinecap="round" />
-
-          {/* ================= 2. CENTER CUBE (Story Breakdown Tier) ================= */}
-          <path d="M11 13.5L11 20L15.5 22.5L15.5 16Z" fill={`url(#cube-left-${id})`} />
-          <path d="M15.5 16L15.5 22.5L17.5 21.4L17.5 14.9Z" fill={`url(#cube-right-${id})`} />
-          <path d="M15.5 11L20 13.5L15.5 16L11 13.5Z" fill={`url(#cube-top-${id})`} />
-          <path d="M15.5 11L11 13.5L15.5 16" stroke={`url(#cube-glint-${id})`} strokeWidth="0.6" strokeLinecap="round" />
-
-          {/* ================= 3. BOTTOM-LEFT CUBE (Requirements Base Tier) ================= */}
-          <path d="M6 18.5L6 25L10.5 27.5L10.5 21Z" fill={`url(#cube-left-${id})`} />
-          <path d="M10.5 21L10.5 27.5L15 25L15 18.5Z" fill={`url(#cube-right-${id})`} />
-          <path d="M10.5 16L15 18.5L10.5 21L6 18.5Z" fill={`url(#cube-top-${id})`} />
-          <path d="M10.5 16L6 18.5L10.5 21" stroke={`url(#cube-glint-${id})`} strokeWidth="0.6" strokeLinecap="round" />
-
-          {/* ================= 4. BOTTOM-RIGHT CUBE (Verified Output Tier) ================= */}
-          <path d="M16.5 18.5L16.5 25L21 27.5L21 21Z" fill={`url(#cube-left-${id})`} />
-          <path d="M21 21L21 27.5L25.5 25L25.5 18.5Z" fill={`url(#cube-right-${id})`} />
-          <path d="M21 16L25.5 18.5L21 21L16.5 18.5Z" fill={`url(#cube-top-${id})`} />
-          <path d="M21 16L16.5 18.5L21 21" stroke={`url(#cube-glint-${id})`} strokeWidth="0.6" strokeLinecap="round" />
+        {/* 2. Modular Aperture Core */}
+        <g filter={`url(#ap-drop-${id})`}>
+          {/* Top-left interlocking bracket */}
+          <path
+            d="M5.5 17.5V8C5.5 6.61929 6.61929 5.5 8 5.5H20.5L15.5 10.5H10.5V17.5H5.5Z"
+            fill={bg === "white" ? "#27272A" : `url(#ap-titanium-${id})`}
+          />
+          {/* Bottom-right interlocking gold bracket */}
+          <path
+            d="M26.5 14.5V24C26.5 25.3807 25.3807 26.5 24 26.5H11.5L16.5 21.5H21.5V14.5H26.5Z"
+            fill={`url(#ap-gold-${id})`}
+          />
+          {/* Center rotated diamond nucleus */}
+          <rect
+            x="13.2"
+            y="13.2"
+            width="5.6"
+            height="5.6"
+            rx="1.2"
+            transform="rotate(45 16 16)"
+            fill={`url(#ap-core-${id})`}
+          />
         </g>
       </svg>
     </div>

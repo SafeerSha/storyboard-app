@@ -86,7 +86,7 @@ export function AuthForm() {
               fontWeight: 700,
               letterSpacing: "-0.04em",
               lineHeight: 1,
-              color: "#0F172A",
+              color: "#F4F4F5",
             }}
           >
             REQ<span style={{ color: "#CCA038" }}>ly</span>
@@ -109,7 +109,7 @@ export function AuthForm() {
               fontWeight: 700,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
-              color: "#0F172A", // Default to black/dark for the base text
+              color: "#A1A1AA",
             }}
           >
             From <span style={{ color: "#CCA038" }}>requirements</span> to <span style={{ color: "#CCA038" }}>delivery</span>

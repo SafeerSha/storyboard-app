@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'From requirements to delivery.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#F8F9FA',
+    background_color: '#09090B',
     theme_color: '#CCA038',
     orientation: 'portrait-primary',
     icons: [
