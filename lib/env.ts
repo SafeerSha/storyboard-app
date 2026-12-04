@@ -28,6 +28,11 @@ const envSchema = z.object({
     .min(32, "CLIENT_SESSION_SECRET must be at least 32 characters")
     .optional(),
 
+  // NestJS Backend Cutover (optional until full migration)
+  BACKEND_URL: z.string().url("BACKEND_URL must be a valid URL").optional(),
+  USE_NEST_BACKEND: z.enum(["true", "false"]).optional(),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters").optional(),
+
   // AI
   GEMINI_API_KEY: z.string().min(10, "GEMINI_API_KEY is required"),
 

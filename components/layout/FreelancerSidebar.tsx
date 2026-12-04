@@ -51,10 +51,15 @@ export function FreelancerSidebar({
       fetch("/api/auth/me")
         .then((r) => r.json())
         .then((data) => {
-          if (data?.authenticated && data?.user) {
-            setUserEmail(data.user.email);
-            setUserRole(data.user.role);
-            setUserNameState(data.user.name);
+          const resolvedUser = data?.user;
+          if ((data?.authenticated || data?.actorType) && resolvedUser) {
+            setUserEmail(resolvedUser.email || resolvedUser.username || "");
+            setUserRole(
+              data?.actorType === "team_user"
+                ? "collaborator"
+                : resolvedUser.role || data?.actorType || "freelancer"
+            );
+            setUserNameState(resolvedUser.name || resolvedUser.email?.split("@")[0] || "Freelancer");
           }
         })
         .catch(() => {
@@ -91,8 +96,13 @@ export function FreelancerSidebar({
   }, [showUserMenu]);
 
   async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore when running purely on NestJS backend
+    }
     toast.flash("success", "Signed out successfully");
     window.location.href = "/login";
   }

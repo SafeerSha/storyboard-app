@@ -62,6 +62,15 @@ export class AuthGuard implements CanActivate {
     }
 
     const cookies = (request.cookies ?? {}) as Record<string, string | undefined>;
+    const sessionToken = cookies['storyboard_session'];
+    if (sessionToken && process.env.JWT_SECRET) {
+      const verified = await this.verifyJwt(
+        sessionToken,
+        process.env.JWT_SECRET,
+      );
+      if (verified) return verified;
+    }
+
     const clientToken = cookies['storyboard_client_session'];
     if (clientToken && process.env.CLIENT_SESSION_SECRET) {
       const verified = await this.verifyJwt(

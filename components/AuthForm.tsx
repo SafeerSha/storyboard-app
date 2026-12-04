@@ -54,13 +54,21 @@ export function AuthForm() {
       }
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to sign in");
+        const errMsg = Array.isArray(data.message) ? data.message[0] : data.message;
+        throw new Error(data.error || errMsg || "Failed to sign in");
       }
+
+      const defaultRedirect =
+        data.actorType === "client"
+          ? "/client"
+          : data.actorType === "team_user"
+            ? "/team"
+            : "/";
 
       success = true;
       setIsRedirecting(true);
       toast.success("Login successful");
-      router.push(data.redirectTo || "/");
+      router.push(data.redirectTo || defaultRedirect);
       router.refresh();
     } catch (err: any) {
       const userMessage = err?.message || "Unable to sign in. Please check your credentials and try again.";

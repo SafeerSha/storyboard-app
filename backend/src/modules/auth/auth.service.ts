@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { SignJWT } from 'jose';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { MailService } from '../../common/services/mail.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   LoginDto,
@@ -18,7 +19,10 @@ import type {
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async login(dto: LoginDto) {
     const portal = dto.portal ?? 'freelancer';
@@ -152,13 +156,21 @@ export class AuthService {
     const otp = String(randomInt(100000, 999999));
     const otpHash = createHash('sha256').update(otp).digest('hex');
 
-    await this.prisma.passwordResetOtp.create({
-      data: {
-        email,
-        otpHash,
-        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
-      },
+    const profile = await this.prisma.freelancerProfile.findUnique({
+      where: { email },
+      select: { id: true, status: true },
     });
+
+    if (profile && profile.status === 'active') {
+      await this.prisma.passwordResetOtp.create({
+        data: {
+          email,
+          otpHash,
+          expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        },
+      });
+      await this.mailService.sendOtpEmail(email, otp).catch(() => false);
+    }
 
     // Generic response to prevent account enumeration
     return { ok: true, message: 'If the account exists, an OTP has been sent.' };

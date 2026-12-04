@@ -1,19 +1,53 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
+  NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  ServiceUnavailableException,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import { AiService } from '../../common/services/ai.service.js';
+import { StorageService } from '../../common/services/storage.service.js';
 import { AllowedActors, CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 
+const SUPPORTED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+]);
+
+const SUPPORTED_VIDEO_TYPES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/ogg',
+  'video/x-matroska',
+]);
+
+const MAX_IMAGE_SIZE_BYTES = 15 * 1024 * 1024;
+const MAX_VIDEO_SIZE_BYTES = 100 * 1024 * 1024;
+
 @Controller()
 export class WorkspaceController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly projectAccess: ProjectAccessService,
+    private readonly aiService: AiService,
+    private readonly storageService: StorageService,
+  ) {}
 
   @Get('notifications')
   listNotifications(@CurrentActor() actor: AuthActor) {
@@ -99,28 +133,166 @@ export class WorkspaceController {
       },
     });
 
-    return { conversationId: conv.id, status: 'received' };
+    const aiReply =
+      (await this.aiService.generateText(
+        `You are the REQly workspace assistant. Respond concisely to the user.\n\nUser: ${body.message}`,
+      )) ?? null;
+
+    if (aiReply) {
+      await this.prisma.workspaceBotMessage.create({
+        data: {
+          conversationId: conv.id,
+          senderType: 'assistant',
+          content: aiReply,
+        },
+      });
+    }
+
+    return {
+      conversationId: conv.id,
+      status: aiReply ? 'completed' : 'received',
+      reply: aiReply,
+    };
   }
 
   @Post('generate-stories')
   @AllowedActors('freelancer', 'super_admin')
-  generateStories(@Body() body: { requirement: string; projectId: string }) {
+  async generateStories(
+    @Body() body: { requirement: string; projectId: string },
+    @CurrentActor() actor: AuthActor,
+  ) {
+    const project = await this.projectAccess.assertProjectAccess(
+      body.projectId,
+      actor,
+    );
+    const stories = await this.aiService.generateStories(
+      body.requirement,
+      project.name,
+    );
     return {
       projectId: body.projectId,
       requirement: body.requirement,
-      stories: [],
+      stories,
     };
   }
 
   @Post('ai/agent-prompt')
   @AllowedActors('freelancer', 'super_admin')
-  agentPrompt(@Body() body: { storyId: string }) {
-    return { storyId: body.storyId, prompt: '' };
+  async agentPrompt(
+    @Body() body: { storyId: string },
+    @CurrentActor() actor: AuthActor,
+  ) {
+    const story = await this.prisma.story.findUnique({
+      where: { id: body.storyId },
+      select: { id: true, title: true, description: true, projectId: true },
+    });
+    if (!story) {
+      throw new NotFoundException('Story not found');
+    }
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+
+    const prompt =
+      (await this.aiService.generateText(
+        `Create a concise, actionable coding-agent implementation prompt for this user story:\nTitle: ${story.title}\nDescription: ${story.description ?? ''}`,
+      )) ?? '';
+
+    return { storyId: body.storyId, prompt };
   }
 
   @Post('ai/epic-agent-prompt')
   @AllowedActors('freelancer', 'super_admin')
-  epicAgentPrompt(@Body() body: { epicId: string }) {
-    return { epicId: body.epicId, prompt: '' };
+  async epicAgentPrompt(
+    @Body() body: { epicId: string },
+    @CurrentActor() actor: AuthActor,
+  ) {
+    const epic = await this.prisma.epic.findUnique({
+      where: { id: body.epicId },
+      select: {
+        id: true,
+        name: true,
+        projectId: true,
+        stories: { select: { title: true } },
+      },
+    });
+    if (!epic) {
+      throw new NotFoundException('Epic not found');
+    }
+    await this.projectAccess.assertProjectAccess(epic.projectId, actor);
+
+    const storyList = epic.stories.map((s) => `- ${s.title}`).join('\n');
+    const prompt =
+      (await this.aiService.generateText(
+        `Create a concise coding-agent implementation plan for this epic:\nEpic: ${epic.name}\nStories:\n${storyList}`,
+      )) ?? '';
+
+    return { epicId: body.epicId, prompt };
+  }
+
+  @Post('media/upload')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_VIDEO_SIZE_BYTES },
+    }),
+  )
+  async uploadMedia(
+    @UploadedFile()
+    file:
+      | {
+          originalname?: string;
+          mimetype?: string;
+          size?: number;
+          buffer?: Buffer;
+        }
+      | undefined,
+    @Body() body: { folder?: string },
+  ) {
+    if (!file || !file.buffer) {
+      throw new BadRequestException('No file was uploaded.');
+    }
+
+    const contentType = (file.mimetype ?? '').toLowerCase();
+    const isImage = SUPPORTED_IMAGE_TYPES.has(contentType);
+    const isVideo = SUPPORTED_VIDEO_TYPES.has(contentType);
+
+    if (!isImage && !isVideo) {
+      throw new BadRequestException(
+        `Unsupported file format (${contentType || 'unknown'}).`,
+      );
+    }
+
+    const size = file.size ?? file.buffer.length;
+    const maxSize = isVideo ? MAX_VIDEO_SIZE_BYTES : MAX_IMAGE_SIZE_BYTES;
+    if (size > maxSize) {
+      throw new BadRequestException(
+        `File size exceeds the maximum allowed limit (${isVideo ? '100MB' : '15MB'}).`,
+      );
+    }
+
+    const originalName =
+      file.originalname || (isVideo ? 'video.mp4' : 'image.jpg');
+    const extension = path.extname(originalName) || (isVideo ? '.mp4' : '.jpg');
+    const safeFolder = (body?.folder || 'media').replace(/[^a-zA-Z0-9_-]/g, '');
+    const storageKey = `${safeFolder || 'media'}/${randomUUID()}${extension.replace(/[^a-zA-Z0-9.]/g, '')}`;
+
+    const uploaded = await this.storageService.uploadObject(
+      storageKey,
+      file.buffer,
+      contentType,
+    );
+    if (!uploaded) {
+      throw new ServiceUnavailableException(
+        'Object storage (R2) is not configured on this server.',
+      );
+    }
+
+    return {
+      success: true,
+      url: uploaded.url,
+      fileName: originalName,
+      fileType: contentType,
+      size,
+      mediaType: isVideo ? 'video' : 'image',
+      uploadedAt: new Date().toISOString(),
+    };
   }
 }

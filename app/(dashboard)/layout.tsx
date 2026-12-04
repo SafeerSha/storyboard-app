@@ -1,4 +1,5 @@
 import { FreelancerLayout } from "@/components/layout/FreelancerLayout";
+import { backendFetchJson, isNestBackendEnabled } from "@/lib/backend-server";
 import { createServerClient } from "@supabase/ssr";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cookies, headers } from "next/headers";
@@ -28,6 +29,29 @@ export default async function DashboardRootLayout({
       email,
       role,
     };
+  } else if (isNestBackendEnabled()) {
+    const me = await backendFetchJson<{
+      actorType?: string;
+      user?: {
+        id?: string;
+        name?: string | null;
+        email?: string | null;
+        username?: string | null;
+        role?: string | null;
+      } | null;
+    }>("/api/auth/me");
+
+    if (me?.user?.id) {
+      initialUser = {
+        id: me.user.id,
+        name: me.user.name || me.user.email?.split("@")[0] || "Freelancer",
+        email: me.user.email || me.user.username || "",
+        role:
+          me.actorType === "team_user"
+            ? "collaborator"
+            : me.user.role || me.actorType || "freelancer",
+      };
+    }
   } else {
     // 2. Fallback path if headers were not present (e.g. direct server rendering without middleware hit)
     const cookieStore = await cookies();

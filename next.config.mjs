@@ -5,6 +5,45 @@ import path from "node:path";
 const nextConfig = {
   reactStrictMode: true,
 
+  async rewrites() {
+    const backendUrl = process.env.BACKEND_URL?.replace(/\/+$/, "");
+    if (process.env.USE_NEST_BACKEND !== "true" || !backendUrl) {
+      return [];
+    }
+
+    const prefixes = [
+      "/api/health",
+      "/api/auth/:path*",
+      "/api/clients/:path*",
+      "/api/epics/:path*",
+      "/api/inbox/:path*",
+      "/api/client/:path*",
+      "/api/team/:path*",
+      "/api/projects/:path*",
+      "/api/remuneration/:path*",
+      "/api/remunerations/:path*",
+      "/api/stories/:path*",
+      "/api/feedback/:path*",
+      "/api/tasks/:path*",
+      "/api/meetings/:path*",
+      "/api/users/:path*",
+      "/api/team-users/:path*",
+      "/api/notifications/:path*",
+      "/api/settings/:path*",
+      "/api/bot/:path*",
+      "/api/generate-stories",
+      "/api/ai/:path*",
+      "/api/media/:path*",
+    ];
+
+    return {
+      beforeFiles: prefixes.map((source) => ({
+        source,
+        destination: `${backendUrl}${source}`,
+      })),
+    };
+  },
+
   webpack: (config, { isServer }) => {
     // Resolve `.js` import specifiers to TypeScript sources so packages
     // written with ESM-style `.js` extensions (packages/mcp) build correctly.

@@ -33,8 +33,28 @@ export class AuthController {
       res.cookie('storyboard_client_session', result.token, cookieOpts);
     } else if (result.actorType === 'team_user') {
       res.cookie('storyboard_team_session', result.token, cookieOpts);
+    } else {
+      res.cookie('storyboard_session', result.token, {
+        ...cookieOpts,
+        maxAge: 24 * 60 * 60 * 1000,
+      });
     }
     return result;
+  }
+
+  @Public()
+  @Post('logout')
+  logout(@Res({ passthrough: true }) res: Response) {
+    const clearOpts = {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax' as const,
+      path: '/',
+    };
+    res.clearCookie('storyboard_session', clearOpts);
+    res.clearCookie('storyboard_client_session', clearOpts);
+    res.clearCookie('storyboard_team_session', clearOpts);
+    return { ok: true };
   }
 
   @Get('me')

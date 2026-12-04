@@ -2,6 +2,11 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
+  backendFetchJson,
+  getForwardedCookieHeader,
+  isNestBackendEnabled,
+} from "@/lib/backend-server";
+import {
   OverviewWorkspace,
   type OverviewActivityItem,
   type OverviewAttentionItem,
@@ -58,74 +63,212 @@ function formatShortMeetingTime(isoDate: string): string {
 }
 
 export default async function Home() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
-
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
   const oneWeekAgoMs = nowMs - 7 * 24 * 60 * 60 * 1000;
 
-  // 1. Fetch authenticated owner's projects
-  const { data: projectsData, error } = await supabase
-    .from("projects")
-    .select("id,name,description,status,created_at,updated_at")
-    .eq("owner_id", user.id)
-    .order("updated_at", { ascending: false })
-    .order("created_at", { ascending: false });
+  let rawProjects: Array<{
+    id: string;
+    name: string;
+    description: string | null;
+    status: string;
+    created_at: string;
+    updated_at: string | null;
+  }> = [];
+  let stories: StoryRow[] = [];
+  let epics: EpicRow[] = [];
+  let openTasks: TaskRow[] = [];
+  let upcomingMeetings: MeetingRow[] = [];
+  let projectsError: string | undefined;
 
-  const rawProjects = projectsData ?? [];
+  if (isNestBackendEnabled()) {
+    const cookieHeader = await getForwardedCookieHeader();
+    const me = await backendFetchJson<{ user?: { id?: string } }>(
+      "/api/auth/me",
+      cookieHeader,
+    );
+    if (!me?.user?.id) {
+      redirect("/login");
+    }
+
+    const nestProjectsRes = await backendFetchJson<Array<Record<string, any>>>(
+      "/api/projects",
+      cookieHeader,
+    );
+    if (!nestProjectsRes) {
+      projectsError = "Unable to load projects from backend";
+    }
+    const nestProjects = nestProjectsRes ?? [];
+
+    rawProjects = nestProjects.map((p) => ({
+      id: String(p.id),
+      name: String(p.name ?? ""),
+      description: p.description ?? null,
+      status: String(p.status ?? "active"),
+      created_at: String(p.createdAt ?? p.created_at ?? nowIso),
+      updated_at: (p.updatedAt ?? p.updated_at ?? null) as string | null,
+    }));
+
+    const nestProjectIds = rawProjects.map((p) => p.id);
+    if (nestProjectIds.length > 0) {
+      const [storiesPerProj, epicsPerProj, tasksRes, meetingsRes] =
+        await Promise.all([
+          Promise.all(
+            nestProjectIds.map((pid) =>
+              backendFetchJson<Array<Record<string, any>>>(
+                `/api/stories?projectId=${encodeURIComponent(pid)}`,
+                cookieHeader,
+              ),
+            ),
+          ),
+          Promise.all(
+            nestProjectIds.map((pid) =>
+              backendFetchJson<Array<Record<string, any>>>(
+                `/api/epics?projectId=${encodeURIComponent(pid)}`,
+                cookieHeader,
+              ),
+            ),
+          ),
+          backendFetchJson<Array<Record<string, any>>>("/api/tasks", cookieHeader),
+          backendFetchJson<Array<Record<string, any>>>(
+            "/api/meetings",
+            cookieHeader,
+          ),
+        ]);
+
+      stories = storiesPerProj
+        .flatMap((list) => list ?? [])
+        .map((s) => ({
+          id: String(s.id),
+          project_id: String(s.projectId ?? s.project_id ?? ""),
+          title: String(s.title ?? ""),
+          status: String(s.status ?? "draft"),
+          client_review_status: (s.clientReviewStatus ??
+            s.client_review_status ??
+            null) as string | null,
+          team_review_status: (s.teamReviewStatus ??
+            s.team_review_status ??
+            null) as string | null,
+          created_at: String(s.createdAt ?? s.created_at ?? nowIso),
+          updated_at: (s.updatedAt ?? s.updated_at ?? null) as string | null,
+        }));
+
+      epics = epicsPerProj
+        .flatMap((list) => list ?? [])
+        .map((e) => ({
+          id: String(e.id),
+          project_id: String(e.projectId ?? e.project_id ?? ""),
+          name: String(e.name ?? ""),
+        }));
+
+      const projectIdSet = new Set(nestProjectIds);
+      openTasks = (tasksRes ?? [])
+        .filter(
+          (t) =>
+            projectIdSet.has(String(t.projectId ?? t.project_id ?? "")) &&
+            t.status !== "done",
+        )
+        .slice(0, 10)
+        .map((t) => ({
+          id: String(t.id),
+          project_id: String(t.projectId ?? t.project_id ?? ""),
+          title: String(t.title ?? ""),
+          status: String(t.status ?? "todo"),
+          priority: String(t.priority ?? "medium"),
+          due_date: (t.dueDate ?? t.due_date ?? null) as string | null,
+          updated_at: (t.updatedAt ?? t.updated_at ?? null) as string | null,
+        }));
+
+      upcomingMeetings = (meetingsRes ?? [])
+        .filter((m) => {
+          const pid = String(m.projectId ?? m.project_id ?? "");
+          const startAt = String(m.startAt ?? m.start_at ?? "");
+          return (
+            projectIdSet.has(pid) &&
+            m.status === "scheduled" &&
+            startAt >= nowIso
+          );
+        })
+        .slice(0, 5)
+        .map((m) => ({
+          id: String(m.id),
+          project_id: String(m.projectId ?? m.project_id ?? ""),
+          title: String(m.title ?? ""),
+          start_at: String(m.startAt ?? m.start_at ?? nowIso),
+          status: String(m.status ?? "scheduled"),
+        }));
+    }
+  } else {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      redirect("/login");
+    }
+
+    // 1. Fetch authenticated owner's projects
+    const { data: projectsData, error } = await supabase
+      .from("projects")
+      .select("id,name,description,status,created_at,updated_at")
+      .eq("owner_id", user.id)
+      .order("updated_at", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    projectsError = error?.message;
+    rawProjects = projectsData ?? [];
+    const sbProjectIds = rawProjects.map((p) => p.id);
+
+    // 2. Fetch project-scoped stories, epics, open tasks, and upcoming meetings in parallel.
+    // Admin client is used for tasks/meetings only after projectIds are verified as owned by user.id.
+    const adminDb = sbProjectIds.length > 0 ? createAdminClient() : null;
+
+    const [storiesRes, epicsRes, tasksRes, meetingsRes] = await Promise.all([
+      sbProjectIds.length > 0
+        ? supabase
+            .from("stories")
+            .select(
+              "id,project_id,title,status,client_review_status,team_review_status,created_at,updated_at",
+            )
+            .in("project_id", sbProjectIds)
+        : Promise.resolve({ data: [] as StoryRow[] }),
+      sbProjectIds.length > 0
+        ? supabase
+            .from("epics")
+            .select("id,project_id,name")
+            .in("project_id", sbProjectIds)
+            .order("created_at", { ascending: true })
+        : Promise.resolve({ data: [] as EpicRow[] }),
+      adminDb
+        ? adminDb
+            .from("tasks")
+            .select("id,project_id,title,status,priority,due_date,updated_at")
+            .in("project_id", sbProjectIds)
+            .neq("status", "done")
+            .order("updated_at", { ascending: false })
+            .limit(10)
+        : Promise.resolve({ data: [] as TaskRow[] }),
+      adminDb
+        ? adminDb
+            .from("project_meetings")
+            .select("id,project_id,title,start_at,status")
+            .in("project_id", sbProjectIds)
+            .eq("status", "scheduled")
+            .gte("start_at", nowIso)
+            .order("start_at", { ascending: true })
+            .limit(5)
+        : Promise.resolve({ data: [] as MeetingRow[] }),
+    ]);
+
+    stories = (storiesRes.data ?? []) as StoryRow[];
+    epics = (epicsRes.data ?? []) as EpicRow[];
+    openTasks = (tasksRes.data ?? []) as TaskRow[];
+    upcomingMeetings = (meetingsRes.data ?? []) as MeetingRow[];
+  }
+
   const projectIds = rawProjects.map((p) => p.id);
   const projectNameById = new Map(rawProjects.map((p) => [p.id, p.name]));
-
-  // 2. Fetch project-scoped stories, epics, open tasks, and upcoming meetings in parallel.
-  // Admin client is used for tasks/meetings only after projectIds are verified as owned by user.id.
-  const adminDb = projectIds.length > 0 ? createAdminClient() : null;
-
-  const [storiesRes, epicsRes, tasksRes, meetingsRes] = await Promise.all([
-    projectIds.length > 0
-      ? supabase
-          .from("stories")
-          .select("id,project_id,title,status,client_review_status,team_review_status,created_at,updated_at")
-          .in("project_id", projectIds)
-      : Promise.resolve({ data: [] as StoryRow[] }),
-    projectIds.length > 0
-      ? supabase
-          .from("epics")
-          .select("id,project_id,name")
-          .in("project_id", projectIds)
-          .order("created_at", { ascending: true })
-      : Promise.resolve({ data: [] as EpicRow[] }),
-    adminDb
-      ? adminDb
-          .from("tasks")
-          .select("id,project_id,title,status,priority,due_date,updated_at")
-          .in("project_id", projectIds)
-          .neq("status", "done")
-          .order("updated_at", { ascending: false })
-          .limit(10)
-      : Promise.resolve({ data: [] as TaskRow[] }),
-    adminDb
-      ? adminDb
-          .from("project_meetings")
-          .select("id,project_id,title,start_at,status")
-          .in("project_id", projectIds)
-          .eq("status", "scheduled")
-          .gte("start_at", nowIso)
-          .order("start_at", { ascending: true })
-          .limit(5)
-      : Promise.resolve({ data: [] as MeetingRow[] }),
-  ]);
-
-  const stories = (storiesRes.data ?? []) as StoryRow[];
-  const epics = (epicsRes.data ?? []) as EpicRow[];
-  const openTasks = (tasksRes.data ?? []) as TaskRow[];
-  const upcomingMeetings = (meetingsRes.data ?? []) as MeetingRow[];
 
   // 3. Aggregate per-project counts & epic lists
   const counts: Record<
@@ -303,7 +446,7 @@ export default async function Home() {
       attentionItems={attentionItems.slice(0, 4)}
       recentActivity={recentActivity}
       serverNowMs={nowMs}
-      errorMessage={error?.message}
+      errorMessage={projectsError}
     />
   );
 }

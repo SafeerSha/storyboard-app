@@ -5,6 +5,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { CommonAuthModule } from './common/auth/common-auth.module.js';
+import { IntegrationsModule } from './common/services/integrations.module.js';
 import { AuthGuard } from './common/guards/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -23,6 +24,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module.js';
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     CommonAuthModule,
+    IntegrationsModule,
     AuthModule,
     UsersModule,
     ClientsModule,
