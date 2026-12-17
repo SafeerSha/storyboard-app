@@ -40,3 +40,64 @@ export async function backendFetchJson<T>(
     return null;
   }
 }
+
+export type NestFetchInit = {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+  cookieHeader?: string;
+  headers?: Record<string, string>;
+};
+
+export type NestFetchResult<T = unknown> = {
+  ok: boolean;
+  status: number;
+  data: T | null;
+  error: string | null;
+};
+
+export async function backendFetch(path: string, init: NestFetchInit = {}): Promise<Response> {
+  const baseUrl = getBackendBaseUrl();
+  const cookie = init.cookieHeader ?? (await getForwardedCookieHeader());
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const method = init.method ?? "GET";
+
+  const headers: Record<string, string> = { ...(init.headers ?? {}) };
+  if (cookie) headers["cookie"] = cookie;
+  if (init.body && method !== "GET") {
+    headers["content-type"] = "application/json";
+  }
+
+  return fetch(`${baseUrl}${normalizedPath}`, {
+    method,
+    headers,
+    body: init.body ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+  });
+}
+
+export async function nestFetchJson<T = unknown>(
+  path: string,
+  init: NestFetchInit = {},
+): Promise<NestFetchResult<T>> {
+  const res = await backendFetch(path, init);
+  let data: T | null = null;
+  let error: string | null = null;
+  try {
+    const body = await res.json();
+    data = (body as T) ?? null;
+    if (!res.ok && typeof body === "object" && body !== null) {
+      error = (body as { message?: string }).message ?? res.statusText;
+    }
+  } catch {
+    error = res.statusText;
+  }
+  return { ok: res.ok, status: res.status, data, error };
+}
+
+export async function nestRequest<T = unknown>(
+  path: string,
+  init: NestFetchInit = {},
+): Promise<T | null> {
+  const result = await nestFetchJson<T>(path, init);
+  return result.data;
+}
