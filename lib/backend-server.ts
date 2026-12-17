@@ -8,7 +8,15 @@ export function isNestBackendEnabled(): boolean {
 }
 
 export function getBackendBaseUrl(): string {
-  return (process.env.BACKEND_URL ?? "").replace(/\/+$/, "");
+  let url = (process.env.BACKEND_URL ?? "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\/+$/, "");
+  if (url && !/^https?:\/\//i.test(url)) {
+    const isLocal = /^(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:\d+)?$/i.test(url);
+    url = `${isLocal ? "http" : "https"}://${url}`;
+  }
+  return url;
 }
 
 export async function getForwardedCookieHeader(): Promise<string> {

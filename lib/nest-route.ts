@@ -22,15 +22,40 @@ export async function nestProxy(req: Request): Promise<NextResponse> {
     }
   }
 
-  const res = await fetch(`${baseUrl}${url.pathname}${url.search}`, {
-    method,
-    headers,
-    body,
-  });
+  if (!baseUrl) {
+    return NextResponse.json(
+      { error: "BACKEND_URL is not configured" },
+      { status: 503 },
+    );
+  }
 
-  const forwardHeaders: Record<string, string> = {};
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}${url.pathname}${url.search}`, {
+      method,
+      headers,
+      body,
+      cache: "no-store",
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Backend request failed";
+    return NextResponse.json(
+      { error: `Unable to reach backend (${message})` },
+      { status: 502 },
+    );
+  }
+
+  const forwardHeaders = new Headers();
   const contentType = res.headers.get("content-type");
-  if (contentType) forwardHeaders["content-type"] = contentType;
+  if (contentType) forwardHeaders.set("content-type", contentType);
+
+  const setCookies =
+    typeof res.headers.getSetCookie === "function"
+      ? res.headers.getSetCookie()
+      : [];
+  for (const sc of setCookies) {
+    forwardHeaders.append("set-cookie", sc);
+  }
 
   const bodyBuffer = await res.arrayBuffer();
   return new NextResponse(bodyBuffer, {
