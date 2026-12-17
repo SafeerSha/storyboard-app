@@ -114,7 +114,7 @@ const nextConfig = {
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
-      "upgrade-insecure-requests",
+      process.env.FORCE_HTTPS_CSP === "true" ? "upgrade-insecure-requests" : "",
     ]
       .filter(Boolean)
       .join("; ");
