@@ -6,7 +6,14 @@ const nextConfig = {
   reactStrictMode: true,
 
   async rewrites() {
-    const backendUrl = process.env.BACKEND_URL?.replace(/\/+$/, "");
+    let backendUrl = (process.env.BACKEND_URL ?? "")
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .replace(/\/+$/, "");
+    if (backendUrl && !/^https?:\/\//i.test(backendUrl)) {
+      const isLocal = /^(localhost|127\.0\.0\.1|\d+\.\d+\.\d+\.\d+)(:\d+)?$/i.test(backendUrl);
+      backendUrl = `${isLocal ? "http" : "https"}://${backendUrl}`;
+    }
     if (process.env.USE_NEST_BACKEND !== "true" || !backendUrl) {
       return [];
     }
