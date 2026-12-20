@@ -4,14 +4,17 @@ import { nestFetchJson } from "@/lib/backend-server";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const result = await nestFetchJson<any[]>("/api/clients", { method: "GET" });
+  const result = await nestFetchJson<any>("/api/clients", { method: "GET" });
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error ?? "Failed to fetch clients" },
       { status: result.status }
     );
   }
-  return NextResponse.json({ clients: result.data ?? [] });
+  const clients = Array.isArray(result.data)
+    ? result.data
+    : (result.data?.clients ?? []);
+  return NextResponse.json({ clients });
 }
 
 export async function POST(req: Request) {

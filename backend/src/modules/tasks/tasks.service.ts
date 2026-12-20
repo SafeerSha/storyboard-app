@@ -21,24 +21,61 @@ export class TasksService {
   async list(actor: AuthActor, projectId?: string) {
     if (projectId) {
       await this.projectAccess.assertProjectAccess(projectId, actor);
-      return this.prisma.task.findMany({
-        where: { projectId },
-        orderBy: { updatedAt: 'desc' },
-      });
     }
 
     const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
-    return this.prisma.task.findMany({
-      where: isAdmin
-        ? undefined
-        : {
-            OR: [
-              { project: { ownerId: actor.id } },
-              { project: { projectTeamMembers: { some: { teamUserId: actor.id } } } },
-            ],
-          },
+    const rawTasks = await this.prisma.task.findMany({
+      where: projectId
+        ? { projectId }
+        : isAdmin
+          ? undefined
+          : {
+              OR: [
+                { project: { ownerId: actor.id } },
+                { project: { projectTeamMembers: { some: { teamUserId: actor.id } } } },
+              ],
+            },
+      include: {
+        project: { select: { id: true, name: true } },
+        story: { select: { id: true, title: true, status: true } },
+      },
       orderBy: { updatedAt: 'desc' },
     });
+
+    const tasks = rawTasks.map((t) => {
+      const multiAssignees =
+        Array.isArray(t.assignees) && t.assignees.length > 0
+          ? t.assignees
+          : t.assigneeId
+            ? [
+                {
+                  id: t.assigneeId,
+                  name: t.assigneeName ?? 'Assignee',
+                  type: t.assigneeType ?? 'freelancer',
+                  email: null,
+                },
+              ]
+            : [];
+
+      return {
+        ...t,
+        project_id: t.projectId,
+        story_id: t.storyId,
+        due_date: t.dueDate,
+        assignee_id: t.assigneeId,
+        assignee_type: t.assigneeType,
+        assignee_name: t.assigneeName,
+        created_by_id: t.createdById,
+        created_by_type: t.createdByType,
+        created_by_name: t.createdByName,
+        created_at: t.createdAt,
+        updated_at: t.updatedAt,
+        category: t.category ?? null,
+        assignees: multiAssignees,
+      };
+    });
+
+    return { tasks };
   }
 
   async create(dto: CreateTaskDto, actor: AuthActor) {
@@ -193,7 +230,7 @@ export class TasksService {
 
   async listAllMeetings(actor: AuthActor) {
     const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
-    return this.prisma.projectMeeting.findMany({
+    const rawMeetings = await this.prisma.projectMeeting.findMany({
       where: isAdmin
         ? undefined
         : {
@@ -202,7 +239,33 @@ export class TasksService {
               { project: { projectTeamMembers: { some: { teamUserId: actor.id } } } },
             ],
           },
+      include: {
+        project: { select: { id: true, name: true, description: true } },
+      },
       orderBy: { startAt: 'asc' },
     });
+
+    const meetings = rawMeetings.map((m) => ({
+      ...m,
+      project_id: m.projectId,
+      meeting_type: m.meetingType,
+      meeting_url: m.meetingUrl,
+      start_at: m.startAt,
+      end_at: m.endAt,
+      invitation_message: m.invitationMessage,
+      internal_note: m.internalNote,
+      cancellation_reason: m.cancellationReason,
+      created_by_id: m.createdById,
+      created_by_name: m.createdByName,
+      created_by_type: m.createdByType,
+      created_at: m.createdAt,
+      updated_at: m.updatedAt,
+      last_shared_at: m.lastSharedAt,
+      last_shared_channel: m.lastSharedChannel,
+      projectName: m.project?.name ?? 'Project Meeting',
+      projects: m.project ?? null,
+    }));
+
+    return { meetings };
   }
 }

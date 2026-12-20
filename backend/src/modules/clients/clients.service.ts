@@ -19,7 +19,7 @@ export class ClientsService {
 
   async list(actor: AuthActor) {
     const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
-    return this.prisma.client.findMany({
+    const rawClients = await this.prisma.client.findMany({
       where: isAdmin ? undefined : { project: { ownerId: actor.id } },
       select: {
         id: true,
@@ -35,6 +35,17 @@ export class ClientsService {
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    const clients = rawClients.map((c) => ({
+      ...c,
+      project_id: c.projectId,
+      login_id: c.loginId,
+      is_password_changed: c.isPasswordChanged,
+      created_at: c.createdAt,
+      updated_at: c.updatedAt,
+    }));
+
+    return { clients };
   }
 
   async create(dto: CreateClientDto, actor: AuthActor) {

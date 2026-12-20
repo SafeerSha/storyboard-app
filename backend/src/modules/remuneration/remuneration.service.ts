@@ -92,30 +92,195 @@ export class RemunerationService {
   }
 
   async listRemunerations(actor: AuthActor, projectId?: string) {
-    if (projectId) {
-      await this.projectAccess.assertProjectAccess(projectId, actor);
-      return this.prisma.remuneration.findMany({
-        where: { projectId },
-        include: {
-          installments: { orderBy: { installmentNumber: 'asc' } },
-          remunerationSplits: true,
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-    }
     const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
-    return this.prisma.remuneration.findMany({
-      where: isAdmin
+    const where = projectId
+      ? { projectId }
+      : isAdmin
         ? undefined
         : {
             OR: [{ createdBy: actor.id }, { project: { ownerId: actor.id } }],
-          },
+          };
+
+    if (projectId) {
+      await this.projectAccess.assertProjectAccess(projectId, actor);
+    }
+
+    const remunerations = await this.prisma.remuneration.findMany({
+      where,
       include: {
-        project: { select: { id: true, name: true } },
+        project: { select: { id: true, name: true, ownerId: true } },
         installments: { orderBy: { installmentNumber: 'asc' } },
+        remunerationSplits: true,
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    const projectIds = [...new Set(remunerations.map((r) => r.projectId))];
+    const clients =
+      projectIds.length > 0
+        ? await this.prisma.client.findMany({
+            where: { projectId: { in: projectIds } },
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              loginId: true,
+              projectId: true,
+              status: true,
+            },
+          })
+        : [];
+
+    const clientMap = new Map<string, (typeof clients)[number]>();
+    for (const c of clients) {
+      if (!clientMap.has(c.projectId) || c.status === 'active') {
+        clientMap.set(c.projectId, c);
+      }
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    let totalRemuneration = 0;
+    let totalReceived = 0;
+    let totalPending = 0;
+    let totalOverdue = 0;
+
+    const upcomingPayments: Array<Record<string, unknown>> = [];
+    const recentPayments: Array<Record<string, unknown>> = [];
+    const overduePayments: Array<Record<string, unknown>> = [];
+
+    const enrichedRemunerations = remunerations.map((rem) => {
+      const client = clientMap.get(rem.projectId) ?? null;
+      let remReceived = 0;
+      let nextDue: string | null = null;
+      let hasOverdue = false;
+
+      const normalizedInstallments = rem.installments.map((inst) => {
+        const amt = Number(inst.amount) || 0;
+        const rec = Number(inst.receivedAmount) || 0;
+        const dueDateStr = inst.dueDate ? inst.dueDate.toISOString().split('T')[0] : null;
+        const receivedDateStr = inst.receivedDate
+          ? inst.receivedDate.toISOString().split('T')[0]
+          : null;
+        remReceived += rec;
+
+        const isCompleted = inst.status === 'completed' || inst.status === 'paid';
+        const isOverdue = !isCompleted && Boolean(dueDateStr && dueDateStr < todayStr);
+        if (isOverdue) {
+          hasOverdue = true;
+          totalOverdue += amt - rec;
+          overduePayments.push({
+            id: inst.id,
+            remunerationId: rem.id,
+            projectName: rem.project?.name ?? 'Project',
+            clientName: client?.name ?? 'Client',
+            installmentNumber: inst.installmentNumber,
+            amount: amt - rec,
+            currency: rem.currency,
+            dueDate: dueDateStr,
+            status: inst.status,
+          });
+        }
+
+        if (!isCompleted && !nextDue && dueDateStr) {
+          nextDue = dueDateStr;
+        }
+
+        if (!isCompleted && dueDateStr && dueDateStr >= todayStr) {
+          upcomingPayments.push({
+            id: inst.id,
+            remunerationId: rem.id,
+            projectName: rem.project?.name ?? 'Project',
+            clientName: client?.name ?? 'Client',
+            installmentNumber: inst.installmentNumber,
+            amount: amt,
+            currency: rem.currency,
+            dueDate: dueDateStr,
+            status: inst.status,
+          });
+        }
+
+        if (isCompleted && receivedDateStr) {
+          recentPayments.push({
+            id: inst.id,
+            remunerationId: rem.id,
+            projectName: rem.project?.name ?? 'Project',
+            clientName: client?.name ?? 'Client',
+            amount: rec,
+            currency: rem.currency,
+            receivedDate: receivedDateStr,
+            paymentMethod: inst.paymentMethod ?? 'Other',
+            paymentReference: inst.paymentReference,
+          });
+        }
+
+        return {
+          ...inst,
+          remuneration_id: inst.remunerationId,
+          installment_number: inst.installmentNumber,
+          amount: amt,
+          received_amount: rec,
+          due_date: dueDateStr,
+          requested_date: inst.requestedDate,
+          received_date: receivedDateStr,
+          payment_method: inst.paymentMethod,
+          payment_reference: inst.paymentReference,
+          created_at: inst.createdAt,
+          updated_at: inst.updatedAt,
+        };
+      });
+
+      const remTotal = Number(rem.totalAmount) || 0;
+      const remRemaining = Math.max(0, remTotal - remReceived);
+
+      totalRemuneration += remTotal;
+      totalReceived += remReceived;
+      totalPending += remRemaining;
+
+      return {
+        ...rem,
+        project_id: rem.projectId,
+        created_by: rem.createdBy,
+        total_amount: remTotal,
+        received_amount: remReceived,
+        remaining_amount: remRemaining,
+        payment_method: rem.paymentMethod,
+        agreement_date: rem.agreementDate,
+        agreement_status: rem.agreementStatus,
+        send_receipt_email: rem.sendReceiptEmail,
+        next_due_date: nextDue,
+        is_overdue: hasOverdue,
+        created_at: rem.createdAt,
+        updated_at: rem.updatedAt,
+        project: rem.project
+          ? { id: rem.project.id, name: rem.project.name, owner_id: rem.project.ownerId }
+          : null,
+        client: client
+          ? {
+              ...client,
+              login_id: client.loginId,
+              project_id: client.projectId,
+            }
+          : null,
+        installments: normalizedInstallments,
+      };
+    });
+
+    upcomingPayments.sort((a, b) => String(a.dueDate ?? '').localeCompare(String(b.dueDate ?? '')));
+    recentPayments.sort((a, b) => String(b.receivedDate ?? '').localeCompare(String(a.receivedDate ?? '')));
+    overduePayments.sort((a, b) => String(a.dueDate ?? '').localeCompare(String(b.dueDate ?? '')));
+
+    return {
+      remunerations: enrichedRemunerations,
+      stats: {
+        totalRemuneration,
+        totalReceived,
+        totalPending,
+        totalOverdue,
+        upcomingPayments: upcomingPayments.slice(0, 5),
+        recentPayments: recentPayments.slice(0, 5),
+        overduePayments: overduePayments.slice(0, 5),
+      },
+    };
   }
 
   async createRemuneration(dto: CreateRemunerationDto, actor: AuthActor) {

@@ -16,20 +16,214 @@ export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async listUsers(actor: AuthActor) {
-    this.assertSuperAdmin(actor);
-    return this.prisma.freelancerProfile.findMany({
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        fullName: true,
-        role: true,
-        status: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      orderBy: { createdAt: 'desc' },
+    const isSuperAdmin =
+      actor.actorType === 'super_admin' || actor.role === 'super_admin';
+
+    const allProjects = await this.prisma.project.findMany({
+      where: isSuperAdmin ? undefined : { ownerId: actor.id },
+      select: { id: true, name: true, ownerId: true },
+      orderBy: { name: 'asc' },
     });
+    const projectMap = new Map(allProjects.map((p) => [p.id, { id: p.id, name: p.name }]));
+
+    const ownedByFreelancer = new Map<string, Array<{ id: string; name: string }>>();
+    for (const p of allProjects) {
+      if (!p.ownerId) continue;
+      const list = ownedByFreelancer.get(p.ownerId) ?? [];
+      list.push({ id: p.id, name: p.name });
+      ownedByFreelancer.set(p.ownerId, list);
+    }
+
+    const unifiedUsers: Array<Record<string, unknown>> = [];
+
+    if (isSuperAdmin) {
+      const [freelancers, teamUsers, clients] = await Promise.all([
+        this.prisma.freelancerProfile.findMany({
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            fullName: true,
+            role: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.teamUser.findMany({
+          select: {
+            id: true,
+            projectId: true,
+            name: true,
+            username: true,
+            email: true,
+            role: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+            projectMembers: {
+              select: { project: { select: { id: true, name: true } } },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.client.findMany({
+          select: {
+            id: true,
+            name: true,
+            loginId: true,
+            email: true,
+            status: true,
+            projectId: true,
+            createdAt: true,
+            project: { select: { id: true, name: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
+      ]);
+
+      for (const fp of freelancers) {
+        const isSuper = fp.role === 'super_admin';
+        const projects = ownedByFreelancer.get(fp.id) ?? [];
+        unifiedUsers.push({
+          id: fp.id,
+          userType: isSuper ? 'super_admin' : 'freelancer',
+          name: fp.name || fp.email.split('@')[0] || (isSuper ? 'Super Admin' : 'Freelancer'),
+          email: fp.email,
+          username: null,
+          loginId: null,
+          role: fp.role,
+          roleDisplay: isSuper ? 'Super Admin' : 'Freelancer',
+          status: fp.status || 'active',
+          created_at: fp.createdAt,
+          updated_at: fp.updatedAt,
+          projects,
+          project_ids: projects.map((p) => p.id),
+          owner_id: fp.id,
+          rawRecord: fp,
+        });
+      }
+
+      for (const tu of teamUsers) {
+        let assigned = tu.projectMembers.map((m) => m.project);
+        if (assigned.length === 0 && tu.projectId && projectMap.has(tu.projectId)) {
+          assigned = [projectMap.get(tu.projectId)!];
+        }
+        const uniqueAssigned = Array.from(new Map(assigned.map((p) => [p.id, p])).values());
+        unifiedUsers.push({
+          id: tu.id,
+          userType: 'team_user',
+          name: tu.name,
+          email: tu.email ?? null,
+          username: tu.username,
+          loginId: null,
+          role: tu.role || 'team_member',
+          roleDisplay: 'Team Member',
+          status: tu.status || 'active',
+          created_at: tu.createdAt,
+          updated_at: tu.updatedAt,
+          projects: uniqueAssigned,
+          project_ids: uniqueAssigned.map((p) => p.id),
+          owner_id: null,
+          rawRecord: {
+            id: tu.id,
+            projectId: tu.projectId,
+            name: tu.name,
+            username: tu.username,
+            email: tu.email,
+            role: tu.role,
+            status: tu.status,
+            createdAt: tu.createdAt,
+            updatedAt: tu.updatedAt,
+          },
+        });
+      }
+
+      for (const cu of clients) {
+        const clientProjs = cu.project ? [cu.project] : [];
+        unifiedUsers.push({
+          id: cu.id,
+          userType: 'client',
+          name: cu.name,
+          email: cu.email ?? null,
+          username: null,
+          loginId: cu.loginId ?? null,
+          role: 'client',
+          roleDisplay: 'Client',
+          status: cu.status || 'active',
+          created_at: cu.createdAt,
+          projects: clientProjs,
+          project_ids: clientProjs.map((p) => p.id),
+          owner_id: null,
+          rawRecord: cu,
+        });
+      }
+    } else {
+      const teamUsers = await this.prisma.teamUser.findMany({
+        where: {
+          OR: [
+            { project: { ownerId: actor.id } },
+            { projectMembers: { some: { project: { ownerId: actor.id } } } },
+          ],
+        },
+        select: {
+          id: true,
+          projectId: true,
+          name: true,
+          username: true,
+          email: true,
+          role: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
+          projectMembers: {
+            select: { project: { select: { id: true, name: true } } },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      for (const tu of teamUsers) {
+        let assigned = tu.projectMembers.map((m) => m.project);
+        if (assigned.length === 0 && tu.projectId && projectMap.has(tu.projectId)) {
+          assigned = [projectMap.get(tu.projectId)!];
+        }
+        const uniqueAssigned = Array.from(new Map(assigned.map((p) => [p.id, p])).values());
+        unifiedUsers.push({
+          id: tu.id,
+          userType: 'team_user',
+          name: tu.name,
+          email: tu.email ?? null,
+          username: tu.username,
+          loginId: null,
+          role: tu.role || 'team_member',
+          roleDisplay: 'Team Member',
+          status: tu.status || 'active',
+          created_at: tu.createdAt,
+          updated_at: tu.updatedAt,
+          projects: uniqueAssigned,
+          project_ids: uniqueAssigned.map((p) => p.id),
+          owner_id: null,
+          rawRecord: tu,
+        });
+      }
+    }
+
+    unifiedUsers.sort(
+      (a, b) =>
+        new Date(String(b.created_at)).getTime() - new Date(String(a.created_at)).getTime(),
+    );
+
+    const counts = {
+      total: unifiedUsers.length,
+      super_admin: unifiedUsers.filter((u) => u.userType === 'super_admin').length,
+      freelancer: unifiedUsers.filter((u) => u.userType === 'freelancer').length,
+      team_user: unifiedUsers.filter((u) => u.userType === 'team_user').length,
+      client: unifiedUsers.filter((u) => u.userType === 'client').length,
+    };
+
+    return { users: unifiedUsers, counts, isSuperAdmin };
   }
 
   async createUser(dto: CreateFreelancerUserDto, actor: AuthActor) {
@@ -99,30 +293,16 @@ export class UsersService {
   }
 
   async listTeamUsers(actor: AuthActor) {
-    if (actor.actorType === 'super_admin' || actor.role === 'super_admin') {
-      return this.prisma.teamUser.findMany({
-        select: {
-          id: true,
-          projectId: true,
-          name: true,
-          username: true,
-          email: true,
-          role: true,
-          status: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-    }
-
-    return this.prisma.teamUser.findMany({
-      where: {
-        OR: [
-          { project: { ownerId: actor.id } },
-          { projectMembers: { some: { project: { ownerId: actor.id } } } },
-        ],
-      },
+    const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    const rawUsers = await this.prisma.teamUser.findMany({
+      where: isAdmin
+        ? undefined
+        : {
+            OR: [
+              { project: { ownerId: actor.id } },
+              { projectMembers: { some: { project: { ownerId: actor.id } } } },
+            ],
+          },
       select: {
         id: true,
         projectId: true,
@@ -136,6 +316,15 @@ export class UsersService {
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    const users = rawUsers.map((u) => ({
+      ...u,
+      project_id: u.projectId,
+      created_at: u.createdAt,
+      updated_at: u.updatedAt,
+    }));
+
+    return { users };
   }
 
   async createTeamUser(dto: CreateTeamUserDto) {

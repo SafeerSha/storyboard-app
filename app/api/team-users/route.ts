@@ -4,14 +4,17 @@ import { nestFetchJson } from "@/lib/backend-server";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const result = await nestFetchJson<any[]>("/api/team-users", { method: "GET" });
+  const result = await nestFetchJson<any>("/api/team-users", { method: "GET" });
   if (!result.ok) {
     return NextResponse.json(
       { error: result.error ?? "Failed to fetch team users" },
       { status: result.status }
     );
   }
-  return NextResponse.json({ users: result.data ?? [] });
+  const users = Array.isArray(result.data)
+    ? result.data
+    : (result.data?.users ?? []);
+  return NextResponse.json({ users });
 }
 
 export async function POST(req: Request) {

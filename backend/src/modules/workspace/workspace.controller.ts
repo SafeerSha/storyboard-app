@@ -50,12 +50,20 @@ export class WorkspaceController {
   ) {}
 
   @Get('notifications')
-  listNotifications(@CurrentActor() actor: AuthActor) {
-    return this.prisma.notification.findMany({
+  async listNotifications(@CurrentActor() actor: AuthActor) {
+    const rawNotifications = await this.prisma.notification.findMany({
       where: { userId: actor.id },
       orderBy: { createdAt: 'desc' },
       take: 50,
     });
+    const notifications = rawNotifications.map((n) => ({
+      ...n,
+      user_id: n.userId,
+      is_read: n.isRead,
+      created_at: n.createdAt,
+    }));
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
+    return { notifications, unreadCount };
   }
 
   @Patch('notifications/:id/read')

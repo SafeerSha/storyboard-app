@@ -40,7 +40,7 @@ export class InboxService {
 
   async list(actor: AuthActor) {
     const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
-    return this.prisma.projectInboxItem.findMany({
+    const rawItems = await this.prisma.projectInboxItem.findMany({
       where: isAdmin
         ? undefined
         : {
@@ -49,8 +49,23 @@ export class InboxService {
               { members: { some: { userId: actor.id } } },
             ],
           },
+      include: {
+        convertedProject: { select: { id: true, name: true } },
+      },
       orderBy: { updatedAt: 'desc' },
     });
+
+    const items = rawItems.map((item) => ({
+      ...item,
+      owner_id: item.ownerId,
+      converted_project_id: item.convertedProjectId,
+      converted_at: item.convertedAt,
+      converted_project: item.convertedProject ?? null,
+      created_at: item.createdAt,
+      updated_at: item.updatedAt,
+    }));
+
+    return { items };
   }
 
   async create(dto: CreateInboxItemDto, actor: AuthActor) {
