@@ -19,6 +19,10 @@ export class CreateProjectDto {
   @IsOptional()
   @IsString()
   status?: string;
+
+  @IsOptional()
+  @IsUUID()
+  owner_id?: string;
 }
 
 export class UpdateProjectDto {
@@ -33,6 +37,10 @@ export class UpdateProjectDto {
   @IsOptional()
   @IsString()
   status?: string;
+
+  @IsOptional()
+  @IsUUID()
+  owner_id?: string;
 }
 
 export class AddProjectTeamMemberDto {
@@ -165,4 +173,13 @@ export class UpdateProjectMeetingDto {
 export class ShareMeetingDto {
   @IsIn(['whatsapp', 'email', 'clipboard'])
   channel!: 'whatsapp' | 'email' | 'clipboard';
+
+  @IsOptional()
+  @IsString()
+  recipientPhone?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  recipients?: string[];
 }

@@ -329,13 +329,21 @@ export class UsersService {
 
   async createTeamUser(dto: CreateTeamUserDto) {
     const passwordHash = await bcrypt.hash(dto.password, 12);
-    return this.prisma.teamUser.create({
+    const projectIds = dto.projectIds?.length
+      ? [...new Set(dto.projectIds)]
+      : dto.projectId
+        ? [dto.projectId]
+        : [];
+    const primaryProjectId = projectIds[0] ?? null;
+
+    const created = await this.prisma.teamUser.create({
       data: {
         name: dto.name,
         username: dto.username.trim().toLowerCase(),
-        email: dto.email?.trim().toLowerCase() ?? null,
+        email: dto.email ? dto.email.trim().toLowerCase() || null : null,
         role: dto.role ?? 'member',
-        projectId: dto.projectId ?? null,
+        status: dto.status ?? 'active',
+        projectId: primaryProjectId,
         passwordHash,
       },
       select: {
@@ -349,17 +357,35 @@ export class UsersService {
         createdAt: true,
       },
     });
+
+    if (projectIds.length > 0) {
+      await this.prisma.projectTeamMember.createMany({
+        data: projectIds.map((pid) => ({ projectId: pid, teamUserId: created.id })),
+        skipDuplicates: true,
+      });
+    }
+
+    return {
+      ...created,
+      project_id: created.projectId,
+      created_at: created.createdAt,
+    };
   }
 
   async updateTeamUser(id: string, dto: UpdateTeamUserDto) {
     const existing = await this.prisma.teamUser.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Team user not found');
 
-    return this.prisma.teamUser.update({
+    const updated = await this.prisma.teamUser.update({
       where: { id },
       data: {
         name: dto.name,
-        email: dto.email?.trim().toLowerCase(),
+        email:
+          dto.email === null
+            ? null
+            : dto.email !== undefined
+              ? dto.email.trim().toLowerCase() || null
+              : undefined,
         role: dto.role,
         status: dto.status,
       },
@@ -373,6 +399,11 @@ export class UsersService {
         updatedAt: true,
       },
     });
+
+    return {
+      ...updated,
+      updated_at: updated.updatedAt,
+    };
   }
 
   async deleteTeamUser(id: string) {

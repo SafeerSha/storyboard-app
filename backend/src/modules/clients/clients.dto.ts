@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, IsUUID, MinLength, ValidateIf } from 'class-validator';
 
 export class CreateClientDto {
   @IsUUID()
@@ -8,8 +8,13 @@ export class CreateClientDto {
   name!: string;
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
   @IsEmail()
-  email?: string;
+  email?: string | null;
+
+  @IsOptional()
+  @IsString()
+  loginId?: string;
 
   @IsOptional()
   @IsString()
@@ -23,8 +28,17 @@ export class UpdateClientDto {
   name?: string;
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
   @IsEmail()
-  email?: string;
+  email?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  project_id?: string;
+
+  @IsOptional()
+  @IsString()
+  login_id?: string;
 
   @IsOptional()
   @IsIn(['active', 'disabled'])

@@ -50,7 +50,7 @@ export class ClientsService {
 
   async create(dto: CreateClientDto, actor: AuthActor) {
     await this.projectAccess.assertProjectOwnerOrAdmin(dto.projectId, actor);
-    const loginId = String(randomInt(100000, 999999));
+    const loginId = dto.loginId?.trim() || String(randomInt(100000, 999999));
     const plainPassword = dto.password ?? String(randomInt(10000000, 99999999));
     const passwordHash = await bcrypt.hash(plainPassword, 12);
 
@@ -73,7 +73,17 @@ export class ClientsService {
       },
     });
 
-    return { client, temporaryPassword: plainPassword };
+    return {
+      client: {
+        ...client,
+        project_id: client.projectId,
+        login_id: client.loginId,
+        created_at: client.createdAt,
+      },
+      temporaryPassword: plainPassword,
+      initialPassword: plainPassword,
+      generatedPassword: plainPassword,
+    };
   }
 
   async findOne(id: string, actor: AuthActor) {
@@ -101,11 +111,22 @@ export class ClientsService {
     if (!existing) throw new NotFoundException('Client not found');
     await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
 
-    return this.prisma.client.update({
+    if (dto.project_id && dto.project_id !== existing.projectId) {
+      await this.projectAccess.assertProjectOwnerOrAdmin(dto.project_id, actor);
+    }
+
+    const updated = await this.prisma.client.update({
       where: { id },
       data: {
         name: dto.name,
-        email: dto.email?.trim().toLowerCase(),
+        email:
+          dto.email === null
+            ? null
+            : dto.email !== undefined
+              ? dto.email.trim().toLowerCase() || null
+              : undefined,
+        projectId: dto.project_id,
+        loginId: dto.login_id?.trim() || undefined,
         status: dto.status,
       },
       select: {
@@ -118,6 +139,13 @@ export class ClientsService {
         updatedAt: true,
       },
     });
+
+    return {
+      ...updated,
+      project_id: updated.projectId,
+      login_id: updated.loginId,
+      updated_at: updated.updatedAt,
+    };
   }
 
   async remove(id: string, actor: AuthActor) {

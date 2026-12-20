@@ -91,14 +91,15 @@ export default async function Home() {
       redirect("/login");
     }
 
-    const nestProjectsRes = await backendFetchJson<Array<Record<string, any>>>(
-      "/api/projects",
-      cookieHeader,
-    );
+    const nestProjectsRes = await backendFetchJson<
+      Array<Record<string, any>> | { projects?: Array<Record<string, any>> }
+    >("/api/projects", cookieHeader);
     if (!nestProjectsRes) {
       projectsError = "Unable to load projects from backend";
     }
-    const nestProjects = nestProjectsRes ?? [];
+    const nestProjects = Array.isArray(nestProjectsRes)
+      ? nestProjectsRes
+      : (nestProjectsRes?.projects ?? []);
 
     rawProjects = nestProjects.map((p) => ({
       id: String(p.id),
@@ -115,7 +116,9 @@ export default async function Home() {
         await Promise.all([
           Promise.all(
             nestProjectIds.map((pid) =>
-              backendFetchJson<Array<Record<string, any>>>(
+              backendFetchJson<
+                Array<Record<string, any>> | { stories?: Array<Record<string, any>> }
+              >(
                 `/api/stories?projectId=${encodeURIComponent(pid)}`,
                 cookieHeader,
               ),
@@ -123,21 +126,24 @@ export default async function Home() {
           ),
           Promise.all(
             nestProjectIds.map((pid) =>
-              backendFetchJson<Array<Record<string, any>>>(
+              backendFetchJson<
+                Array<Record<string, any>> | { epics?: Array<Record<string, any>> }
+              >(
                 `/api/epics?projectId=${encodeURIComponent(pid)}`,
                 cookieHeader,
               ),
             ),
           ),
-          backendFetchJson<Array<Record<string, any>>>("/api/tasks", cookieHeader),
-          backendFetchJson<Array<Record<string, any>>>(
-            "/api/meetings",
-            cookieHeader,
-          ),
+          backendFetchJson<
+            Array<Record<string, any>> | { tasks?: Array<Record<string, any>> }
+          >("/api/tasks", cookieHeader),
+          backendFetchJson<
+            Array<Record<string, any>> | { meetings?: Array<Record<string, any>> }
+          >("/api/meetings", cookieHeader),
         ]);
 
       stories = storiesPerProj
-        .flatMap((list) => list ?? [])
+        .flatMap((res) => (Array.isArray(res) ? res : (res?.stories ?? [])))
         .map((s) => ({
           id: String(s.id),
           project_id: String(s.projectId ?? s.project_id ?? ""),
@@ -154,15 +160,22 @@ export default async function Home() {
         }));
 
       epics = epicsPerProj
-        .flatMap((list) => list ?? [])
+        .flatMap((res) => (Array.isArray(res) ? res : (res?.epics ?? [])))
         .map((e) => ({
           id: String(e.id),
           project_id: String(e.projectId ?? e.project_id ?? ""),
           name: String(e.name ?? ""),
         }));
 
+      const nestTasks = Array.isArray(tasksRes)
+        ? tasksRes
+        : (tasksRes?.tasks ?? []);
+      const nestMeetings = Array.isArray(meetingsRes)
+        ? meetingsRes
+        : (meetingsRes?.meetings ?? []);
+
       const projectIdSet = new Set(nestProjectIds);
-      openTasks = (tasksRes ?? [])
+      openTasks = nestTasks
         .filter(
           (t) =>
             projectIdSet.has(String(t.projectId ?? t.project_id ?? "")) &&
@@ -179,7 +192,7 @@ export default async function Home() {
           updated_at: (t.updatedAt ?? t.updated_at ?? null) as string | null,
         }));
 
-      upcomingMeetings = (meetingsRes ?? [])
+      upcomingMeetings = nestMeetings
         .filter((m) => {
           const pid = String(m.projectId ?? m.project_id ?? "");
           const startAt = String(m.startAt ?? m.start_at ?? "");

@@ -144,9 +144,12 @@ export class ProjectsService {
   }
 
   async create(dto: CreateProjectDto, actor: AuthActor) {
+    const isSuperAdmin =
+      actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    const ownerId = isSuperAdmin && dto.owner_id ? dto.owner_id : actor.id;
     return this.prisma.project.create({
       data: {
-        ownerId: actor.id,
+        ownerId,
         name: dto.name,
         description: dto.description ?? null,
         status: dto.status ?? 'active',
@@ -167,9 +170,16 @@ export class ProjectsService {
 
   async update(id: string, dto: UpdateProjectDto, actor: AuthActor) {
     await this.projectAccess.assertProjectOwnerOrAdmin(id, actor);
+    const isSuperAdmin =
+      actor.actorType === 'super_admin' || actor.role === 'super_admin';
     return this.prisma.project.update({
       where: { id },
-      data: { name: dto.name, description: dto.description, status: dto.status },
+      data: {
+        name: dto.name,
+        description: dto.description,
+        status: dto.status,
+        ...(isSuperAdmin && dto.owner_id ? { ownerId: dto.owner_id } : {}),
+      },
     });
   }
 

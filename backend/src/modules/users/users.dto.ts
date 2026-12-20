@@ -1,6 +1,19 @@
-import { IsEmail, IsIn, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+import {
+  IsArray,
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
 
 export class CreateFreelancerUserDto {
+  @IsOptional()
+  @IsIn(['freelancer', 'super_admin'])
+  userType?: 'freelancer' | 'super_admin';
+
   @IsEmail()
   email!: string;
 
@@ -13,8 +26,13 @@ export class CreateFreelancerUserDto {
   role?: 'freelancer' | 'super_admin';
 
   @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  projectIds?: string[];
+
+  @IsOptional()
   @IsString()
-  @MinLength(8)
+  @MinLength(6)
   password?: string;
 }
 
@@ -42,11 +60,15 @@ export class SwitchRoleDto {
 
 export class AdminResetPasswordDto {
   @IsString()
-  @MinLength(8)
+  @MinLength(6)
   password!: string;
 }
 
 export class CreateTeamUserDto {
+  @IsOptional()
+  @IsIn(['team_user'])
+  userType?: 'team_user';
+
   @IsString()
   name!: string;
 
@@ -54,16 +76,26 @@ export class CreateTeamUserDto {
   username!: string;
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @IsOptional()
   @IsString()
   role?: string;
 
   @IsOptional()
+  @IsIn(['active', 'disabled'])
+  status?: 'active' | 'disabled';
+
+  @IsOptional()
   @IsUUID()
   projectId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  projectIds?: string[];
 
   @IsString()
   @MinLength(6)
@@ -76,8 +108,9 @@ export class UpdateTeamUserDto {
   name?: string;
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @IsOptional()
   @IsString()
