@@ -34,7 +34,19 @@ export function AuthForm() {
         body: JSON.stringify({ identifier, password }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: Record<string, any> = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error(
+            res.ok
+              ? "Unexpected response from server. Please try again."
+              : "Server is temporarily unavailable. Please try again in a moment.",
+          );
+        }
+      }
 
       if (data.action === "SUPABASE_AUTH") {
         const supabase = createClient();
