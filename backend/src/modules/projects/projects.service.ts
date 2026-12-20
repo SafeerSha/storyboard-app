@@ -20,24 +20,127 @@ export class ProjectsService {
   ) {}
 
   async list(actor: AuthActor) {
-    if (actor.actorType === 'super_admin' || actor.role === 'super_admin') {
-      return this.prisma.project.findMany({ orderBy: { createdAt: 'desc' } });
-    }
-    if (actor.actorType === 'team_user') {
-      return this.prisma.project.findMany({
-        where: { projectTeamMembers: { some: { teamUserId: actor.id } } },
-        orderBy: { createdAt: 'desc' },
+    const isSuperAdmin =
+      actor.actorType === 'super_admin' || actor.role === 'super_admin';
+
+    let projects;
+    if (isSuperAdmin) {
+      projects = await this.prisma.project.findMany({
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
       });
-    }
-    if (actor.actorType === 'client' && actor.projectId) {
-      return this.prisma.project.findMany({
+    } else if (actor.actorType === 'team_user') {
+      projects = await this.prisma.project.findMany({
+        where: { projectTeamMembers: { some: { teamUserId: actor.id } } },
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+      });
+    } else if (actor.actorType === 'client' && actor.projectId) {
+      projects = await this.prisma.project.findMany({
         where: { id: actor.projectId },
       });
+    } else {
+      projects = await this.prisma.project.findMany({
+        where: { ownerId: actor.id },
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+      });
     }
-    return this.prisma.project.findMany({
-      where: { ownerId: actor.id },
-      orderBy: { createdAt: 'desc' },
-    });
+
+    const projectIds = projects.map((p) => p.id);
+    const ownerIds = [
+      ...new Set(projects.map((p) => p.ownerId).filter((id): id is string => Boolean(id))),
+    ];
+
+    const [stories, epics, freelancers, owners] = await Promise.all([
+      projectIds.length > 0
+        ? this.prisma.story.findMany({
+            where: { projectId: { in: projectIds } },
+            select: {
+              projectId: true,
+              status: true,
+              clientReviewStatus: true,
+              teamReviewStatus: true,
+            },
+          })
+        : Promise.resolve([]),
+      projectIds.length > 0
+        ? this.prisma.epic.findMany({
+            where: { projectId: { in: projectIds } },
+            select: { projectId: true },
+          })
+        : Promise.resolve([]),
+      isSuperAdmin
+        ? this.prisma.freelancerProfile.findMany({
+            where: { status: 'active' },
+            select: { id: true, name: true, email: true, role: true },
+            orderBy: { name: 'asc' },
+          })
+        : Promise.resolve([]),
+      !isSuperAdmin && ownerIds.length > 0
+        ? this.prisma.freelancerProfile.findMany({
+            where: { id: { in: ownerIds } },
+            select: { id: true, name: true, email: true, role: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const freelancerMap = new Map(
+      (isSuperAdmin ? freelancers : owners).map((f) => [f.id, f]),
+    );
+
+    const counts: Record<
+      string,
+      { total: number; approved: number; review: number; epics: number }
+    > = {};
+
+    for (const s of stories) {
+      const c = counts[s.projectId] ?? {
+        total: 0,
+        approved: 0,
+        review: 0,
+        epics: 0,
+      };
+      const normalizedStatus = (s.status || '').toLowerCase();
+      const isApproved =
+        normalizedStatus === 'approved' ||
+        normalizedStatus === 'done' ||
+        normalizedStatus === 'completed' ||
+        s.clientReviewStatus === 'approved';
+      const isInReview =
+        !isApproved &&
+        (normalizedStatus === 'review' ||
+          normalizedStatus === 'active' ||
+          normalizedStatus === 'in_development' ||
+          normalizedStatus === 'changes_requested' ||
+          s.teamReviewStatus === 'approved');
+
+      c.total += 1;
+      if (isApproved) c.approved += 1;
+      else if (isInReview) c.review += 1;
+      counts[s.projectId] = c;
+    }
+
+    for (const e of epics) {
+      const c = counts[e.projectId] ?? {
+        total: 0,
+        approved: 0,
+        review: 0,
+        epics: 0,
+      };
+      c.epics += 1;
+      counts[e.projectId] = c;
+    }
+
+    return {
+      projects: projects.map((p) => ({
+        ...p,
+        owner_id: p.ownerId,
+        created_at: p.createdAt,
+        updated_at: p.updatedAt,
+        ...(counts[p.id] ?? { total: 0, approved: 0, review: 0, epics: 0 }),
+        owner: p.ownerId ? freelancerMap.get(p.ownerId) ?? null : null,
+      })),
+      isSuperAdmin,
+      freelancers,
+    };
   }
 
   async create(dto: CreateProjectDto, actor: AuthActor) {
