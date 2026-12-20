@@ -57,7 +57,6 @@ export function SetPasswordForm({ clientName }: SetPasswordFormProps) {
       }
 
       toast.flash("success", "Password created successfully");
-      toast.success("Password created successfully");
 
       // Seamlessly redirect to client home without re-prompting for login
       router.push(data.redirectTo || "/client");
@@ -74,24 +73,27 @@ export function SetPasswordForm({ clientName }: SetPasswordFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-zinc-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4"
+      className="rounded-2xl border border-zinc-800 bg-[#141417] p-6 sm:p-8 shadow-2xl space-y-4"
     >
-      <div className="border-b border-zinc-100 pb-3 mb-1">
-        <p className="text-xs text-zinc-500 font-medium">
-          Welcome, <span className="font-semibold text-slate-900">{clientName}</span>
+      <div className="border-b border-zinc-800 pb-3 mb-1">
+        <p className="text-xs text-[#A1A1AA] font-medium">
+          Welcome, <span className="font-semibold text-[#F4F4F5]">{clientName}</span>
         </p>
       </div>
 
       {/* New Password */}
       <div>
         <div className="flex items-center justify-between mb-1.5">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500">
-            New password <span className="text-rose-500">*</span>
+          <label
+            htmlFor="client-new-password"
+            className="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA]"
+          >
+            New password <span className="text-rose-400">*</span>
           </label>
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline"
+            className="inline-flex items-center gap-1 text-xs text-[#E8C97E] hover:underline"
           >
             {showPassword ? (
               <>
@@ -109,49 +111,60 @@ export function SetPasswordForm({ clientName }: SetPasswordFormProps) {
         <div className="relative">
           <Lock
             size={15}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
           />
           <input
+            id="client-new-password"
             type={showPassword ? "text" : "password"}
             required
+            minLength={8}
             autoFocus
             value={newPassword}
             onChange={(e) => {
               setNewPassword(e.target.value);
               if (error) setError("");
             }}
-            placeholder="Enter your new password"
-            className="h-10 w-full rounded-xl border border-zinc-200 pl-10 pr-3.5 text-sm text-zinc-900 outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            placeholder="Minimum 8 characters"
+            className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] pl-10 pr-3.5 text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]"
           />
         </div>
+        <p className="mt-1 text-[11px] text-zinc-500">Must be at least 8 characters.</p>
       </div>
 
       {/* Confirm Password */}
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
-          Confirm password <span className="text-rose-500">*</span>
+        <label
+          htmlFor="client-confirm-password"
+          className="block text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] mb-1.5"
+        >
+          Confirm password <span className="text-rose-400">*</span>
         </label>
         <div className="relative">
           <Lock
             size={15}
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400"
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
           />
           <input
+            id="client-confirm-password"
             type={showPassword ? "text" : "password"}
             required
+            minLength={8}
             value={confirmPassword}
             onChange={(e) => {
               setConfirmPassword(e.target.value);
               if (error) setError("");
             }}
-            placeholder="Confirm your new password"
-            className="h-10 w-full rounded-xl border border-zinc-200 pl-10 pr-3.5 text-sm text-zinc-900 outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+            placeholder="Re-enter your new password"
+            className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] pl-10 pr-3.5 text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]"
           />
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+        <div
+          role="alert"
+          className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-300"
+        >
           {error}
         </div>
       )}
@@ -168,9 +181,9 @@ export function SetPasswordForm({ clientName }: SetPasswordFormProps) {
         Set password & continue
       </Button>
 
-      <div className="mt-4 pt-4 border-t border-zinc-100 flex items-center justify-center gap-1.5 text-xs text-zinc-400">
-        <ShieldCheck size={14} className="text-zinc-400 shrink-0" />
-        <span>Your password will be encrypted securely with bcrypt.</span>
+      <div className="mt-4 pt-4 border-t border-zinc-800 flex items-center justify-center gap-1.5 text-xs text-zinc-500">
+        <ShieldCheck size={14} className="text-zinc-500 shrink-0" />
+        <span>Your password is encrypted and stored securely.</span>
       </div>
     </form>
   );

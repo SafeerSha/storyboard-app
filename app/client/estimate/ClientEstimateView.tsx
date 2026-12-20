@@ -42,6 +42,7 @@ export function ClientEstimateView({ clientName }: ClientEstimateViewProps) {
   const [actionNotes, setActionNotes] = useState("");
   const [isSubmittingAction, setIsSubmittingAction] = useState(false);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
   // Discussion Drawer state
   const [activeDiscussion, setActiveDiscussion] = useState<{
     sectionKey: string;
@@ -50,8 +51,14 @@ export function ClientEstimateView({ clientName }: ClientEstimateViewProps) {
 
   const fetchEstimate = () => {
     setIsLoading(true);
+    setLoadError(null);
     fetch("/api/client/remuneration")
-      .then((res) => (res.ok ? res.json() : null))
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error("Unable to load your project quotation right now.");
+        }
+        return res.json();
+      })
       .then((data) => {
         if (data?.estimate) {
           setEstimate(data.estimate);
@@ -63,7 +70,7 @@ export function ClientEstimateView({ clientName }: ClientEstimateViewProps) {
       })
       .catch((err) => {
         console.error("Failed to load client estimate:", err);
-        toast.error("Failed to load project quotation.");
+        setLoadError(err instanceof Error ? err.message : "Failed to load project quotation.");
       })
       .finally(() => {
         setIsLoading(false);
@@ -113,6 +120,27 @@ export function ClientEstimateView({ clientName }: ClientEstimateViewProps) {
           <div className="w-8 h-8 rounded-full border-2 border-[#CCA038] border-t-transparent animate-spin mb-3" />
           <p className="text-sm font-semibold text-zinc-800">Loading your project quotation...</p>
           <p className="text-xs text-zinc-400 mt-0.5">Retrieving scope deliverables and fee structure</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="p-6 md:p-10 max-w-5xl mx-auto">
+        <div className="rounded-2xl border border-rose-500/30 bg-[#141417] p-10 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-4">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <h2 className="text-base font-bold text-[#F4F4F5]">Unable to Load Quotation</h2>
+          <p className="text-xs text-[#A1A1AA] max-w-md mx-auto mt-1.5 leading-relaxed">
+            {loadError}
+          </p>
+          <div className="mt-5 flex justify-center">
+            <Button variant="primary" onClick={fetchEstimate}>
+              Try again
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -262,7 +290,7 @@ export function ClientEstimateView({ clientName }: ClientEstimateViewProps) {
             <div className="flex items-center gap-2.5 p-3 rounded-xl bg-[#CCA038]/[0.07] border border-[#CCA038]/20 text-zinc-700 text-xs">
               <ShieldCheck className="w-4 h-4 text-[#785312] shrink-0" />
               <span>
-                Please inspect the scope of deliverables and fee structure below. You can click <strong>"Discuss / Bargain"</strong> on any section to ask questions or suggest adjusted hours.
+                Please inspect the scope of deliverables and fee structure below. You can click <strong>&ldquo;Discuss Scope &amp; Pricing&rdquo;</strong> on any section to ask questions or suggest adjusted hours.
               </span>
             </div>
           )}
@@ -344,7 +372,7 @@ export function ClientEstimateView({ clientName }: ClientEstimateViewProps) {
             className="text-xs flex items-center gap-1.5 self-start sm:self-auto border-zinc-200 hover:border-[#CCA038]"
           >
             <MessageSquare className="w-3.5 h-3.5 text-[#CCA038]" />
-            Discuss / Bargain
+            Discuss Scope &amp; Pricing
             {getDiscussionCount("summary") > 0 && (
               <span className="ml-1 rounded-full bg-[#CCA038] px-1.5 py-0.2 text-[10px] font-bold text-white">
                 {getDiscussionCount("summary")}
@@ -548,7 +576,7 @@ export function ClientEstimateView({ clientName }: ClientEstimateViewProps) {
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#785312] hover:text-[#5e4922] bg-[#CCA038]/[0.08] hover:bg-[#CCA038]/[0.15] px-2.5 py-1 rounded-lg border border-[#CCA038]/20 transition"
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
-                        Discuss / Bargain this Story
+                        Discuss Scope &amp; Pricing
                         {commentsCount > 0 && (
                           <span className="rounded-full bg-[#CCA038] px-1.5 py-0.2 text-[9px] font-bold text-white">
                             {commentsCount}

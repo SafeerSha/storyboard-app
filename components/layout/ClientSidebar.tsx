@@ -521,9 +521,9 @@ export function ClientSidebar({
             </div>
             <div className="space-y-0.5">
               {epics.map((epic) => (
-                <a
+                <Link
                   key={epic.id}
-                  href={`/client#epic-folder-${epic.id}`}
+                  href={`/client/stories?epicId=${epic.id}`}
                   className="flex items-center justify-between rounded-xl px-3 py-2 text-xs text-[#334155] hover:bg-white/60 hover:text-[#0F172A] transition group"
                   title={epic.name}
                 >
@@ -534,7 +534,7 @@ export function ClientSidebar({
                   <span className="rounded-full bg-zinc-100 px-1.5 py-0.2 text-[10px] font-medium text-zinc-500 group-hover:bg-[#CCA038]/10 group-hover:text-[#785312]">
                     {epic.storyCount}
                   </span>
-                </a>
+                </Link>
               ))}
             </div>
           </div>

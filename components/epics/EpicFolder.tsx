@@ -49,6 +49,7 @@ export interface EpicFolderProps {
   children?: React.ReactNode;
   isUncategorized?: boolean;
   discussion?: React.ReactNode;
+  readOnly?: boolean;
 }
 
 export function EpicFolder({
@@ -70,6 +71,7 @@ export function EpicFolder({
   children,
   isUncategorized = false,
   discussion,
+  readOnly = false,
 }: EpicFolderProps) {
   const contentId = `epic-folder-content-${id}`;
 
@@ -239,7 +241,7 @@ export function EpicFolder({
                 </span>
 
                 {/* Desktop Priority Badge (AC-3.2, AC-3.3) */}
-                {renderPrioritySelect(false)}
+                {!readOnly && renderPrioritySelect(false)}
 
                 {/* Desktop metadata inline */}
                 <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
@@ -270,7 +272,7 @@ export function EpicFolder({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Story 2: Attach Media */}
-            {!isUncategorized && (
+            {!isUncategorized && !readOnly && (
               <button
                 type="button"
                 onClick={() => setShowMediaModal(true)}
@@ -283,7 +285,7 @@ export function EpicFolder({
             )}
 
             {/* Story 1: Status Indicator Icon in top right */}
-            {!isUncategorized && (
+            {!isUncategorized && !readOnly && (
               <button
                 type="button"
                 onClick={handleCycleStatus}
@@ -306,7 +308,7 @@ export function EpicFolder({
         <div className="sm:hidden mt-2 pt-1.5 border-t border-[rgba(15,23,42,0.06)] pl-7 pr-1 space-y-1">
           {/* Mobile Metadata: Priority Selector + Approved Count + Creator */}
           <div className="flex items-center gap-1.5 text-[10px] text-[#475569] flex-wrap">
-            {renderPrioritySelect(true)}
+            {!readOnly && renderPrioritySelect(true)}
             {headerExtra}
             {creatorName && (
               <>

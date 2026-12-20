@@ -227,7 +227,7 @@ export default function InboxItemDetailPage({
     return (
       <div className="min-h-[70vh] flex items-center justify-center">
         <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500">
-          <Loader2 size={16} className="animate-spin text-[#4F46E5]" />
+          <Loader2 size={16} className="animate-spin text-[#CCA038]" />
           <span>Loading idea workspace...</span>
         </div>
       </div>
@@ -362,7 +362,7 @@ export default function InboxItemDetailPage({
                 <button
                   type="button"
                   onClick={() => setAddPeopleOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#4F46E5] hover:bg-indigo-50/50 hover:border-indigo-300 transition"
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-700 bg-[#141417] px-2.5 py-1 text-xs font-semibold text-[#E8C97E] hover:bg-[#CCA038]/15 hover:border-[#CCA038]/40 transition"
                 >
                   <Plus size={12} />
                   <span>Add</span>
@@ -695,7 +695,7 @@ export default function InboxItemDetailPage({
                           href={link.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs font-medium text-[#4F46E5] hover:underline truncate"
+                          className="text-xs font-medium text-[#E8C97E] hover:underline truncate"
                         >
                           {link.title}
                         </a>

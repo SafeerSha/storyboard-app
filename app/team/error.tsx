@@ -14,113 +14,41 @@ export default function TeamPortalError({
   }, [error]);
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#F8F9FA",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-        padding: "1.5rem",
-      }}
-    >
-      <div
-        style={{
-          background: "#fff",
-          borderRadius: "1.25rem",
-          padding: "2.5rem",
-          maxWidth: "440px",
-          width: "100%",
-          textAlign: "center",
-          boxShadow: "0 4px 32px rgba(15,23,42,0.10)",
-          border: "1px solid rgba(15,23,42,0.10)",
-        }}
-      >
-        <div
-          style={{
-            width: "52px",
-            height: "52px",
-            borderRadius: "50%",
-            background: "rgba(204,160,56,0.10)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            margin: "0 auto 1.125rem",
-            fontSize: "1.5rem",
-          }}
-        >
+    <div className="flex min-h-screen items-center justify-center bg-[#09090B] p-6 text-[#F4F4F5]">
+      <div className="w-full max-w-[440px] rounded-2xl border border-zinc-800 bg-[#141417] p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-13 w-13 items-center justify-center rounded-full border border-[#CCA038]/30 bg-[#CCA038]/15 text-2xl">
           ⚡
         </div>
 
-        <h1
-          style={{
-            margin: "0 0 0.5rem",
-            fontSize: "1.125rem",
-            fontWeight: 700,
-            color: "#0F172A",
-            letterSpacing: "-0.02em",
-          }}
-        >
+        <h1 className="mb-2 text-lg font-bold tracking-tight text-[#F4F4F5]">
           Something went wrong
         </h1>
 
-        <p
-          style={{
-            margin: "0 0 1.5rem",
-            fontSize: "0.875rem",
-            color: "#334155",
-            lineHeight: 1.6,
-          }}
-        >
+        <p className="mb-6 text-sm leading-relaxed text-[#A1A1AA]">
           An unexpected error occurred in the team portal. Please try again or return to your
           project list.
         </p>
 
         {error.digest && (
-          <p
-            style={{
-              margin: "-0.5rem 0 1rem",
-              fontSize: "0.7rem",
-              color: "#64748B",
-              fontFamily: "monospace",
-            }}
-          >
+          <p className="-mt-2 mb-4 font-mono text-[11px] text-zinc-500">
             Error ID: {error.digest}
           </p>
         )}
 
-        <div style={{ display: "flex", gap: "0.625rem", justifyContent: "center" }}>
+        <div className="flex justify-center gap-2.5">
           <button
+            type="button"
             onClick={() => reset()}
-            style={{
-              padding: "0.625rem 1.25rem",
-              borderRadius: "0.625rem",
-              background: "#CCA038",
-              color: "#fff",
-              border: "none",
-              cursor: "pointer",
-              fontSize: "0.875rem",
-              fontWeight: 600,
-            }}
+            className="gold-3d-button rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
           >
             Try again
           </button>
           <button
-            onClick={() => (window.location.href = "/login")}
-            style={{
-              padding: "0.625rem 1.25rem",
-              borderRadius: "0.625rem",
-              background: "transparent",
-              color: "#334155",
-              border: "1px solid rgba(15,23,42,0.15)",
-              cursor: "pointer",
-              fontSize: "0.875rem",
-              fontWeight: 500,
-            }}
+            type="button"
+            onClick={() => (window.location.href = "/team/projects")}
+            className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2.5 text-sm font-medium text-[#D4D4D8] transition hover:bg-zinc-800 hover:text-white"
           >
-            Back to login
+            Back to projects
           </button>
         </div>
       </div>

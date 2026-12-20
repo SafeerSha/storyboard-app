@@ -23,6 +23,7 @@ import { toast } from "@/lib/toast";
 import { Textarea } from "@/components/ui/Textarea";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface ContextualFeedbackThreadProps {
   storyId: string;
@@ -63,6 +64,7 @@ export function ContextualFeedbackThread({
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
   const [isUpdatingMessage, setIsUpdatingMessage] = useState(false);
+  const [deletingMessage, setDeletingMessage] = useState<{ threadId: string; messageId: string } | null>(null);
 
   // Filter threads that match this specific item / section
   const threadList = Array.isArray(threads) ? threads : [];
@@ -204,8 +206,13 @@ export function ContextualFeedbackThread({
     }
   }
 
-  async function handleDeleteMessage(threadId: string, messageId: string) {
-    if (!confirm("Are you sure you want to delete this message?")) return;
+  function handleDeleteMessage(threadId: string, messageId: string) {
+    setDeletingMessage({ threadId, messageId });
+  }
+
+  async function confirmDeleteMessage() {
+    if (!deletingMessage) return;
+    const { messageId } = deletingMessage;
     setIsUpdatingMessage(true);
     try {
       const res = await fetch(`/api/stories/${storyId}/feedback/messages/${messageId}`, {
@@ -218,6 +225,7 @@ export function ContextualFeedbackThread({
         window.dispatchEvent(new CustomEvent("storyboard:review-updated"));
         window.dispatchEvent(new CustomEvent("storyboard:client-review-updated"));
       }
+      setDeletingMessage(null);
       toast.success("Message deleted");
     } catch {
       toast.error("Unable to delete message");
@@ -541,6 +549,16 @@ export function ContextualFeedbackThread({
           💬 {openThreads.length} open discussion
         </span>
       )}
+      <ConfirmDialog
+        isOpen={Boolean(deletingMessage)}
+        onClose={() => !isUpdatingMessage && setDeletingMessage(null)}
+        onConfirm={confirmDeleteMessage}
+        title="Delete Message"
+        description="Are you sure you want to delete this message?"
+        confirmLabel="Delete"
+        variant="danger"
+        isLoading={isUpdatingMessage}
+      />
     </div>
   );
 }

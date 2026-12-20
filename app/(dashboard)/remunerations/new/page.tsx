@@ -275,7 +275,7 @@ export default function NewRemunerationPage() {
   const labelClass = "block text-xs font-semibold text-[#334155] uppercase tracking-wider mb-1.5";
 
   return (
-    <div className="min-h-screen bg-[#f8f7fc] pb-16">
+    <div className="min-h-screen bg-[#09090B] pb-16">
       <DashboardHeader
         title="New Remuneration"
         backHref="/remunerations"

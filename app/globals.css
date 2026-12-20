@@ -124,44 +124,81 @@ html.obsidian .bg-white {
   background-color: #141417;
 }
 
-html.obsidian [class*="bg-white/"] {
+html.obsidian [class^="bg-white/"],
+html.obsidian [class*=" bg-white/"] {
   background-color: rgba(20, 20, 23, 0.94);
 }
 
+html.obsidian .bg-paper,
+html.obsidian .bg-\[\#f8f7fc\],
+html.obsidian .bg-\[\#FAF9FB\],
+html.obsidian .bg-\[\#FAF5EC\],
 html.obsidian .bg-\[\#F8F9FA\],
 html.obsidian .bg-\[\#F8F9FB\],
 html.obsidian .bg-\[\#F9FAFB\],
-html.obsidian .bg-\[\#FAF5EC\],
 html.obsidian .bg-\[\#FEF9EE\],
 html.obsidian .bg-\[\#FDFBF7\] {
   background-color: #09090B;
+}
+
+html.obsidian .bg-\[\#FBF8F3\],
+html.obsidian [class^="bg-[#FBF8F3]/"],
+html.obsidian [class*=" bg-[#FBF8F3]/"],
+html.obsidian .bg-\[\#F4F1F9\],
+html.obsidian .bg-\[\#F4F2F8\],
+html.obsidian .bg-\[\#E3F4ED\],
+html.obsidian [class^="bg-[#E3F4ED]/"],
+html.obsidian [class*=" bg-[#E3F4ED]/"],
+html.obsidian .bg-\[\#F8E4D7\],
+html.obsidian [class^="bg-[#F8E4D7]/"],
+html.obsidian [class*=" bg-[#F8E4D7]/"] {
+  background-color: #18181B;
 }
 
 html.obsidian [class*="bg-\[rgba\(250,249,252"] {
   background-color: rgba(17, 17, 20, 0.95);
 }
 
-html.obsidian [class*="bg-\[\#F8F9FB\]/"],
-html.obsidian [class*="bg-\[\#F8F9FA\]/"],
-html.obsidian [class*="bg-\[\#F1F5F9\]/"] {
+html.obsidian [class^="bg-[#F8F9FB]/"],
+html.obsidian [class*=" bg-[#F8F9FB]/"],
+html.obsidian [class^="bg-[#F8F9FA]/"],
+html.obsidian [class*=" bg-[#F8F9FA]/"],
+html.obsidian [class^="bg-[#F1F5F9]/"],
+html.obsidian [class*=" bg-[#F1F5F9]/"] {
   background-color: rgba(24, 24, 27, 0.85);
 }
 
 html.obsidian .bg-slate-50,
-html.obsidian [class*="bg-slate-50/"],
+html.obsidian [class^="bg-slate-50/"],
+html.obsidian [class*=" bg-slate-50/"],
 html.obsidian .bg-zinc-50,
-html.obsidian [class*="bg-zinc-50/"],
+html.obsidian [class^="bg-zinc-50/"],
+html.obsidian [class*=" bg-zinc-50/"],
 html.obsidian .bg-gray-50,
-html.obsidian [class*="bg-gray-50/"] {
+html.obsidian [class^="bg-gray-50/"],
+html.obsidian [class*=" bg-gray-50/"] {
   background-color: #18181B;
 }
 
 html.obsidian .bg-slate-100,
-html.obsidian [class*="bg-slate-100/"],
+html.obsidian [class^="bg-slate-100/"],
+html.obsidian [class*=" bg-slate-100/"],
 html.obsidian .bg-zinc-100,
-html.obsidian [class*="bg-zinc-100/"],
+html.obsidian [class^="bg-zinc-100/"],
+html.obsidian [class*=" bg-zinc-100/"],
+html.obsidian .bg-neutral-100,
 html.obsidian .bg-gray-100 {
   background-color: #1F1F24;
+}
+
+html.obsidian .bg-slate-200,
+html.obsidian [class^="bg-slate-200/"],
+html.obsidian [class*=" bg-slate-200/"],
+html.obsidian .bg-zinc-200,
+html.obsidian [class^="bg-zinc-200/"],
+html.obsidian [class*=" bg-zinc-200/"],
+html.obsidian .bg-gray-200 {
+  background-color: #27272A;
 }
 
 html.obsidian .hover\:bg-white:hover,
@@ -175,12 +212,38 @@ html.obsidian [class*="hover:bg-\[\#F8F9FB\]"]:hover {
 }
 
 /* Light gradient cards/buttons -> Neutral Obsidian gradients */
-html.obsidian .from-white {
+html.obsidian .from-white,
+html.obsidian [class^="from-white/"],
+html.obsidian [class*=" from-white/"],
+html.obsidian .from-\[\#FCFBFC\],
+html.obsidian .from-\[\#FEF9EE\],
+html.obsidian [class^="from-amber-50"],
+html.obsidian [class*=" from-amber-50"] {
   --tw-gradient-from: #18181B var(--tw-gradient-from-position);
   --tw-gradient-to: rgb(24 24 27 / 0) var(--tw-gradient-to-position);
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
 }
 
+html.obsidian .via-white,
+html.obsidian [class^="via-white/"],
+html.obsidian [class*=" via-white/"] {
+  --tw-gradient-to: rgb(20 20 23 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), #141417 var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+
+html.obsidian .to-white,
+html.obsidian [class^="to-white/"],
+html.obsidian [class*=" to-white/"],
+html.obsidian [class^="to-[#FAF7F2]"],
+html.obsidian [class*=" to-[#FAF7F2]"],
+html.obsidian [class^="to-amber-50"],
+html.obsidian [class*=" to-amber-50"],
+html.obsidian [class^="to-emerald-50"],
+html.obsidian [class*=" to-emerald-50"],
+html.obsidian [class^="to-rose-50"],
+html.obsidian [class*=" to-rose-50"],
+html.obsidian [class^="to-sky-50"],
+html.obsidian [class*=" to-sky-50"],
 html.obsidian .to-\[\#F9FAFB\],
 html.obsidian .to-\[\#FDFBF7\],
 html.obsidian .to-\[\#F9F4EB\],
@@ -190,6 +253,7 @@ html.obsidian .to-\[\#F5EAD4\] {
 
 /* Dark ink text -> Crisp neutral high-contrast text */
 html.obsidian .text-\[\#0F172A\],
+html.obsidian .text-\[\#111827\],
 html.obsidian .text-slate-900,
 html.obsidian .text-slate-950,
 html.obsidian .text-zinc-900,
@@ -209,6 +273,7 @@ html.obsidian .text-gray-800 {
 }
 
 html.obsidian .text-\[\#64748B\],
+html.obsidian .text-\[\#585365\],
 html.obsidian .text-slate-500,
 html.obsidian .text-slate-600,
 html.obsidian .text-zinc-500,
@@ -226,7 +291,8 @@ html.obsidian .hover\:text-slate-900:hover {
 
 /* Dark-brown gold text on light badges -> Luminous champagne gold on obsidian */
 html.obsidian .text-\[\#785312\],
-html.obsidian .text-\[\#7A5B20\] {
+html.obsidian .text-\[\#7A5B20\],
+html.obsidian .text-\[\#5C4112\] {
   color: #E8C97E;
 }
 
@@ -258,11 +324,19 @@ html.obsidian .divide-zinc-100 > :not([hidden]) ~ :not([hidden]) {
 
 /* Pastel status surfaces -> Dark translucent status chips */
 html.obsidian .bg-emerald-50,
-html.obsidian [class*="bg-emerald-50/"] {
+html.obsidian [class^="bg-emerald-50/"],
+html.obsidian [class*=" bg-emerald-50/"] {
   background-color: rgba(16, 185, 129, 0.14);
 }
+html.obsidian .bg-emerald-100,
+html.obsidian [class^="bg-emerald-100/"],
+html.obsidian [class*=" bg-emerald-100/"] {
+  background-color: rgba(16, 185, 129, 0.20);
+}
 html.obsidian .text-emerald-700,
-html.obsidian .text-emerald-800 {
+html.obsidian .text-emerald-800,
+html.obsidian .text-emerald-900,
+html.obsidian .text-emerald-950 {
   color: #6EE7B7;
 }
 html.obsidian .border-emerald-200,
@@ -271,12 +345,19 @@ html.obsidian [class*="border-emerald-300"] {
 }
 
 html.obsidian .bg-amber-50,
-html.obsidian [class*="bg-amber-50/"] {
+html.obsidian [class^="bg-amber-50/"],
+html.obsidian [class*=" bg-amber-50/"] {
   background-color: rgba(245, 158, 11, 0.14);
+}
+html.obsidian .bg-amber-100,
+html.obsidian [class^="bg-amber-100/"],
+html.obsidian [class*=" bg-amber-100/"] {
+  background-color: rgba(245, 158, 11, 0.20);
 }
 html.obsidian .text-amber-700,
 html.obsidian .text-amber-800,
-html.obsidian .text-amber-900 {
+html.obsidian .text-amber-900,
+html.obsidian .text-amber-950 {
   color: #FCD34D;
 }
 html.obsidian .border-amber-200,
@@ -286,13 +367,24 @@ html.obsidian [class*="border-amber-300"] {
 
 html.obsidian .bg-sky-50,
 html.obsidian .bg-blue-50,
-html.obsidian [class*="bg-blue-50/"] {
+html.obsidian [class^="bg-blue-50/"],
+html.obsidian [class*=" bg-blue-50/"] {
   background-color: rgba(56, 189, 248, 0.14);
+}
+html.obsidian .bg-sky-100,
+html.obsidian .bg-blue-100,
+html.obsidian [class^="bg-sky-100/"],
+html.obsidian [class*=" bg-sky-100/"],
+html.obsidian [class^="bg-blue-100/"],
+html.obsidian [class*=" bg-blue-100/"] {
+  background-color: rgba(56, 189, 248, 0.20);
 }
 html.obsidian .text-sky-700,
 html.obsidian .text-sky-800,
 html.obsidian .text-blue-700,
-html.obsidian .text-blue-800 {
+html.obsidian .text-blue-800,
+html.obsidian .text-blue-900,
+html.obsidian .text-blue-950 {
   color: #7DD3FC;
 }
 html.obsidian .border-sky-200,
@@ -303,11 +395,20 @@ html.obsidian [class*="border-blue-300"] {
 }
 
 html.obsidian .bg-rose-50,
-html.obsidian [class*="bg-rose-50/"] {
+html.obsidian [class^="bg-rose-50/"],
+html.obsidian [class*=" bg-rose-50/"] {
   background-color: rgba(244, 63, 94, 0.14);
+}
+html.obsidian .bg-rose-100,
+html.obsidian [class^="bg-rose-100/"],
+html.obsidian [class*=" bg-rose-100/"],
+html.obsidian .hover\:bg-rose-100:hover {
+  background-color: rgba(244, 63, 94, 0.22);
 }
 html.obsidian .text-rose-700,
 html.obsidian .text-rose-800,
+html.obsidian .text-rose-900,
+html.obsidian .text-rose-950,
 html.obsidian .text-\[\#E11D48\] {
   color: #FDA4AF;
 }
@@ -318,12 +419,33 @@ html.obsidian [class*="border-rose-300"] {
 }
 
 html.obsidian .bg-purple-50,
-html.obsidian .bg-violet-50 {
+html.obsidian [class^="bg-purple-50/"],
+html.obsidian [class*=" bg-purple-50/"],
+html.obsidian .bg-violet-50,
+html.obsidian .bg-indigo-50,
+html.obsidian [class^="bg-indigo-50/"],
+html.obsidian [class*=" bg-indigo-50/"] {
   background-color: rgba(167, 139, 250, 0.14);
 }
+html.obsidian .bg-purple-100,
+html.obsidian .bg-violet-100,
+html.obsidian .bg-indigo-100 {
+  background-color: rgba(167, 139, 250, 0.22);
+}
 html.obsidian .text-purple-700,
-html.obsidian .text-violet-800 {
+html.obsidian .text-purple-800,
+html.obsidian .text-purple-900,
+html.obsidian .text-purple-950,
+html.obsidian .text-violet-800,
+html.obsidian .text-indigo-700,
+html.obsidian .text-indigo-800,
+html.obsidian .text-indigo-900 {
   color: #DDD6FE;
+}
+html.obsidian .border-indigo-200,
+html.obsidian [class*="border-indigo-200/"],
+html.obsidian .border-purple-200 {
+  border-color: rgba(167, 139, 250, 0.32);
 }
 
 /* Native form inputs inside dark theme */

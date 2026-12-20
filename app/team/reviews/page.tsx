@@ -630,7 +630,7 @@ export default function TeamReviewsPage() {
                               />
                             }
                           >
-                            Review →
+                            Review
                           </Button>
                         </Link>
                       </div>

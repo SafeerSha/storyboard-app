@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { exportToExcel, exportToPDF } from "@/lib/remuneration-export";
 import { PublishEstimateModal } from "@/components/remuneration/PublishEstimateModal";
 import { RecallEstimateModal } from "@/components/remuneration/RecallEstimateModal";
@@ -290,6 +291,8 @@ export function RemunerationClient({
   const [currentPublishing, setCurrentPublishing] = useState<RemunerationPublishingInfo | null>(null);
   const [isPublishModalOpen, setIsPublishModalOpen] = useState<boolean>(false);
   const [isRecallModalOpen, setIsRecallModalOpen] = useState<boolean>(false);
+  const [deletingQuotationId, setDeletingQuotationId] = useState<string | null>(null);
+  const [isDeletingQuotation, setIsDeletingQuotation] = useState<boolean>(false);
   const [activeDiscussion, setActiveDiscussion] = useState<{ sectionKey: string; sectionTitle: string } | null>(null);
   const [isLoadingSavedEstimate, setIsLoadingSavedEstimate] = useState<boolean>(false);
 
@@ -768,8 +771,14 @@ export function RemunerationClient({
     }
   };
 
-  const handleDeleteQuotation = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this quotation permanently?")) return;
+  const handleDeleteQuotation = (id: string) => {
+    setDeletingQuotationId(id);
+  };
+
+  const confirmDeleteQuotation = async () => {
+    if (!deletingQuotationId) return;
+    const id = deletingQuotationId;
+    setIsDeletingQuotation(true);
     try {
       const res = await fetch(`/api/remuneration/${id}`, { method: "DELETE" });
       const data = await res.json();
@@ -779,9 +788,12 @@ export function RemunerationClient({
       if (currentEstimateId === id) {
         setCurrentEstimateId(null);
       }
+      setDeletingQuotationId(null);
       fetchData();
     } catch (err: any) {
       toast.error(err.message || "Failed to delete quotation.");
+    } finally {
+      setIsDeletingQuotation(false);
     }
   };
 
@@ -2553,6 +2565,17 @@ export function RemunerationClient({
           onThreadUpdated={handleThreadUpdated}
         />
       )}
+      {/* Delete Quotation Confirmation */}
+      <ConfirmDialog
+        isOpen={Boolean(deletingQuotationId)}
+        onClose={() => !isDeletingQuotation && setDeletingQuotationId(null)}
+        onConfirm={confirmDeleteQuotation}
+        title="Delete Quotation"
+        description="Are you sure you want to delete this quotation permanently? This action cannot be undone."
+        confirmLabel="Delete Quotation"
+        variant="danger"
+        isLoading={isDeletingQuotation}
+      />
     </div>
   );
 }

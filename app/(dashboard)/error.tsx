@@ -16,101 +16,37 @@ export default function DashboardError({
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-6">
-      <div
-        style={{
-          background: "#fff",
-          borderRadius: "1.25rem",
-          padding: "2.5rem",
-          maxWidth: "480px",
-          width: "100%",
-          textAlign: "center",
-          boxShadow: "0 4px 32px rgba(15,23,42,0.08)",
-          border: "1px solid rgba(15,23,42,0.10)",
-        }}
-      >
-        <div
-          style={{
-            width: "52px",
-            height: "52px",
-            borderRadius: "50%",
-            background: "rgba(204,160,56,0.10)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            margin: "0 auto 1.125rem",
-            fontSize: "1.5rem",
-          }}
-        >
+      <div className="w-full max-w-[480px] rounded-2xl border border-zinc-800 bg-[#141417] p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-13 w-13 items-center justify-center rounded-full border border-[#CCA038]/30 bg-[#CCA038]/15 text-2xl">
           ⚡
         </div>
 
-        <h2
-          style={{
-            margin: "0 0 0.5rem",
-            fontSize: "1.125rem",
-            fontWeight: 700,
-            color: "#0F172A",
-            letterSpacing: "-0.02em",
-          }}
-        >
+        <h2 className="mb-2 text-lg font-bold tracking-tight text-[#F4F4F5]">
           Something went wrong
         </h2>
 
-        <p
-          style={{
-            margin: "0 0 1.5rem",
-            fontSize: "0.875rem",
-            color: "#334155",
-            lineHeight: 1.6,
-          }}
-        >
+        <p className="mb-6 text-sm leading-relaxed text-[#A1A1AA]">
           This section ran into an unexpected error. You can try again or navigate back to the
           dashboard.
         </p>
 
         {error.digest && (
-          <p
-            style={{
-              margin: "-0.5rem 0 1rem",
-              fontSize: "0.7rem",
-              color: "#64748B",
-              fontFamily: "monospace",
-            }}
-          >
+          <p className="-mt-2 mb-4 font-mono text-[11px] text-zinc-500">
             Error ID: {error.digest}
           </p>
         )}
 
-        <div style={{ display: "flex", gap: "0.625rem", justifyContent: "center" }}>
+        <div className="flex justify-center gap-2.5">
           <button
+            type="button"
             onClick={() => reset()}
-            style={{
-              padding: "0.5rem 1.125rem",
-              borderRadius: "0.625rem",
-              background: "#CCA038",
-              color: "#fff",
-              border: "none",
-              cursor: "pointer",
-              fontSize: "0.8125rem",
-              fontWeight: 600,
-            }}
+            className="gold-3d-button rounded-xl px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
           >
             Try again
           </button>
           <Link
             href="/"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              padding: "0.5rem 1.125rem",
-              borderRadius: "0.625rem",
-              background: "transparent",
-              color: "#334155",
-              border: "1px solid rgba(15,23,42,0.15)",
-              textDecoration: "none",
-              fontSize: "0.8125rem",
-              fontWeight: 500,
-            }}
+            className="inline-flex items-center rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2 text-xs font-medium text-[#D4D4D8] transition hover:bg-zinc-800 hover:text-white"
           >
             Dashboard
           </Link>

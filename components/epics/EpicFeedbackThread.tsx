@@ -23,6 +23,7 @@ import { toast } from "@/lib/toast";
 import { Textarea } from "@/components/ui/Textarea";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface EpicFeedbackThreadProps {
   epicId: string;
@@ -64,6 +65,7 @@ export function EpicFeedbackThread({
 
   const [localThreads, setLocalThreads] = useState<FeedbackThread[]>([]);
   const [isFetching, setIsFetching] = useState(true);
+  const [deletingMessage, setDeletingMessage] = useState<{ threadId: string; messageId: string } | null>(null);
 
   const fetchThreads = useCallback(async () => {
     try {
@@ -223,8 +225,13 @@ export function EpicFeedbackThread({
     }
   }
 
-  async function handleDeleteMessage(threadId: string, messageId: string) {
-    if (!confirm("Are you sure you want to delete this message?")) return;
+  function handleDeleteMessage(threadId: string, messageId: string) {
+    setDeletingMessage({ threadId, messageId });
+  }
+
+  async function confirmDeleteMessage() {
+    if (!deletingMessage) return;
+    const { messageId } = deletingMessage;
     setIsUpdatingMessage(true);
     try {
       const res = await fetch(`/api/epics/${epicId}/feedback/messages/${messageId}`, {
@@ -237,6 +244,7 @@ export function EpicFeedbackThread({
         window.dispatchEvent(new CustomEvent("storyboard:epic-review-updated"));
         window.dispatchEvent(new CustomEvent("storyboard:client-review-updated"));
       }
+      setDeletingMessage(null);
       toast.success("Message deleted");
     } catch {
       toast.error("Unable to delete message");
@@ -519,6 +527,16 @@ export function EpicFeedbackThread({
           💬 {openThreads.length} open discussion
         </span>
       )}
+      <ConfirmDialog
+        isOpen={Boolean(deletingMessage)}
+        onClose={() => !isUpdatingMessage && setDeletingMessage(null)}
+        onConfirm={confirmDeleteMessage}
+        title="Delete Message"
+        description="Are you sure you want to delete this message?"
+        confirmLabel="Delete"
+        variant="danger"
+        isLoading={isUpdatingMessage}
+      />
     </div>
   );
 }

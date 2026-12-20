@@ -202,6 +202,13 @@ export function FreelancerSidebar({
       isActive: isProjectsActive,
     },
     {
+      id: "sheet-tasks",
+      label: "Tasks",
+      href: "/tasks",
+      icon: CheckSquare,
+      isActive: isTasksActive,
+    },
+    {
       id: "sheet-inbox",
       label: "Ideas Inbox",
       href: "/inbox",
@@ -641,7 +648,7 @@ export function FreelancerSidebar({
         items={mobileDockItems}
         onOpenMenu={() => setMobileOpen(true)}
         isMenuOpen={mobileOpen}
-        isMoreActive={isClientsActive || isSettingsActive || isUsersActive}
+        isMoreActive={isTasksActive || isClientsActive || isUsersActive}
       />
 
       {/* Mobile Sliding Bottom Sheet (Full Action & Workspace Hub) */}

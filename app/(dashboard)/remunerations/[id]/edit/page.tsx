@@ -215,7 +215,7 @@ export default function EditRemunerationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f8f7fc] flex items-center justify-center">
+      <div className="min-h-screen bg-[#09090B] flex items-center justify-center">
         <Loader2 size={28} className="animate-spin text-[#CCA038]" />
       </div>
     );
@@ -225,7 +225,7 @@ export default function EditRemunerationPage() {
   const labelClass = "block text-xs font-semibold text-[#334155] uppercase tracking-wider mb-1.5";
 
   return (
-    <div className="min-h-screen bg-[#f8f7fc] pb-16">
+    <div className="min-h-screen bg-[#09090B] pb-16">
       <DashboardHeader
         title="Edit Agreement"
         backHref={`/remunerations/${remId}`}

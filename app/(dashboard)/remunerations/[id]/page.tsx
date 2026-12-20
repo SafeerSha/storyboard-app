@@ -826,7 +826,7 @@ export default function RemunerationDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f8f7fc] flex items-center justify-center">
+      <div className="min-h-screen bg-[#09090B] flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-[#CCA038]" />
       </div>
     );
@@ -834,7 +834,7 @@ export default function RemunerationDetailPage() {
 
   if (error || !rem) {
     return (
-      <div className="min-h-screen bg-[#f8f7fc] p-8">
+      <div className="min-h-screen bg-[#09090B] p-8">
         <div className="max-w-md mx-auto rounded-2xl bg-white p-6 shadow-sm border border-red-200 text-center space-y-4">
           <AlertCircle className="h-10 w-10 text-red-500 mx-auto" />
           <h2 className="text-lg font-semibold text-[#0F172A]">Error</h2>
@@ -858,7 +858,7 @@ export default function RemunerationDetailPage() {
   const overdueAmount = Number(rem.overdue_amount) || 0;
 
   return (
-    <div className="min-h-screen bg-[#f8f7fc] pb-16">
+    <div className="min-h-screen bg-[#09090B] pb-16">
       <DashboardHeader
         title={rem.project?.name ? `${rem.project.name} Remuneration` : "Remuneration Details"}
         backHref="/remunerations"

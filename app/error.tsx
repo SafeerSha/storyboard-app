@@ -18,114 +18,44 @@ export default function GlobalError({
 
   return (
     <div
+      className="flex min-h-screen items-center justify-center bg-[#09090B] p-6 text-[#F4F4F5]"
       style={{
-        minHeight: "100vh",
-        background: "#F8F9FA",
         backgroundImage:
-          "radial-gradient(circle at 15% 10%, rgba(210,193,235,0.30), transparent 35%), radial-gradient(circle at 85% 85%, rgba(202,220,240,0.22), transparent 35%)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-        padding: "1.5rem",
+          "radial-gradient(circle at 15% 10%, rgba(204,160,56,0.12), transparent 35%), radial-gradient(circle at 85% 85%, rgba(204,160,56,0.06), transparent 35%)",
       }}
     >
-      <div
-        style={{
-          background: "#fff",
-          borderRadius: "1.25rem",
-          padding: "2.5rem",
-          maxWidth: "480px",
-          width: "100%",
-          textAlign: "center",
-          boxShadow: "0 4px 32px rgba(15,23,42,0.10)",
-          border: "1px solid rgba(15,23,42,0.10)",
-        }}
-      >
-        {/* Icon */}
-        <div
-          style={{
-            width: "56px",
-            height: "56px",
-            borderRadius: "50%",
-            background: "rgba(204,160,56,0.10)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            margin: "0 auto 1.25rem",
-            fontSize: "1.75rem",
-          }}
-        >
+      <div className="w-full max-w-[480px] rounded-2xl border border-zinc-800 bg-[#141417] p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[#CCA038]/30 bg-[#CCA038]/15 text-2xl">
           ⚡
         </div>
 
-        <h1
-          style={{
-            margin: "0 0 0.5rem",
-            fontSize: "1.25rem",
-            fontWeight: 700,
-            color: "#0F172A",
-            letterSpacing: "-0.02em",
-          }}
-        >
+        <h1 className="mb-2 text-xl font-bold tracking-tight text-[#F4F4F5]">
           Something went wrong
         </h1>
 
-        <p
-          style={{
-            margin: "0 0 1.75rem",
-            fontSize: "0.9rem",
-            color: "#334155",
-            lineHeight: 1.6,
-          }}
-        >
+        <p className="mb-7 text-sm leading-relaxed text-[#A1A1AA]">
           An unexpected error occurred. This has been logged and we&apos;ll look into it. Please try
           again.
         </p>
 
         {error.digest && (
-          <p
-            style={{
-              margin: "-0.75rem 0 1.25rem",
-              fontSize: "0.75rem",
-              color: "#64748B",
-              fontFamily: "monospace",
-            }}
-          >
+          <p className="-mt-3 mb-5 font-mono text-xs text-zinc-500">
             Error ID: {error.digest}
           </p>
         )}
 
-        <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
+        <div className="flex justify-center gap-3">
           <button
+            type="button"
             onClick={() => reset()}
-            style={{
-              padding: "0.625rem 1.25rem",
-              borderRadius: "0.625rem",
-              background: "#CCA038",
-              color: "#fff",
-              border: "none",
-              cursor: "pointer",
-              fontSize: "0.875rem",
-              fontWeight: 600,
-              letterSpacing: "-0.01em",
-            }}
+            className="gold-3d-button rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
           >
             Try again
           </button>
           <button
+            type="button"
             onClick={() => (window.location.href = "/")}
-            style={{
-              padding: "0.625rem 1.25rem",
-              borderRadius: "0.625rem",
-              background: "transparent",
-              color: "#334155",
-              border: "1px solid rgba(15,23,42,0.15)",
-              cursor: "pointer",
-              fontSize: "0.875rem",
-              fontWeight: 500,
-            }}
+            className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-5 py-2.5 text-sm font-medium text-[#D4D4D8] transition hover:bg-zinc-800 hover:text-white"
           >
             Go home
           </button>

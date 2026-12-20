@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -258,8 +259,36 @@ export default function ClientApprovedPage() {
           </button>
         </div>
 
+        {/* Error State */}
+        {!loading && error && (
+          <div className="mt-8 rounded-3xl border border-rose-500/30 bg-[#141417] p-8 sm:p-12 text-center shadow-xs">
+            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-500/15 text-rose-400">
+              <AlertCircle size={28} />
+            </div>
+            <h3 className="text-lg font-bold text-[#F4F4F5]">Unable to load approved stories</h3>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-[#A1A1AA]">{error}</p>
+            <div className="mt-5 flex justify-center">
+              <Button variant="primary" onClick={() => fetchApproved()}>
+                Try again
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Loading State */}
+        {loading && (
+          <div className="mt-6 space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-24 animate-pulse rounded-2xl border border-zinc-800 bg-[#141417]/80"
+              />
+            ))}
+          </div>
+        )}
+
         {/* Empty State */}
-        {!loading && stories.length === 0 && (
+        {!loading && !error && stories.length === 0 && (
           <div className="mt-8 rounded-3xl border border-[rgba(15,23,42,0.12)] bg-white/80 p-10 sm:p-16 text-center shadow-xs backdrop-blur-[16px]">
             <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-emerald-50 text-emerald-600 shadow-xs">
               <CheckCircle2 size={32} />
@@ -281,7 +310,7 @@ export default function ClientApprovedPage() {
         )}
 
         {/* Stories List */}
-        {!loading && stories.length > 0 && (
+        {!loading && !error && stories.length > 0 && (
           <div className="space-y-4">
             {stories.map((story) => (
               <ClientStoryCard

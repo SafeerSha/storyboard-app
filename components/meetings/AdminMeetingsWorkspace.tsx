@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import {
   Calendar,
   Clock,
@@ -309,48 +310,39 @@ export function AdminMeetingsWorkspace({
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-24">
-      {/* 1. Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(15,23,42,0.08)] pb-5">
-        <div>
+    <div className="min-h-screen pb-24">
+      <DashboardHeader
+        category="Workspace"
+        title="Meetings & Schedule Center"
+        description="Schedule, track, and coordinate review sessions, demos, and calls across all projects."
+        maxWidth="max-w-7xl"
+        actions={
           <div className="flex items-center gap-2.5">
-            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-[rgba(204,160,56,0.12)] text-[#785312] border border-[rgba(204,160,56,0.20)]">
-              <Calendar size={20} />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A]">
-                Meetings & Schedule Center
-              </h1>
-              <p className="text-xs sm:text-sm text-[#334155]">
-                Schedule, track, and coordinate review sessions, demos, and calls across all projects.
-              </p>
-            </div>
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => loadMeetings(true)}
+              disabled={refreshing}
+              className="text-xs font-semibold"
+              leftIcon={<RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />}
+            >
+              Refresh
+            </Button>
+
+            <Button
+              variant="primary"
+              size="md"
+              onClick={handleInitiateSchedule}
+              className="text-xs font-semibold shadow-xs"
+              leftIcon={<Plus size={15} />}
+            >
+              Schedule Meeting
+            </Button>
           </div>
-        </div>
+        }
+      />
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <Button
-            variant="outline"
-            size="md"
-            onClick={() => loadMeetings(true)}
-            disabled={refreshing}
-            className="text-xs font-semibold"
-            leftIcon={<RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />}
-          >
-            Refresh
-          </Button>
-
-          <Button
-            variant="primary"
-            size="md"
-            onClick={handleInitiateSchedule}
-            className="text-xs font-semibold shadow-xs"
-            leftIcon={<Plus size={15} />}
-          >
-            Schedule Meeting
-          </Button>
-        </div>
-      </div>
+      <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 py-6">
 
       {/* 2. Top KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
@@ -885,6 +877,7 @@ export function AdminMeetingsWorkspace({
           }}
         />
       )}
+      </div>
     </div>
   );
 }

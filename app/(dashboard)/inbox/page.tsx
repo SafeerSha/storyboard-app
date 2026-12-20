@@ -317,7 +317,7 @@ export default function ProjectInboxPage() {
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="rounded-2xl border border-[#E2E6EF] bg-white p-12 text-center">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-50 text-[#4F46E5] mx-auto mb-3">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#CCA038]/15 text-[#E8C97E] mx-auto mb-3">
               <Lightbulb size={24} />
             </div>
             <h3 className="text-base font-semibold text-[#111827]">

@@ -281,11 +281,11 @@ export function TeamSidebar({
       items: [
         {
           id: "sheet-feedback",
-          label: "Feedback",
-          href: "#feedback-section",
+          label: "Pending Reviews",
+          href: "/team/reviews",
           icon: MessageSquare,
-          isActive: false,
-          description: "Review comments & feedback thread",
+          isActive: pathname.startsWith("/team/reviews"),
+          description: "Review stories & respond to feedback threads",
         },
       ],
     },
@@ -363,7 +363,7 @@ export function TeamSidebar({
             {epics.map((epic) => (
               <a
                 key={epic.id}
-                href={`/team#epic-folder-${epic.id}`}
+                href={`/team?projectId=${activeProjectId}#epic-folder-${epic.id}`}
                 onClick={closeMobile}
                 className="flex items-center justify-between px-3.5 py-2.5 text-xs text-zinc-800 font-bold hover:bg-white hover:text-zinc-950 transition-colors"
               >
@@ -718,13 +718,13 @@ export function TeamSidebar({
             DISCUSSION
           </p>
           <nav className="space-y-0.5">
-            <a
-              href="#feedback-section"
+            <Link
+              href="/team/reviews"
               className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent transition-colors"
             >
               <MessageSquare size={16} className="text-[#64748B]" />
-              <span>Feedback</span>
-            </a>
+              <span>Pending Reviews</span>
+            </Link>
           </nav>
         </div>
       </div>

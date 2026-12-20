@@ -232,8 +232,24 @@ export default function ClientFeedbackInboxPage() {
           </div>
         )}
 
+        {/* Error State */}
+        {!loading && error && (
+          <div className="mt-8 rounded-3xl border border-rose-500/30 bg-[#141417] p-8 sm:p-12 text-center shadow-xs">
+            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-500/15 text-rose-400">
+              <MessageSquare size={28} />
+            </div>
+            <h3 className="text-lg font-bold text-[#F4F4F5]">Unable to load feedback threads</h3>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-[#A1A1AA]">{error}</p>
+            <div className="mt-5 flex justify-center">
+              <Button variant="primary" onClick={() => fetchThreads()}>
+                Try again
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Empty State */}
-        {!loading && filteredThreads.length === 0 && (
+        {!loading && !error && filteredThreads.length === 0 && (
           <div className="mt-8 rounded-3xl border border-[rgba(15,23,42,0.12)] bg-white/80 p-10 sm:p-16 text-center shadow-xs backdrop-blur-[16px]">
             <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[rgba(204,160,56,0.12)] text-[#CCA038] shadow-xs">
               <MessageSquare size={32} />
@@ -253,7 +269,7 @@ export default function ClientFeedbackInboxPage() {
         )}
 
         {/* Threads List */}
-        {!loading && filteredThreads.length > 0 && (
+        {!loading && !error && filteredThreads.length > 0 && (
           <div className="space-y-4">
             {filteredThreads.map((thread) => {
               const isOpen = thread.status === "open";
@@ -286,7 +302,7 @@ export default function ClientFeedbackInboxPage() {
 
                         {/* Requires Action Badge */}
                         {thread.requires_client_action && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(204,160,56,0.14)] px-2.5 py-0.5 text-[11px] font-bold text-[#785312] border border-[rgba(204,160,56,0.24)] animate-pulse">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(204,160,56,0.14)] px-2.5 py-0.5 text-[11px] font-bold text-[#785312] border border-[rgba(204,160,56,0.24)]">
                             <Sparkles size={11} />
                             <span>Action Required: Team Responded</span>
                           </span>
@@ -342,14 +358,14 @@ export default function ClientFeedbackInboxPage() {
 
                     {/* Action CTA Button */}
                     <div className="shrink-0 self-end sm:self-center pt-2 sm:pt-0">
-                      <Link href={`/client/reviews?storyId=${thread.story_id}`}>
+                      <Link href={`/client/stories?storyId=${thread.story_id}`}>
                         <Button
                           variant="primary"
                           size="sm"
                           className="bg-[#CCA038] hover:bg-[#B58422] text-white border-none shadow-xs text-xs"
                           rightIcon={<ArrowRight size={13} />}
                         >
-                          View in Story →
+                          View in Story
                         </Button>
                       </Link>
                     </div>

@@ -29,10 +29,10 @@ export default async function StoryReviewPage({
 
   if (!storyData) {
     return (
-      <main className="min-h-screen bg-[#FAF9FB] p-6 sm:p-12 flex justify-center items-start">
-        <div className="w-full max-w-2xl mt-20 rounded-2xl border border-line bg-white p-8 text-center shadow-soft">
-          <h2 className="text-xl font-bold text-neutral-900">Story Not Found</h2>
-          <p className="mt-2 text-sm text-neutral-500">
+      <main className="min-h-screen bg-[#09090B] p-6 sm:p-12 flex justify-center items-start">
+        <div className="w-full max-w-2xl mt-20 rounded-2xl border border-zinc-800 bg-[#141417] p-8 text-center shadow-2xl">
+          <h2 className="text-xl font-bold text-[#F4F4F5]">Story Not Found</h2>
+          <p className="mt-2 text-sm text-[#A1A1AA]">
             The story you are trying to review could not be found or you do not have access.
           </p>
         </div>

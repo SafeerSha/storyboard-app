@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -287,8 +288,24 @@ export default function ClientNeedsActionPage() {
           </div>
         )}
 
+        {/* Error State */}
+        {!loading && error && (
+          <div className="mt-8 rounded-3xl border border-rose-500/30 bg-[#141417] p-8 sm:p-12 text-center shadow-xs">
+            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-500/15 text-rose-400">
+              <AlertCircle size={28} />
+            </div>
+            <h3 className="text-lg font-bold text-[#F4F4F5]">Unable to load review queue</h3>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-[#A1A1AA]">{error}</p>
+            <div className="mt-5 flex justify-center">
+              <Button variant="primary" onClick={() => fetchStories()}>
+                Try again
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Empty State */}
-        {!loading && stories.length === 0 && (
+        {!loading && !error && stories.length === 0 && (
           <div className="mt-8 rounded-3xl border border-[rgba(204,160,56,0.18)] bg-gradient-to-b from-white/90 to-[#FAF7F2]/60 p-10 sm:p-16 text-center shadow-[0_12px_40px_rgba(15,23,42,0.04)] backdrop-blur-[16px]">
             <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[rgba(204,160,56,0.12)] text-[#CCA038] shadow-sm">
               <CheckCircle2 size={32} />
@@ -325,7 +342,7 @@ export default function ClientNeedsActionPage() {
         )}
 
         {/* Stories List */}
-        {!loading && stories.length > 0 && (
+        {!loading && !error && stories.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
             {stories.map((story) => (
               <ClientStoryCard
