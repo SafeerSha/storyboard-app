@@ -314,19 +314,262 @@ export class RemunerationService {
     const rem = await this.prisma.remuneration.findUnique({
       where: { id },
       include: {
-        project: { select: { id: true, name: true } },
+        project: { select: { id: true, name: true, ownerId: true } },
         installments: { orderBy: { installmentNumber: 'asc' } },
         payments: { orderBy: { paymentDate: 'desc' } },
         proofs: true,
-        events: { orderBy: { createdAt: 'desc' } },
-        remunerationSplits: true,
-        paymentTeamSplits: true,
+        events: { orderBy: { createdAt: 'desc' }, take: 30 },
+        remunerationSplits: { orderBy: { createdAt: 'asc' } },
+        paymentTeamSplits: { orderBy: { createdAt: 'asc' } },
         notificationPreferences: true,
       },
     });
     if (!rem) throw new NotFoundException('Remuneration not found');
     await this.projectAccess.assertProjectAccess(rem.projectId, actor);
-    return rem;
+
+    const [clients, ptms, legacyTu, notificationLogs] = await Promise.all([
+      this.prisma.client.findMany({
+        where: { projectId: rem.projectId },
+        select: { id: true, name: true, email: true, loginId: true, status: true },
+      }),
+      this.prisma.projectTeamMember.findMany({
+        where: { projectId: rem.projectId },
+        include: {
+          teamUser: {
+            select: {
+              id: true,
+              name: true,
+              username: true,
+              email: true,
+              role: true,
+              status: true,
+            },
+          },
+        },
+      }),
+      this.prisma.teamUser.findMany({
+        where: { projectId: rem.projectId },
+        select: {
+          id: true,
+          name: true,
+          username: true,
+          email: true,
+          role: true,
+          status: true,
+        },
+      }),
+      this.prisma.notificationLog.findMany({
+        where: { remunerationId: id },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+      }),
+    ]);
+
+    const rawClient = clients.find((c) => c.status === 'active') ?? clients[0] ?? null;
+    const client = rawClient
+      ? { ...rawClient, login_id: rawClient.loginId }
+      : null;
+
+    const teamMap = new Map<string, (typeof legacyTu)[number]>();
+    for (const ptm of ptms) {
+      if (ptm.teamUser) teamMap.set(ptm.teamUser.id, ptm.teamUser);
+    }
+    for (const tu of legacyTu) {
+      if (!teamMap.has(tu.id)) teamMap.set(tu.id, tu);
+    }
+    const teamMembers = Array.from(teamMap.values());
+
+    const proofsByInst = new Map<string, Array<Record<string, unknown>>>();
+    for (const p of rem.proofs) {
+      const normalized = {
+        ...p,
+        remuneration_id: p.remunerationId,
+        installment_id: p.installmentId,
+        payment_id: p.paymentId,
+        storage_key: p.storageKey,
+        file_name: p.fileName,
+        mime_type: p.mimeType,
+        file_size: Number(p.fileSize),
+        uploaded_by: p.uploadedBy,
+        created_at: p.createdAt,
+      };
+      const list = proofsByInst.get(p.installmentId) ?? [];
+      list.push(normalized);
+      proofsByInst.set(p.installmentId, list);
+    }
+
+    const splitsByPayment = new Map<string, Array<Record<string, unknown>>>();
+    for (const s of rem.paymentTeamSplits) {
+      const normalized = {
+        ...s,
+        payment_id: s.paymentId,
+        remuneration_id: s.remunerationId,
+        team_user_id: s.teamUserId,
+        member_name: s.memberName,
+        percentage: s.percentage !== null ? Number(s.percentage) : null,
+        amount: Number(s.amount) || 0,
+        created_at: s.createdAt,
+        updated_at: s.updatedAt,
+      };
+      const list = splitsByPayment.get(s.paymentId) ?? [];
+      list.push(normalized);
+      splitsByPayment.set(s.paymentId, list);
+    }
+
+    const paymentsByInst = new Map<string, Array<Record<string, unknown>>>();
+    const enrichedPayments = rem.payments.map((pm) => {
+      const inst = rem.installments.find((i) => i.id === pm.installmentId);
+      const enrichedPm = {
+        ...pm,
+        remuneration_id: pm.remunerationId,
+        installment_id: pm.installmentId,
+        amount: Number(pm.amount) || 0,
+        payment_date: pm.paymentDate ? pm.paymentDate.toISOString().split('T')[0] : null,
+        payment_method: pm.paymentMethod,
+        payment_reference: pm.paymentReference,
+        recorded_by: pm.recordedBy,
+        created_at: pm.createdAt,
+        team_splits: splitsByPayment.get(pm.id) ?? [],
+        installment: inst
+          ? {
+              id: inst.id,
+              installment_number: inst.installmentNumber,
+              name: inst.name,
+              amount: Number(inst.amount) || 0,
+              due_date: inst.dueDate ? inst.dueDate.toISOString().split('T')[0] : null,
+            }
+          : null,
+      };
+      const list = paymentsByInst.get(pm.installmentId) ?? [];
+      list.push(enrichedPm);
+      paymentsByInst.set(pm.installmentId, list);
+      return enrichedPm;
+    });
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    let totalReceived = 0;
+    let totalPlanned = 0;
+    let totalOverdue = 0;
+
+    const enrichedInstallments = rem.installments.map((inst) => {
+      const amt = Number(inst.amount) || 0;
+      const rec = Number(inst.receivedAmount) || 0;
+      const dueDateStr = inst.dueDate ? inst.dueDate.toISOString().split('T')[0] : null;
+      const receivedDateStr = inst.receivedDate
+        ? inst.receivedDate.toISOString().split('T')[0]
+        : null;
+      totalPlanned += amt;
+      totalReceived += rec;
+
+      const remainingBalance = Math.max(0, amt - rec);
+      const isCompleted = rec >= amt - 0.01;
+      const isOverdue = !isCompleted && Boolean(dueDateStr && dueDateStr < todayStr);
+      if (isOverdue) totalOverdue += remainingBalance;
+
+      let calculatedStatus = inst.status;
+      if (isCompleted) calculatedStatus = 'paid';
+      else if (rec > 0) calculatedStatus = 'partially_paid';
+      else if (isOverdue) calculatedStatus = 'due';
+      else if (!calculatedStatus || calculatedStatus === 'new') calculatedStatus = 'planned';
+
+      return {
+        ...inst,
+        remuneration_id: inst.remunerationId,
+        installment_number: inst.installmentNumber,
+        amount: amt,
+        received_amount: rec,
+        remaining_balance: remainingBalance,
+        due_date: dueDateStr,
+        requested_date: inst.requestedDate,
+        received_date: receivedDateStr,
+        payment_method: inst.paymentMethod,
+        payment_reference: inst.paymentReference,
+        status: calculatedStatus,
+        is_overdue: isOverdue,
+        created_at: inst.createdAt,
+        updated_at: inst.updatedAt,
+        proofs: proofsByInst.get(inst.id) ?? [],
+        payments: paymentsByInst.get(inst.id) ?? [],
+      };
+    });
+
+    const totalAmount = Number(rem.totalAmount) || 0;
+    const remainingAmount = Math.max(0, totalAmount - totalReceived);
+    const totalDistributedToTeam = rem.paymentTeamSplits.reduce(
+      (acc, s) => acc + (Number(s.amount) || 0),
+      0,
+    );
+    const totalUndistributed = Math.max(0, totalReceived - totalDistributedToTeam);
+
+    const splits =
+      Array.isArray(rem.splits) && rem.splits.length > 0
+        ? rem.splits
+        : rem.remunerationSplits.map((s) => ({
+            id: s.id,
+            teamMemberId: s.teamUserId,
+            name: s.memberName,
+            role: s.role,
+            percentage: Number(s.percentage) || null,
+            amount: Number(s.amount) || 0,
+            notes: s.notes,
+          }));
+
+    const project = rem.project
+      ? { id: rem.project.id, name: rem.project.name, owner_id: rem.project.ownerId }
+      : null;
+
+    const timeline = rem.events.map((ev) => ({
+      ...ev,
+      remuneration_id: ev.remunerationId,
+      installment_id: ev.installmentId,
+      actor_id: ev.actorId,
+      actor_name: ev.actorName,
+      created_at: ev.createdAt,
+    }));
+
+    const normalizedLogs = notificationLogs.map((l) => ({
+      ...l,
+      remuneration_id: l.remunerationId,
+      installment_id: l.installmentId,
+      recipient_name: l.recipientName,
+      failure_reason: l.failureReason,
+      created_at: l.createdAt,
+    }));
+
+    return {
+      remuneration: {
+        ...rem,
+        project_id: rem.projectId,
+        created_by: rem.createdBy,
+        payment_method: rem.paymentMethod,
+        splits,
+        send_receipt_email: rem.sendReceiptEmail,
+        total_amount: totalAmount,
+        received_amount: totalReceived,
+        remaining_amount: remainingAmount,
+        overdue_amount: totalOverdue,
+        planned_installments_total: totalPlanned,
+        total_distributed_to_team: totalDistributedToTeam,
+        total_undistributed: totalUndistributed,
+        agreement_date: rem.agreementDate
+          ? rem.agreementDate.toISOString().split('T')[0]
+          : rem.createdAt.toISOString().split('T')[0],
+        agreement_status: rem.agreementStatus || rem.status || 'active',
+        created_at: rem.createdAt,
+        updated_at: rem.updatedAt,
+        project,
+        client,
+        teamMembers,
+        installments: enrichedInstallments,
+        payments: enrichedPayments,
+        timeline,
+        notification_preferences: rem.notificationPreferences,
+        notification_logs: normalizedLogs,
+      },
+      teamMembers,
+      client,
+      project,
+    };
   }
 
   async updateRemuneration(id: string, dto: UpdateRemunerationDto, actor: AuthActor) {

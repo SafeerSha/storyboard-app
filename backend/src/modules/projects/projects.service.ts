@@ -49,22 +49,19 @@ export class ProjectsService {
       ...new Set(projects.map((p) => p.ownerId).filter((id): id is string => Boolean(id))),
     ];
 
-    const [stories, epics, freelancers, owners] = await Promise.all([
+    const [storyGroups, epicGroups, freelancers, owners] = await Promise.all([
       projectIds.length > 0
-        ? this.prisma.story.findMany({
+        ? this.prisma.story.groupBy({
+            by: ['projectId', 'status', 'clientReviewStatus', 'teamReviewStatus'],
             where: { projectId: { in: projectIds } },
-            select: {
-              projectId: true,
-              status: true,
-              clientReviewStatus: true,
-              teamReviewStatus: true,
-            },
+            _count: { _all: true },
           })
         : Promise.resolve([]),
       projectIds.length > 0
-        ? this.prisma.epic.findMany({
+        ? this.prisma.epic.groupBy({
+            by: ['projectId'],
             where: { projectId: { in: projectIds } },
-            select: { projectId: true },
+            _count: { _all: true },
           })
         : Promise.resolve([]),
       isSuperAdmin
@@ -91,42 +88,43 @@ export class ProjectsService {
       { total: number; approved: number; review: number; epics: number }
     > = {};
 
-    for (const s of stories) {
-      const c = counts[s.projectId] ?? {
+    for (const g of storyGroups) {
+      const c = counts[g.projectId] ?? {
         total: 0,
         approved: 0,
         review: 0,
         epics: 0,
       };
-      const normalizedStatus = (s.status || '').toLowerCase();
+      const n = g._count._all;
+      const normalizedStatus = (g.status || '').toLowerCase();
       const isApproved =
         normalizedStatus === 'approved' ||
         normalizedStatus === 'done' ||
         normalizedStatus === 'completed' ||
-        s.clientReviewStatus === 'approved';
+        g.clientReviewStatus === 'approved';
       const isInReview =
         !isApproved &&
         (normalizedStatus === 'review' ||
           normalizedStatus === 'active' ||
           normalizedStatus === 'in_development' ||
           normalizedStatus === 'changes_requested' ||
-          s.teamReviewStatus === 'approved');
+          g.teamReviewStatus === 'approved');
 
-      c.total += 1;
-      if (isApproved) c.approved += 1;
-      else if (isInReview) c.review += 1;
-      counts[s.projectId] = c;
+      c.total += n;
+      if (isApproved) c.approved += n;
+      else if (isInReview) c.review += n;
+      counts[g.projectId] = c;
     }
 
-    for (const e of epics) {
-      const c = counts[e.projectId] ?? {
+    for (const g of epicGroups) {
+      const c = counts[g.projectId] ?? {
         total: 0,
         approved: 0,
         review: 0,
         epics: 0,
       };
-      c.epics += 1;
-      counts[e.projectId] = c;
+      c.epics += g._count._all;
+      counts[g.projectId] = c;
     }
 
     return {

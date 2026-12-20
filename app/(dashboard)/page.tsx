@@ -91,17 +91,19 @@ export default async function Home() {
       redirect("/login");
     }
 
-    const nestProjectsRes = await backendFetchJson<
-      Array<Record<string, any>> | { projects?: Array<Record<string, any>> }
-    >("/api/projects", cookieHeader);
-    if (!nestProjectsRes) {
-      projectsError = "Unable to load projects from backend";
-    }
-    const nestProjects = Array.isArray(nestProjectsRes)
-      ? nestProjectsRes
-      : (nestProjectsRes?.projects ?? []);
+    const overview = await backendFetchJson<{
+      projects?: Array<Record<string, any>>;
+      stories?: Array<Record<string, any>>;
+      epics?: Array<Record<string, any>>;
+      openTasks?: Array<Record<string, any>>;
+      upcomingMeetings?: Array<Record<string, any>>;
+    }>("/api/overview", cookieHeader);
 
-    rawProjects = nestProjects.map((p) => ({
+    if (!overview) {
+      projectsError = "Unable to load workspace overview from backend";
+    }
+
+    rawProjects = (overview?.projects ?? []).map((p) => ({
       id: String(p.id),
       name: String(p.name ?? ""),
       description: p.description ?? null,
@@ -110,107 +112,44 @@ export default async function Home() {
       updated_at: (p.updatedAt ?? p.updated_at ?? null) as string | null,
     }));
 
-    const nestProjectIds = rawProjects.map((p) => p.id);
-    if (nestProjectIds.length > 0) {
-      const [storiesPerProj, epicsPerProj, tasksRes, meetingsRes] =
-        await Promise.all([
-          Promise.all(
-            nestProjectIds.map((pid) =>
-              backendFetchJson<
-                Array<Record<string, any>> | { stories?: Array<Record<string, any>> }
-              >(
-                `/api/stories?projectId=${encodeURIComponent(pid)}`,
-                cookieHeader,
-              ),
-            ),
-          ),
-          Promise.all(
-            nestProjectIds.map((pid) =>
-              backendFetchJson<
-                Array<Record<string, any>> | { epics?: Array<Record<string, any>> }
-              >(
-                `/api/epics?projectId=${encodeURIComponent(pid)}`,
-                cookieHeader,
-              ),
-            ),
-          ),
-          backendFetchJson<
-            Array<Record<string, any>> | { tasks?: Array<Record<string, any>> }
-          >("/api/tasks", cookieHeader),
-          backendFetchJson<
-            Array<Record<string, any>> | { meetings?: Array<Record<string, any>> }
-          >("/api/meetings", cookieHeader),
-        ]);
+    stories = (overview?.stories ?? []).map((s) => ({
+      id: String(s.id),
+      project_id: String(s.projectId ?? s.project_id ?? ""),
+      title: String(s.title ?? ""),
+      status: String(s.status ?? "draft"),
+      client_review_status: (s.clientReviewStatus ??
+        s.client_review_status ??
+        null) as string | null,
+      team_review_status: (s.teamReviewStatus ??
+        s.team_review_status ??
+        null) as string | null,
+      created_at: String(s.createdAt ?? s.created_at ?? nowIso),
+      updated_at: (s.updatedAt ?? s.updated_at ?? null) as string | null,
+    }));
 
-      stories = storiesPerProj
-        .flatMap((res) => (Array.isArray(res) ? res : (res?.stories ?? [])))
-        .map((s) => ({
-          id: String(s.id),
-          project_id: String(s.projectId ?? s.project_id ?? ""),
-          title: String(s.title ?? ""),
-          status: String(s.status ?? "draft"),
-          client_review_status: (s.clientReviewStatus ??
-            s.client_review_status ??
-            null) as string | null,
-          team_review_status: (s.teamReviewStatus ??
-            s.team_review_status ??
-            null) as string | null,
-          created_at: String(s.createdAt ?? s.created_at ?? nowIso),
-          updated_at: (s.updatedAt ?? s.updated_at ?? null) as string | null,
-        }));
+    epics = (overview?.epics ?? []).map((e) => ({
+      id: String(e.id),
+      project_id: String(e.projectId ?? e.project_id ?? ""),
+      name: String(e.name ?? ""),
+    }));
 
-      epics = epicsPerProj
-        .flatMap((res) => (Array.isArray(res) ? res : (res?.epics ?? [])))
-        .map((e) => ({
-          id: String(e.id),
-          project_id: String(e.projectId ?? e.project_id ?? ""),
-          name: String(e.name ?? ""),
-        }));
+    openTasks = (overview?.openTasks ?? []).map((t) => ({
+      id: String(t.id),
+      project_id: String(t.projectId ?? t.project_id ?? ""),
+      title: String(t.title ?? ""),
+      status: String(t.status ?? "todo"),
+      priority: String(t.priority ?? "medium"),
+      due_date: (t.dueDate ?? t.due_date ?? null) as string | null,
+      updated_at: (t.updatedAt ?? t.updated_at ?? null) as string | null,
+    }));
 
-      const nestTasks = Array.isArray(tasksRes)
-        ? tasksRes
-        : (tasksRes?.tasks ?? []);
-      const nestMeetings = Array.isArray(meetingsRes)
-        ? meetingsRes
-        : (meetingsRes?.meetings ?? []);
-
-      const projectIdSet = new Set(nestProjectIds);
-      openTasks = nestTasks
-        .filter(
-          (t) =>
-            projectIdSet.has(String(t.projectId ?? t.project_id ?? "")) &&
-            t.status !== "done",
-        )
-        .slice(0, 10)
-        .map((t) => ({
-          id: String(t.id),
-          project_id: String(t.projectId ?? t.project_id ?? ""),
-          title: String(t.title ?? ""),
-          status: String(t.status ?? "todo"),
-          priority: String(t.priority ?? "medium"),
-          due_date: (t.dueDate ?? t.due_date ?? null) as string | null,
-          updated_at: (t.updatedAt ?? t.updated_at ?? null) as string | null,
-        }));
-
-      upcomingMeetings = nestMeetings
-        .filter((m) => {
-          const pid = String(m.projectId ?? m.project_id ?? "");
-          const startAt = String(m.startAt ?? m.start_at ?? "");
-          return (
-            projectIdSet.has(pid) &&
-            m.status === "scheduled" &&
-            startAt >= nowIso
-          );
-        })
-        .slice(0, 5)
-        .map((m) => ({
-          id: String(m.id),
-          project_id: String(m.projectId ?? m.project_id ?? ""),
-          title: String(m.title ?? ""),
-          start_at: String(m.startAt ?? m.start_at ?? nowIso),
-          status: String(m.status ?? "scheduled"),
-        }));
-    }
+    upcomingMeetings = (overview?.upcomingMeetings ?? []).map((m) => ({
+      id: String(m.id),
+      project_id: String(m.projectId ?? m.project_id ?? ""),
+      title: String(m.title ?? ""),
+      start_at: String(m.startAt ?? m.start_at ?? nowIso),
+      status: String(m.status ?? "scheduled"),
+    }));
   } else {
     const supabase = await createClient();
     const {

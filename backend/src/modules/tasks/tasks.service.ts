@@ -105,13 +105,73 @@ export class TasksService {
     const task = await this.prisma.task.findUnique({
       where: { id },
       include: {
+        project: { select: { id: true, name: true } },
+        story: { select: { id: true, title: true, status: true } },
         notes: { orderBy: { createdAt: 'asc' } },
         attachments: { orderBy: { createdAt: 'desc' } },
       },
     });
     if (!task) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
-    return task;
+
+    const multiAssignees =
+      Array.isArray(task.assignees) && task.assignees.length > 0
+        ? task.assignees
+        : task.assigneeId
+          ? [
+              {
+                id: task.assigneeId,
+                name: task.assigneeName ?? 'Assignee',
+                type: task.assigneeType ?? 'freelancer',
+                email: task.assigneeEmail ?? null,
+              },
+            ]
+          : [];
+
+    const normalizedNotes = task.notes.map((n) => ({
+      ...n,
+      task_id: n.taskId,
+      author_id: n.authorId,
+      author_type: n.authorType,
+      author_name: n.authorName,
+      created_at: n.createdAt,
+    }));
+
+    const normalizedAttachments = task.attachments.map((a) => ({
+      ...a,
+      task_id: a.taskId,
+      file_url: a.fileUrl,
+      file_key: a.fileKey,
+      file_type: a.fileType,
+      file_size: a.fileSize !== null ? Number(a.fileSize) : null,
+      uploaded_by_id: a.uploadedById,
+      uploaded_by_name: a.uploadedByName,
+      created_at: a.createdAt,
+    }));
+
+    return {
+      task: {
+        ...task,
+        project_id: task.projectId,
+        story_id: task.storyId,
+        due_date: task.dueDate,
+        assignee_id: task.assigneeId,
+        assignee_type: task.assigneeType,
+        assignee_name: task.assigneeName,
+        assignee_email: task.assigneeEmail,
+        created_by_id: task.createdById,
+        created_by_type: task.createdByType,
+        created_by_name: task.createdByName,
+        created_at: task.createdAt,
+        updated_at: task.updatedAt,
+        category: task.category ?? null,
+        assignees: multiAssignees,
+        notes: normalizedNotes,
+        attachments: normalizedAttachments,
+        notes_count: normalizedNotes.length,
+        attachments_count: normalizedAttachments.length,
+      },
+    };
   }
 
   async update(id: string, dto: UpdateTaskDto, actor: AuthActor) {

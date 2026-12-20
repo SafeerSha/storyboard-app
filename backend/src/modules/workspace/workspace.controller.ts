@@ -49,6 +49,121 @@ export class WorkspaceController {
     private readonly storageService: StorageService,
   ) {}
 
+  @Get('overview')
+  @AllowedActors('freelancer', 'super_admin')
+  async getOverview(@CurrentActor() actor: AuthActor) {
+    const isSuperAdmin =
+      actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    const now = new Date();
+
+    const projects = await this.prisma.project.findMany({
+      where: isSuperAdmin ? undefined : { ownerId: actor.id },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    const projectIds = projects.map((p) => p.id);
+    if (projectIds.length === 0) {
+      return {
+        projects: [],
+        stories: [],
+        epics: [],
+        openTasks: [],
+        upcomingMeetings: [],
+      };
+    }
+
+    const [stories, epics, openTasks, upcomingMeetings] = await Promise.all([
+      this.prisma.story.findMany({
+        where: { projectId: { in: projectIds } },
+        select: {
+          id: true,
+          projectId: true,
+          title: true,
+          status: true,
+          clientReviewStatus: true,
+          teamReviewStatus: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.prisma.epic.findMany({
+        where: { projectId: { in: projectIds } },
+        select: { id: true, projectId: true, name: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.task.findMany({
+        where: { projectId: { in: projectIds }, status: { not: 'done' } },
+        select: {
+          id: true,
+          projectId: true,
+          title: true,
+          status: true,
+          priority: true,
+          dueDate: true,
+          updatedAt: true,
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 10,
+      }),
+      this.prisma.projectMeeting.findMany({
+        where: {
+          projectId: { in: projectIds },
+          status: 'scheduled',
+          startAt: { gte: now },
+        },
+        select: {
+          id: true,
+          projectId: true,
+          title: true,
+          startAt: true,
+          status: true,
+        },
+        orderBy: { startAt: 'asc' },
+        take: 5,
+      }),
+    ]);
+
+    return {
+      projects: projects.map((p) => ({
+        ...p,
+        created_at: p.createdAt,
+        updated_at: p.updatedAt,
+      })),
+      stories: stories.map((s) => ({
+        ...s,
+        project_id: s.projectId,
+        client_review_status: s.clientReviewStatus,
+        team_review_status: s.teamReviewStatus,
+        created_at: s.createdAt,
+        updated_at: s.updatedAt,
+      })),
+      epics: epics.map((e) => ({
+        ...e,
+        project_id: e.projectId,
+      })),
+      openTasks: openTasks.map((t) => ({
+        ...t,
+        project_id: t.projectId,
+        due_date: t.dueDate,
+        updated_at: t.updatedAt,
+      })),
+      upcomingMeetings: upcomingMeetings.map((m) => ({
+        ...m,
+        project_id: m.projectId,
+        start_at: m.startAt,
+      })),
+    };
+  }
+
   @Get('notifications')
   async listNotifications(@CurrentActor() actor: AuthActor) {
     const rawNotifications = await this.prisma.notification.findMany({

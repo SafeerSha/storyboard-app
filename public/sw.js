@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reqly-static-v3';
+const CACHE_NAME = 'reqly-static-v4';
 
 const STATIC_ASSETS = [
   '/icon.svg',
@@ -76,6 +76,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. For HTML/Navigation and Next.js App Router data requests (RSC) -> Network Only
-  event.respondWith(fetch(event.request));
+  // 3. For HTML/Navigation and Next.js App Router data requests (RSC) -> let browser handle directly
+  return;
 });

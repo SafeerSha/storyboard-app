@@ -40,9 +40,9 @@ export function DashboardHeader({
   return (
     <header className="w-full sticky top-0 z-20 border-b border-zinc-800 bg-[#141417]/90 backdrop-blur-[20px] transition-colors">
       <div
-        className={`w-full mx-auto ${maxWidth} px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4`}
+        className={`relative w-full mx-auto ${maxWidth} px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4`}
       >
-        <div className="flex items-start justify-between gap-3 min-w-0 w-full sm:w-auto sm:flex-1">
+        <div className="flex items-start justify-between gap-3 min-w-0 w-full sm:w-auto sm:flex-1 pr-11 sm:pr-0">
           <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
             {/* Mobile navigation trigger */}
             <button
@@ -85,13 +85,6 @@ export function DashboardHeader({
               )}
             </div>
           </div>
-
-          {/* Mobile notification center at top right */}
-          {!hideNotifications && (
-            <div className="sm:hidden shrink-0 mt-0.5">
-              <NotificationCenter />
-            </div>
-          )}
         </div>
 
         {/* Actions toolbar */}
@@ -100,18 +93,12 @@ export function DashboardHeader({
             <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
               {actions}
             </div>
-            {/* Desktop notification center */}
-            {!hideNotifications && (
-              <div className="hidden sm:block">
-                <NotificationCenter />
-              </div>
-            )}
           </div>
         )}
 
-        {/* If no actions but notifications enabled on desktop */}
-        {!actions && !hideNotifications && (
-          <div className="hidden sm:block shrink-0">
+        {/* Single NotificationCenter mount for mobile & desktop */}
+        {!hideNotifications && (
+          <div className="absolute right-4 top-3.5 sm:static sm:shrink-0">
             <NotificationCenter />
           </div>
         )}
