@@ -29,7 +29,9 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { toast } from "@/lib/toast";
+import { normalizeAssigneesResponse, normalizeStoryOptionsResponse } from "@/lib/normalize";
 import type {
   Task,
   TaskStatus,
@@ -117,7 +119,7 @@ export function TaskModal({
   const [breakdownTasks, setBreakdownTasks] = useState<BreakdownTaskItem[]>([]);
   const [batchSubmitting, setBatchSubmitting] = useState<boolean>(false);
   const [aiHighlight, setAiHighlight] = useState<boolean>(false);
-  const [showAiPanel, setShowAiPanel] = useState<boolean>(true);
+  const [showAiPanel, setShowAiPanel] = useState<boolean>(false);
 
   // Sync state when task or default props change
   useEffect(() => {
@@ -173,7 +175,7 @@ export function TaskModal({
     fetch(`/api/projects/${projectId}/assignees`)
       .then((res) => res.json())
       .then((data) => {
-        setAssigneeOptions(data.assignees || []);
+        setAssigneeOptions(normalizeAssigneesResponse(data));
       })
       .catch((err) => {
         console.error("Failed to load assignees:", err);
@@ -185,7 +187,7 @@ export function TaskModal({
     fetch(`/api/projects/${projectId}/stories/options`)
       .then((res) => res.json())
       .then((data) => {
-        setStoryOptions(data.stories || []);
+        setStoryOptions(normalizeStoryOptionsResponse(data));
       })
       .catch((err) => {
         console.error("Failed to load stories:", err);
@@ -478,21 +480,31 @@ export function TaskModal({
     try {
       const primary = selectedAssignees[0] || null;
 
-      const payload = {
-        project_id: projectId,
-        story_id: storyId || null,
-        title: title.trim(),
-        description: description.trim(),
-        status,
-        priority,
-        category: category || null,
-        due_date: dueDate || null,
-        assignee_id: primary?.id || null,
-        assignee_type: primary?.type || null,
-        assignee_name: primary?.name || null,
-        assignee_email: primary?.email || null,
-        assignees: selectedAssignees,
-      };
+      const payload = isEditing
+        ? {
+            title: title.trim(),
+            description: description.trim(),
+            status,
+            priority,
+            ...(category ? { category } : {}),
+            dueDate: dueDate || null,
+            assignees: selectedAssignees,
+          }
+        : {
+            projectId,
+            ...(storyId ? { storyId } : {}),
+            title: title.trim(),
+            description: description.trim(),
+            status,
+            priority,
+            ...(category ? { category } : {}),
+            ...(dueDate ? { dueDate } : {}),
+            ...(primary?.id ? { assigneeId: primary.id } : {}),
+            ...(primary?.type ? { assigneeType: primary.type } : {}),
+            ...(primary?.name ? { assigneeName: primary.name } : {}),
+            ...(primary?.email ? { assigneeEmail: primary.email } : {}),
+            assignees: selectedAssignees,
+          };
 
       const url = isEditing ? `/api/tasks/${task!.id}` : "/api/tasks";
       const method = isEditing ? "PATCH" : "POST";
@@ -505,7 +517,10 @@ export function TaskModal({
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Failed to save task");
+        const msg = Array.isArray(data?.message)
+          ? data.message.join(", ")
+          : data?.message || data?.error || "Failed to save task";
+        throw new Error(msg);
       }
 
       toast.success(
@@ -515,7 +530,7 @@ export function TaskModal({
           ? `Task created & ${selectedAssignees.length} member(s) notified!`
           : "Task created successfully"
       );
-      onSaved(data.task);
+      onSaved(data.task ?? data);
       onClose();
     } catch (err: any) {
       toast.error(err.message || "An error occurred");
@@ -544,38 +559,12 @@ export function TaskModal({
       title={isEditing ? "Edit Task" : "Create New Task"}
       maxWidth="lg"
     >
-      <div className="space-y-4">
-        {/* Project Selector (if multiple projects and not fixed) */}
-        {projects.length > 1 && !defaultProjectId && (
-          <div>
-            <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
-              Project <span className="text-rose-500">*</span>
-            </label>
-            <select
-              value={projectId}
-              onChange={(e) => {
-                setProjectId(e.target.value);
-                setStoryId("");
-                setBreakdownTasks([]);
-                setSelectedAssignees([]);
-              }}
-              disabled={isEditing}
-              className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
+      <div className="space-y-3">
         {/* ========================================================= */}
-        {/* 🌟 AI TASK ASSISTANT (Saves user from filling manually)   */}
+        {/* 🌟 AI TASK ASSISTANT (Collapsed by default)                */}
         {/* ========================================================= */}
-        <div className="rounded-2xl border border-[#CCA038]/30 bg-gradient-to-br from-[#785312]/[0.08] via-amber-500/[0.04] to-purple-500/[0.03] p-4 shadow-xs relative overflow-hidden transition-all">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
+        <div className="rounded-2xl border border-[#CCA038]/30 bg-gradient-to-br from-[#785312]/[0.08] via-amber-500/[0.04] to-purple-500/[0.03] p-3 shadow-xs relative overflow-hidden transition-all">
+          <div className={`flex items-center justify-between gap-2 ${showAiPanel ? "mb-2.5" : ""}`}>
             <div className="flex items-center gap-2.5">
               <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#785312] to-[#CCA038] flex items-center justify-center text-white shadow-xs">
                 {aiLoading ? (
@@ -846,7 +835,7 @@ export function TaskModal({
         {/* ========================================================= */}
         {/* MANUAL FORM (Pre-filled / editable by the user)           */}
         {/* ========================================================= */}
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
           {/* Task Title */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -873,12 +862,14 @@ export function TaskModal({
                 aiHighlight ? "ring-2 ring-[#CCA038] bg-amber-50/20" : ""
               }`}
             >
-              <Input
+              <input
+                type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Implement client review dashboard component"
                 required
                 autoFocus
+                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3.5 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20"
               />
             </div>
           </div>
@@ -906,7 +897,7 @@ export function TaskModal({
               <button
                 type="button"
                 onClick={() => setCategory(category === "frontend" ? null : "frontend")}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-3 min-h-[42px] rounded-xl text-xs font-semibold border transition-all ${
+                className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 min-h-[34px] rounded-xl text-xs font-semibold border transition-all ${
                   category === "frontend"
                     ? "bg-sky-500 text-white border-sky-600 shadow-xs"
                     : "bg-white text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:border-sky-400 hover:bg-sky-50/50"
@@ -919,7 +910,7 @@ export function TaskModal({
               <button
                 type="button"
                 onClick={() => setCategory(category === "backend" ? null : "backend")}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-3 min-h-[42px] rounded-xl text-xs font-semibold border transition-all ${
+                className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 min-h-[34px] rounded-xl text-xs font-semibold border transition-all ${
                   category === "backend"
                     ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
                     : "bg-white text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:border-emerald-400 hover:bg-emerald-50/50"
@@ -932,7 +923,7 @@ export function TaskModal({
               <button
                 type="button"
                 onClick={() => setCategory(category === "fullstack" ? null : "fullstack")}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-3 min-h-[42px] rounded-xl text-xs font-semibold border transition-all ${
+                className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 min-h-[34px] rounded-xl text-xs font-semibold border transition-all ${
                   category === "fullstack"
                     ? "bg-purple-600 text-white border-purple-700 shadow-xs"
                     : "bg-white text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:border-purple-400 hover:bg-purple-50/50"
@@ -945,7 +936,7 @@ export function TaskModal({
               <button
                 type="button"
                 onClick={() => setCategory(category === "test" ? null : "test")}
-                className={`flex items-center justify-center gap-1.5 py-2.5 px-3 min-h-[42px] rounded-xl text-xs font-semibold border transition-all ${
+                className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 min-h-[34px] rounded-xl text-xs font-semibold border transition-all ${
                   category === "test"
                     ? "bg-amber-600 text-white border-amber-700 shadow-xs"
                     : "bg-white text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:border-amber-400 hover:bg-amber-50/50"
@@ -957,38 +948,65 @@ export function TaskModal({
             </div>
           </div>
 
-          {/* Story Link Selector */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
-                Linked Story (Optional)
-              </label>
-              {storyId && (
-                <button
-                  type="button"
-                  onClick={() => setStoryId("")}
-                  className="text-[11px] text-[#785312] hover:underline"
-                >
-                  Clear Story Link
-                </button>
-              )}
+          {/* Merged Row: Project + Linked Story */}
+          <div className={`grid grid-cols-1 ${projects.length > 1 && !defaultProjectId ? "sm:grid-cols-2" : ""} gap-3`}>
+            {projects.length > 1 && !defaultProjectId && (
+              <div>
+                <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
+                  Project <span className="text-rose-500">*</span>
+                </label>
+                <SearchableSelect
+                  value={projectId}
+                  onChange={(val) => {
+                    setProjectId(val);
+                    setStoryId("");
+                    setBreakdownTasks([]);
+                    setSelectedAssignees([]);
+                  }}
+                  disabled={isEditing}
+                  searchable
+                  ariaLabel="Select project"
+                  searchPlaceholder="Search projects..."
+                  menuWidthClass="w-full min-w-[220px]"
+                  className="w-full"
+                triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#292142] bg-[#0C0914] px-3.5 text-sm text-zinc-100 transition hover:border-[#CCA038]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038]/20 cursor-pointer"
+                  options={projects.map((p) => ({ value: p.id, label: p.name }))}
+                />
+              </div>
+            )}
+
+            {/* Story Link Selector */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
+                  Linked Story (Optional)
+                </label>
+                {storyId && (
+                  <button
+                    type="button"
+                    onClick={() => setStoryId("")}
+                    className="text-[11px] text-[#785312] hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <SearchableSelect
+                value={storyId}
+                onChange={setStoryId}
+                searchable
+                ariaLabel="Select linked story"
+                placeholder="No Story (Standalone)"
+                searchPlaceholder={loadingStories ? "Loading stories..." : "Search stories..."}
+                menuWidthClass="w-full min-w-[240px]"
+                className="w-full"
+                triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#292142] bg-[#0C0914] px-3.5 text-sm text-zinc-100 transition hover:border-[#CCA038]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038]/20 cursor-pointer"
+                options={[
+                  { value: "", label: "No Story (Standalone)" },
+                  ...storyOptions.map((s) => ({ value: s.id, label: s.title })),
+                ]}
+              />
             </div>
-            <select
-              value={storyId}
-              onChange={(e) => setStoryId(e.target.value)}
-              className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20"
-            >
-              <option value="">No Story (Standalone Project Task)</option>
-              {loadingStories ? (
-                <option disabled>Loading stories...</option>
-              ) : (
-                storyOptions.map((s, idx) => (
-                  <option key={`${s.id}-${idx}`} value={s.id}>
-                    Story: {s.title}
-                  </option>
-                ))
-              )}
-            </select>
           </div>
 
           {/* ========================================================= */}
@@ -1024,7 +1042,7 @@ export function TaskModal({
             {/* Selected Assignees Chips Container */}
             <div
               onClick={() => setIsAssigneeDropdownOpen(!isAssigneeDropdownOpen)}
-              className={`min-h-[46px] w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white p-2 text-sm text-[#0F172A] cursor-pointer hover:border-[#CCA038] transition-all flex flex-wrap items-center gap-1.5 ${
+              className={`min-h-[40px] w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 text-sm text-[#0F172A] cursor-pointer hover:border-[#CCA038] transition-all flex flex-wrap items-center gap-1.5 ${
                 aiHighlight ? "ring-2 ring-[#CCA038] bg-amber-50/20" : ""
               }`}
             >
@@ -1165,16 +1183,23 @@ export function TaskModal({
               <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
                 Status
               </label>
-              <select
+              <SearchableSelect
                 value={status}
-                onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20"
-              >
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
-                <option value="in_review">In Review</option>
-                <option value="done">Completed</option>
-              </select>
+                onChange={(val) => setStatus(val as TaskStatus)}
+                searchable
+                ariaLabel="Select task status"
+                searchPlaceholder="Search status..."
+                menuWidthClass="w-full min-w-[180px]"
+                className="w-full"
+                triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#292142] bg-[#0C0914] px-3.5 text-sm text-zinc-100 transition hover:border-[#CCA038]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038]/20 cursor-pointer"
+                options={[
+                  { value: "todo", label: "To Do" },
+                  { value: "in_progress", label: "In Progress" },
+                  { value: "blocked", label: "Blocked" },
+                  { value: "in_review", label: "In Review" },
+                  { value: "done", label: "Completed" },
+                ]}
+              />
             </div>
 
             {/* Priority */}
@@ -1182,18 +1207,24 @@ export function TaskModal({
               <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
                 Priority
               </label>
-              <select
+              <SearchableSelect
                 value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className={`w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 transition-all ${
-                  aiHighlight ? "ring-2 ring-[#CCA038] bg-amber-50/20" : ""
+                onChange={(val) => setPriority(val as TaskPriority)}
+                searchable
+                ariaLabel="Select task priority"
+                searchPlaceholder="Search priority..."
+                menuWidthClass="w-full min-w-[180px]"
+                className="w-full"
+                triggerClassName={`flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#292142] bg-[#0C0914] px-3.5 text-sm text-zinc-100 transition hover:border-[#CCA038]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038]/20 cursor-pointer ${
+                  aiHighlight ? "ring-2 ring-[#CCA038]" : ""
                 }`}
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
+                options={[
+                  { value: "low", label: "Low" },
+                  { value: "medium", label: "Medium" },
+                  { value: "high", label: "High" },
+                  { value: "urgent", label: "Urgent" },
+                ]}
+              />
             </div>
 
             {/* Due Date */}
@@ -1205,7 +1236,7 @@ export function TaskModal({
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className={`w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 transition-all ${
+                className={`h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 transition-all ${
                   aiHighlight ? "ring-2 ring-[#CCA038] bg-amber-50/20" : ""
                 }`}
               />
@@ -1237,11 +1268,12 @@ export function TaskModal({
                 aiHighlight ? "ring-2 ring-[#CCA038] bg-amber-50/20" : ""
               }`}
             >
-              <Textarea
+              <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                rows={4}
+                rows={2}
                 placeholder="Add relevant context, acceptance points, or checklist instructions..."
+                className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white p-3 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 resize-none"
               />
             </div>
           </div>

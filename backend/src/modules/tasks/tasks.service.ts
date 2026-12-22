@@ -1,13 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   BatchTasksDto,
+  CreateManualTimeLogDto,
   CreateTaskAttachmentDto,
   CreateTaskDto,
   CreateTaskNoteDto,
+  StartTimerDto,
   UpdateTaskDto,
 } from './tasks.dto.js';
 
@@ -185,6 +187,7 @@ export class TasksService {
         title: dto.title,
         description: dto.description,
         status: dto.status,
+        blockerReason: dto.blockerReason,
         priority: dto.priority,
         category: dto.category,
         dueDate:
@@ -327,5 +330,184 @@ export class TasksService {
     }));
 
     return { meetings };
+  }
+
+  async getActiveTimer(actor: AuthActor) {
+    const active = await this.prisma.taskTimeLog.findFirst({
+      where: { actorId: actor.id, endedAt: null },
+      orderBy: { startedAt: 'desc' },
+      include: {
+        task: {
+          select: {
+            id: true,
+            title: true,
+            projectId: true,
+            project: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
+    return { activeTimer: active };
+  }
+
+  async listTimeLogs(taskId: string, actor: AuthActor) {
+    const task = await this.prisma.task.findUnique({ where: { id: taskId } });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const logs = await this.prisma.taskTimeLog.findMany({
+      where: { taskId },
+      orderBy: { startedAt: 'desc' },
+    });
+
+    const totalSeconds = logs.reduce(
+      (sum, l) => sum + (l.endedAt ? l.durationSeconds : 0),
+      0,
+    );
+    const activeLog =
+      logs.find((l) => l.actorId === actor.id && l.endedAt === null) ?? null;
+
+    return { logs, totalSeconds, activeLog };
+  }
+
+  async startTimer(taskId: string, dto: StartTimerDto, actor: AuthActor) {
+    const task = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      include: { project: { select: { id: true, name: true } } },
+    });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const now = new Date();
+    const actorType =
+      actor.actorType === 'super_admin' ? 'freelancer' : actor.actorType;
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const running = await tx.taskTimeLog.findMany({
+        where: { actorId: actor.id, endedAt: null },
+      });
+      for (const item of running) {
+        const elapsed = Math.max(
+          1,
+          Math.round((now.getTime() - item.startedAt.getTime()) / 1000),
+        );
+        await tx.taskTimeLog.update({
+          where: { id: item.id },
+          data: { endedAt: now, durationSeconds: elapsed },
+        });
+      }
+
+      if (task.status === 'todo') {
+        await tx.task.update({
+          where: { id: taskId },
+          data: { status: 'in_progress' },
+        });
+      }
+
+      return tx.taskTimeLog.create({
+        data: {
+          taskId,
+          projectId: task.projectId,
+          actorId: actor.id,
+          actorType,
+          actorName: actor.name,
+          startedAt: now,
+          endedAt: null,
+          durationSeconds: 0,
+          note: dto.note ?? null,
+          isManual: false,
+          billable: dto.billable ?? true,
+        },
+      });
+    });
+
+    return {
+      activeTimer: {
+        ...created,
+        task: {
+          id: task.id,
+          title: task.title,
+          projectId: task.projectId,
+          project: task.project,
+        },
+      },
+    };
+  }
+
+  async stopTimer(taskId: string, actor: AuthActor) {
+    const task = await this.prisma.task.findUnique({ where: { id: taskId } });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const active = await this.prisma.taskTimeLog.findFirst({
+      where: { taskId, actorId: actor.id, endedAt: null },
+      orderBy: { startedAt: 'desc' },
+    });
+    if (!active) return { stopped: null };
+
+    const now = new Date();
+    const durationSeconds = Math.max(
+      1,
+      Math.round((now.getTime() - active.startedAt.getTime()) / 1000),
+    );
+    const updated = await this.prisma.taskTimeLog.update({
+      where: { id: active.id },
+      data: { endedAt: now, durationSeconds },
+    });
+
+    return { stopped: updated };
+  }
+
+  async addManualTimeLog(
+    taskId: string,
+    dto: CreateManualTimeLogDto,
+    actor: AuthActor,
+  ) {
+    const task = await this.prisma.task.findUnique({ where: { id: taskId } });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const now = new Date();
+    const startedAt = new Date(now.getTime() - dto.durationSeconds * 1000);
+    const actorType =
+      actor.actorType === 'super_admin' ? 'freelancer' : actor.actorType;
+
+    const log = await this.prisma.taskTimeLog.create({
+      data: {
+        taskId,
+        projectId: task.projectId,
+        actorId: actor.id,
+        actorType,
+        actorName: actor.name,
+        startedAt,
+        endedAt: now,
+        durationSeconds: dto.durationSeconds,
+        note: dto.note ?? null,
+        isManual: true,
+        billable: dto.billable ?? true,
+      },
+    });
+
+    return { log };
+  }
+
+  async removeTimeLog(taskId: string, logId: string, actor: AuthActor) {
+    const log = await this.prisma.taskTimeLog.findUnique({
+      where: { id: logId },
+    });
+    if (!log || log.taskId !== taskId) {
+      throw new NotFoundException('Time log not found');
+    }
+
+    if (log.actorId !== actor.id) {
+      try {
+        await this.projectAccess.assertProjectOwnerOrAdmin(log.projectId, actor);
+      } catch {
+        throw new ForbiddenException('You can only delete your own time logs');
+      }
+    }
+
+    await this.prisma.taskTimeLog.delete({ where: { id: logId } });
+    return { deleted: true };
   }
 }

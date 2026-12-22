@@ -10,7 +10,14 @@ import {
   GitPullRequest,
 } from "lucide-react";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
-import { normalizeStoryStatus, type Story } from "@/lib/types";
+import {
+  STORY_QUICK_STATUSES,
+  STORY_TYPE_CONFIG,
+  extractStoryType,
+  normalizeStoryStatus,
+  type Story,
+  type StoryStatus,
+} from "@/lib/types";
 import type { StoryGitLinkField } from "@/components/stories/StoryGitLinksModal";
 
 interface StoryCardProps {
@@ -22,6 +29,7 @@ interface StoryCardProps {
   completedTasksCount?: number;
   onCreateTask?: (story: Story) => void;
   onEditGitLinks?: (story: Story, field: StoryGitLinkField) => void;
+  onStatusChange?: (story: Story, newStatus: StoryStatus) => void;
   onClick?: () => void;
 }
 
@@ -34,9 +42,12 @@ export function StoryCard({
   completedTasksCount,
   onCreateTask,
   onEditGitLinks,
+  onStatusChange,
   onClick,
 }: StoryCardProps) {
   const statusVariant = normalizeStoryStatus(story.status);
+  const storyType = extractStoryType(story);
+  const typeConfig = STORY_TYPE_CONFIG[storyType];
   const criteriaCount = story.acceptance_criteria?.length ?? 0;
   const assumptionsCount = story.assumptions?.length ?? 0;
   const clarificationsCount = story.clarifications?.length ?? 0;
@@ -62,8 +73,10 @@ export function StoryCard({
         <div className="min-w-0 flex-1">
           {/* Metadata Row */}
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-              Story
+            <span
+              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${typeConfig.badgeClass}`}
+            >
+              {typeConfig.label}
             </span>
             <span className="text-[rgba(15,23,42,0.2)] text-xs">•</span>
             <span className="text-[11px] font-medium text-[#334155]">
@@ -157,12 +170,7 @@ export function StoryCard({
             {story.title}
           </div>
 
-          {/* Description - clean line-clamped preview */}
-          {story.description && (
-            <p className="mt-1 text-xs text-[#334155] leading-relaxed line-clamp-2 sm:line-clamp-3">
-              {story.description}
-            </p>
-          )}
+          {/* Description hidden in listing; shown on story detail page */}
         </div>
 
         {/* Actions & Status Badge - hover buttons hidden on mobile to free up entire card width */}
@@ -209,7 +217,32 @@ export function StoryCard({
               <span>PR</span>
             </button>
           )}
-          <Badge variant={statusVariant} size="sm" className="shrink-0" />
+          {onStatusChange ? (
+            <select
+              value={
+                STORY_QUICK_STATUSES.some((s) => s.value === story.status)
+                  ? story.status
+                  : statusVariant
+              }
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              onChange={(e) => {
+                e.stopPropagation();
+                onStatusChange(story, e.target.value as StoryStatus);
+              }}
+              aria-label={`Change status for ${story.title}`}
+              title="Change story status"
+              className="h-7 rounded-lg border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] px-2 text-[11px] font-semibold text-[#0F172A] outline-none transition focus:border-[#CCA038] cursor-pointer shrink-0"
+            >
+              {STORY_QUICK_STATUSES.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <Badge variant={statusVariant} size="sm" className="shrink-0" />
+          )}
         </div>
       </div>
 

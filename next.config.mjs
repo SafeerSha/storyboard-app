@@ -41,6 +41,7 @@ const nextConfig = {
       "/api/generate-stories",
       "/api/ai/:path*",
       "/api/media/:path*",
+      "/api/overview",
     ];
 
     return {

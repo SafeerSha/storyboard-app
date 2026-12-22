@@ -39,8 +39,9 @@ export function GlobalLoader() {
   
   const trickleInterval = useRef<NodeJS.Timeout | null>(null);
   const safetyTimeout = useRef<NodeJS.Timeout | null>(null);
+  const showDelayTimeout = useRef<NodeJS.Timeout | null>(null);
 
-  const isLoading = activeRequests > 0 || manualLoading > 0 || isNavigating;
+  const isLoading = manualLoading > 0 || isNavigating;
 
   // Intercept window.fetch to automatically catch all client requests (ignoring bot/copilot chats)
   useEffect(() => {
@@ -66,6 +67,7 @@ export function GlobalLoader() {
       const isBotRequest =
         url.includes("/api/bot") ||
         url.includes("/api/copilot") ||
+        url.includes("/api/notifications") ||
         Boolean(skipHeader);
 
       // Do NOT trigger global loader for Copilot / Bot conversations
@@ -125,21 +127,24 @@ export function GlobalLoader() {
     setIsNavigating(false);
   }, []);
 
-  // Animate progress bar based on isLoading
+  // Animate progress bar based on isLoading (debounced 300ms so fast calls never flash)
   useEffect(() => {
     if (isLoading) {
-      setVisible(true);
-      setProgress(prev => (prev === 0 ? 20 : prev));
+      if (showDelayTimeout.current) clearTimeout(showDelayTimeout.current);
+      showDelayTimeout.current = setTimeout(() => {
+        setVisible(true);
+        setProgress(prev => (prev === 0 ? 20 : prev));
 
-      if (trickleInterval.current) clearInterval(trickleInterval.current);
-      trickleInterval.current = setInterval(() => {
-        setProgress(prev => {
-          if (prev < 60) return prev + Math.random() * 15;
-          if (prev < 85) return prev + Math.random() * 5;
-          if (prev < 95) return prev + 0.5;
-          return prev;
-        });
-      }, 250);
+        if (trickleInterval.current) clearInterval(trickleInterval.current);
+        trickleInterval.current = setInterval(() => {
+          setProgress(prev => {
+            if (prev < 60) return prev + Math.random() * 15;
+            if (prev < 85) return prev + Math.random() * 5;
+            if (prev < 95) return prev + 0.5;
+            return prev;
+          });
+        }, 250);
+      }, 300);
 
       // Safety timer to clear stuck loaders after 12 seconds
       if (safetyTimeout.current) clearTimeout(safetyTimeout.current);
@@ -149,23 +154,28 @@ export function GlobalLoader() {
         setIsNavigating(false);
       }, 12000);
     } else {
+      if (showDelayTimeout.current) clearTimeout(showDelayTimeout.current);
       if (trickleInterval.current) clearInterval(trickleInterval.current);
       if (safetyTimeout.current) clearTimeout(safetyTimeout.current);
 
-      setProgress(100);
-      const timer = setTimeout(() => {
-        setVisible(false);
-        setProgress(0);
-      }, 300);
+      if (visible) {
+        setProgress(100);
+        const timer = setTimeout(() => {
+          setVisible(false);
+          setProgress(0);
+        }, 250);
 
-      return () => clearTimeout(timer);
+        return () => clearTimeout(timer);
+      }
+      setProgress(0);
     }
 
     return () => {
+      if (showDelayTimeout.current) clearTimeout(showDelayTimeout.current);
       if (trickleInterval.current) clearInterval(trickleInterval.current);
       if (safetyTimeout.current) clearTimeout(safetyTimeout.current);
     };
-  }, [isLoading]);
+  }, [isLoading, visible]);
 
   const startLoading = () => setManualLoading(prev => prev + 1);
   const stopLoading = () => setManualLoading(prev => Math.max(0, prev - 1));
@@ -176,33 +186,15 @@ export function GlobalLoader() {
         <RouteChangeTracker onRouteFinished={handleRouteFinished} />
       </Suspense>
 
-      {/* Top Slim Progress Bar */}
+      {/* Top Slim Progress Bar (2px, no floating pill) */}
       <div
-        className="fixed top-0 left-0 right-0 z-[9999] h-[3px] pointer-events-none transition-opacity duration-300"
+        className="fixed top-0 left-0 right-0 z-[9999] h-[2px] pointer-events-none transition-opacity duration-300"
         style={{ opacity: visible ? 1 : 0 }}
       >
         <div
-          className="h-full bg-[#CCA038] shadow-[0_0_8px_rgba(204,160,56,0.35)] transition-all duration-200 ease-out"
+          className="h-full bg-gradient-to-r from-[#CCA038] via-[#F59E0B] to-[#C084FC] shadow-[0_0_8px_rgba(245,158,11,0.45)] transition-all duration-200 ease-out"
           style={{ width: `${progress}%` }}
         />
-      </div>
-
-      {/* Subtle Dynamic Status Pill (Top-Center) */}
-      <div
-        className={`fixed top-3 left-1/2 -translate-x-1/2 z-[9999] pointer-events-none transition-all duration-300 ease-in-out ${
-          visible ? "translate-y-0 opacity-100" : "-translate-y-4 opacity-0"
-        }`}
-      >
-        <div className="flex items-center gap-2.5 rounded-full border border-[rgba(204,160,56,0.2)] bg-white/95 px-4 py-1.5 shadow-soft backdrop-blur-md">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#CCA038]" />
-          <span className="text-xs font-medium text-neutral-700">
-            {isNavigating ? "Navigating..." : "Updating..."}
-          </span>
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#E8C97E] opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#CCA038]" />
-          </span>
-        </div>
       </div>
     </LoadingContext.Provider>
   );

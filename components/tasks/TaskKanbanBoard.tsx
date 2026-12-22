@@ -172,6 +172,7 @@ export function TaskKanbanBoard({
     const map: Record<TaskStatus, Task[]> = {
       todo: [],
       in_progress: [],
+      blocked: [],
       in_review: [],
       done: [],
     };

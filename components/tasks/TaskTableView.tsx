@@ -102,6 +102,7 @@ export function TaskTableView({
                     const nextStatus: Record<TaskStatus, TaskStatus> = {
                       todo: "in_progress",
                       in_progress: "in_review",
+                      blocked: "in_progress",
                       in_review: "done",
                       done: "todo",
                     };
@@ -284,6 +285,7 @@ export function TaskTableView({
                         const nextStatus: Record<TaskStatus, TaskStatus> = {
                           todo: "in_progress",
                           in_progress: "in_review",
+                          blocked: "in_progress",
                           in_review: "done",
                           done: "todo",
                         };

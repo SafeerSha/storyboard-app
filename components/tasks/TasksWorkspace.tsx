@@ -13,8 +13,11 @@ import {
   Layers,
   Flag,
   BookOpen,
+  Play,
+  Square,
   X,
 } from "lucide-react";
+import { useTimeTracker } from "@/components/time-tracker/TimeTrackerProvider";
 import { Button } from "@/components/ui/Button";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { TaskKanbanBoard } from "./TaskKanbanBoard";
@@ -44,6 +47,11 @@ const STATUS_META: Record<
     label: "In Progress",
     dot: "bg-[#CCA038]",
     pill: "bg-[#CCA038]/15 text-[#E8C97E] border-[#CCA038]/35",
+  },
+  blocked: {
+    label: "Blocked",
+    dot: "bg-rose-500",
+    pill: "bg-rose-500/15 text-rose-300 border-rose-400/35",
   },
   todo: {
     label: "To Do",
@@ -115,6 +123,7 @@ export function TasksWorkspace({
   defaultStoryId,
 }: TasksWorkspaceProps) {
   const searchParams = useSearchParams();
+  const { activeTimer, busy: timerBusy, startTimer, stopTimer } = useTimeTracker();
 
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [projects, setProjects] = useState<ProjectOption[]>(initialProjects);
@@ -311,7 +320,7 @@ export function TasksWorkspace({
     }
   };
 
-  const groupedStatuses: TaskStatus[] = ["in_progress", "todo", "in_review", "done"];
+  const groupedStatuses: TaskStatus[] = ["in_progress", "blocked", "todo", "in_review", "done"];
 
   return (
     <div className="w-full space-y-5 pb-24">
@@ -678,6 +687,47 @@ export function TasksWorkspace({
                             </div>
 
                             <div className="flex items-center gap-2.5 shrink-0 text-xs">
+                              {(task.status === "todo" ||
+                                task.status === "in_progress" ||
+                                activeTimer?.taskId === task.id) && (
+                                <button
+                                  type="button"
+                                  disabled={timerBusy}
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    if (activeTimer?.taskId === task.id) {
+                                      await stopTimer();
+                                    } else {
+                                      const wasTodo = task.status === "todo";
+                                      await startTimer(task.id);
+                                      if (wasTodo) {
+                                        setTasks((prev) =>
+                                          prev.map((t) =>
+                                            t.id === task.id ? { ...t, status: "in_progress" } : t
+                                          )
+                                        );
+                                      }
+                                    }
+                                  }}
+                                  className={`inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                                    activeTimer?.taskId === task.id
+                                      ? "bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30"
+                                      : "bg-[#CCA038]/18 border-[#CCA038]/45 text-[#FDE68A] hover:bg-[#CCA038]/30"
+                                  }`}
+                                >
+                                  {activeTimer?.taskId === task.id ? (
+                                    <>
+                                      <Square size={10} className="fill-current" />
+                                      <span>Stop</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Play size={10} className="fill-current" />
+                                      <span>Start</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
                               <span
                                 className={`px-2 py-0.5 rounded-md border font-medium capitalize ${priorityClass}`}
                               >

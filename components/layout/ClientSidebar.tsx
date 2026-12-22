@@ -635,7 +635,7 @@ export function ClientSidebar({
 
       {/* Desktop Persistent Sidebar */}
       {desktopNavMode === "sidebar" && (
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-zinc-800 bg-[#111114]/95 backdrop-blur-[20px] md:block">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-[#292142] bg-[#151024]/95 backdrop-blur-[20px] md:block">
           {renderNavContent()}
         </aside>
       )}

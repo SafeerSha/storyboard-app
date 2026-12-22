@@ -16,9 +16,9 @@ import {
   CircleDot,
   PlayCircle,
   Eye,
-  ArrowUp,
   ArrowDown,
-  Minus,
+  Flame,
+  Flag,
   Paperclip,
 } from "lucide-react";
 import type { Epic, Story } from "@/lib/types";
@@ -157,56 +157,30 @@ export function EpicKanbanCard({
       {/* Top Header: Status Pill, Priority Badge & Top-Right Actions + Status Icon */}
       <div className="flex items-center justify-between gap-1.5 mb-2.5">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          {/* Status Dropdown Indicator */}
-          <div className="relative inline-flex items-center">
-            <select
-              value={optimisticStatus}
-              onChange={(e) => {
-                const s = e.target.value as EpicKanbanStatus;
-                setOptimisticStatus(s);
-                onStatusChange(epic.id, s);
-              }}
-              aria-label={`Change status for epic ${epic.name}`}
-              className={`appearance-none cursor-pointer rounded-full pl-2.5 pr-6 py-0.5 text-[11px] font-bold tracking-tight border transition-colors outline-none focus:ring-1 focus:ring-[#CCA038] ${columnConfig.badgeBg} ${columnConfig.badgeText} border-transparent hover:border-black/10`}
-            >
-              {EPIC_KANBAN_COLUMNS.map((col) => (
-                <option key={col.id} value={col.id}>
-                  {col.label}
-                </option>
-              ))}
-            </select>
-            <span
-              className={`pointer-events-none absolute left-2 h-1.5 w-1.5 rounded-full ${columnConfig.dotColor}`}
-            />
-            <ChevronRight
-              size={11}
-              className={`pointer-events-none absolute right-1.5 transition-transform rotate-90 ${columnConfig.badgeText}`}
-            />
-          </div>
-
-          {/* Story 3: Priority Badge (AC-3.1, AC-3.2, AC-3.3) */}
-          <div className="relative inline-flex items-center">
-            <select
-              value={optimisticPriority}
-              onChange={(e) => handlePrioritySelect(e.target.value as EpicPriority)}
-              aria-label={`Change priority for epic ${epic.name}`}
-              title={`Priority: ${priorityConfig.label} (Click to change)`}
-              className={`appearance-none cursor-pointer rounded-md pl-4 pr-3.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border transition-colors outline-none focus:ring-1 focus:ring-[#CCA038] ${priorityConfig.badgeBg} ${priorityConfig.badgeText} ${priorityConfig.borderColor}`}
-            >
-              <option value="low">Low Priority</option>
-              <option value="medium">Medium Priority</option>
-              <option value="high">High Priority</option>
-            </select>
-            <span className="pointer-events-none absolute left-1.5 text-[9px]">
-              {optimisticPriority === "high" ? (
-                <ArrowUp size={10} className="text-rose-600" />
-              ) : optimisticPriority === "low" ? (
-                <ArrowDown size={10} className="text-slate-500" />
-              ) : (
-                <Minus size={10} className="text-amber-600" />
-              )}
-            </span>
-          </div>
+          {/* Priority Icon Toggle Button */}
+          <button
+            type="button"
+            onClick={() => {
+              const next: EpicPriority =
+                optimisticPriority === "low"
+                  ? "medium"
+                  : optimisticPriority === "medium"
+                  ? "high"
+                  : "low";
+              handlePrioritySelect(next);
+            }}
+            aria-label={`Change priority for epic ${epic.name}`}
+            title={`Priority: ${priorityConfig.label} (Click to cycle)`}
+            className={`grid h-6 w-6 place-items-center cursor-pointer rounded-md border transition-colors outline-none focus:ring-1 focus:ring-[#CCA038] ${priorityConfig.badgeBg} ${priorityConfig.borderColor}`}
+          >
+            {optimisticPriority === "high" ? (
+              <Flame size={12} className="text-rose-500" />
+            ) : optimisticPriority === "low" ? (
+              <ArrowDown size={12} className="text-slate-400" />
+            ) : (
+              <Flag size={12} className="text-amber-500" />
+            )}
+          </button>
         </div>
 
         {/* Top Right Corner Controls (AC-1.1, AC-1.2, AC-1.3) */}
@@ -359,12 +333,7 @@ export function EpicKanbanCard({
         {epic.name}
       </h4>
 
-      {/* Description Snippet */}
-      {cleanDesc ? (
-        <p className="mt-1 text-xs text-[#334155] line-clamp-2 leading-relaxed">{cleanDesc}</p>
-      ) : (
-        <p className="mt-1 text-[11px] italic text-[#64748B]">No scope description provided.</p>
-      )}
+      {/* Description hidden on Kanban card; shown when opened */}
 
       {/* Progress & Stories Metrics */}
       <div className="mt-3.5 pt-3 border-t border-[rgba(15,23,42,0.06)] space-y-2">

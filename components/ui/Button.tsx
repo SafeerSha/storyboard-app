@@ -40,19 +40,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles: Record<ButtonVariant, string> = {
       primary:
-        "bg-gradient-to-b from-[#D4A73B] via-[#C2932E] to-[#AB7E20] text-white hover:from-[#DBB046] hover:to-[#B58726] active:translate-y-[0.5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1.5px_0_rgba(70,45,10,0.25),0_2px_4px_rgba(120,80,15,0.18)] border border-[#B0801E] font-semibold focus-visible:outline-[#CCA038]",
+        "relative overflow-hidden bg-[#CCA038] text-[#0C0914] hover:bg-[#D9AC43] active:bg-[#B88E2E] active:translate-y-[0.5px] border border-[#B88E2E] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(12,9,20,0.32),0_2px_6px_rgba(0,0,0,0.4)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(12,9,20,0.35),0_4px_14px_rgba(204,160,56,0.3)] active:shadow-[inset_0_2px_4px_rgba(12,9,20,0.45)] font-semibold focus-visible:outline-[#CCA038] before:pointer-events-none before:absolute before:inset-0 before:bg-gradient-to-r before:from-transparent before:via-white/40 before:to-transparent before:animate-[button-shine_3.2s_ease-in-out_infinite]",
       secondary:
-        "bg-gradient-to-b from-[#1E1E22] to-[#141417] text-zinc-100 border border-zinc-800 hover:border-[#CCA038]/50 hover:bg-[#222227] active:scale-[0.99] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_2px_6px_rgba(0,0,0,0.45)] focus-visible:outline-[#CCA038]",
+        "bg-gradient-to-b from-[#1F1835] to-[#151024] text-white border border-[#292142] hover:border-[#C084FC]/50 hover:bg-[#251D3D] active:scale-[0.99] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_8px_rgba(6,3,15,0.5)] focus-visible:outline-[#C084FC]",
       outline:
-        "bg-transparent text-slate-200 border border-white/15 hover:bg-white/5 hover:border-[#CCA038]/40 hover:text-white focus-visible:outline-[#CCA038]",
+        "bg-transparent text-white border border-[#292142] hover:bg-[#1F1835]/70 hover:border-[#C084FC]/50 hover:text-white focus-visible:outline-[#C084FC]",
       ghost:
-        "bg-transparent text-slate-300 hover:bg-white/8 hover:text-white focus-visible:outline-[#CCA038]",
+        "bg-transparent text-[#F8FAFC] hover:bg-[#1F1835]/60 hover:text-white focus-visible:outline-[#C084FC]",
       danger:
         "bg-rose-500/15 text-rose-300 border border-rose-400/30 hover:bg-rose-500/25 focus-visible:outline-[#E11D48]",
       "danger-solid":
         "bg-gradient-to-b from-[#E83B61] to-[#D01944] text-white hover:brightness-105 active:translate-y-[0.5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_1.5px_3px_rgba(200,20,50,0.25)] border border-[#BE123C] focus-visible:outline-[#E11D48]",
       brand:
-        "bg-gradient-to-b from-[#D4A73B] via-[#C2932E] to-[#AB7E20] text-white hover:from-[#DBB046] hover:to-[#B58726] active:translate-y-[0.5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-1.5px_0_rgba(70,45,10,0.25),0_2px_4px_rgba(120,80,15,0.18)] border border-[#B0801E] font-semibold focus-visible:outline-[#CCA038]",
+        "relative overflow-hidden bg-[#CCA038] text-[#0C0914] hover:bg-[#D9AC43] active:bg-[#B88E2E] active:translate-y-[0.5px] border border-[#B88E2E] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(12,9,20,0.32),0_2px_6px_rgba(0,0,0,0.4)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(12,9,20,0.35),0_4px_14px_rgba(204,160,56,0.3)] active:shadow-[inset_0_2px_4px_rgba(12,9,20,0.45)] font-semibold focus-visible:outline-[#CCA038] before:pointer-events-none before:absolute before:inset-0 before:bg-gradient-to-r before:from-transparent before:via-white/40 before:to-transparent before:animate-[button-shine_3.2s_ease-in-out_infinite]",
     };
 
     const sizeStyles: Record<ButtonSize, string> = {

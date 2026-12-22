@@ -1,28 +1,117 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { ArrowLeft, FolderKanban } from "lucide-react";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { ProjectWorkspace } from "@/components/ProjectWorkspace";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
+import { normalizeEpic, normalizeNote, normalizeStory } from "@/lib/normalize";
+import type { Epic, ProjectNote, Story } from "@/lib/types";
 
-import { Story, ProjectNote } from "@/lib/types";
-import { getReviewersForStories } from "@/lib/story-reviewer-auth";
-import { autoSyncStoriesFeedbackStatus } from "@/lib/feedback-store";
+export default function ProjectPage() {
+  const params = useParams<{ id: string }>();
+  const id = params?.id;
 
-export default async function ProjectPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  const db = createAdminClient();
-  const { data: project } = await db
-    .from("projects")
-    .select("id,name,description,status")
-    .eq("id", id)
-    .maybeSingle();
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [project, setProject] = useState<{
+    id: string;
+    name: string;
+    description?: string | null;
+    status?: string | null;
+  } | null>(null);
+  const [epics, setEpics] = useState<Epic[]>([]);
+  const [stories, setStories] = useState<Story[]>([]);
+  const [notes, setNotes] = useState<ProjectNote[]>([]);
 
-  if (!project) {
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setNotFound(false);
+      try {
+        const [projRes, storiesRes, notesRes] = await Promise.all([
+          fetch(`/api/projects/${id}`),
+          fetch(`/api/stories?projectId=${encodeURIComponent(id)}`),
+          fetch(`/api/projects/${id}/notes`),
+        ]);
+
+        if (!active) return;
+
+        if (!projRes.ok) {
+          setNotFound(true);
+          return;
+        }
+
+        const projJson = await projRes.json();
+        const projData = projJson?.project ?? projJson;
+        if (!projData?.id) {
+          setNotFound(true);
+          return;
+        }
+
+        setProject({
+          id: String(projData.id),
+          name: String(projData.name ?? ""),
+          description: projData.description ?? null,
+          status: projData.status ?? "active",
+        });
+
+        const rawEpics = Array.isArray(projData.epics) ? projData.epics : [];
+        setEpics(rawEpics.map(normalizeEpic));
+
+        if (storiesRes.ok) {
+          const storiesJson = await storiesRes.json();
+          const rawStories = Array.isArray(storiesJson)
+            ? storiesJson
+            : Array.isArray(storiesJson?.stories)
+            ? storiesJson.stories
+            : [];
+          setStories(rawStories.map(normalizeStory));
+        }
+
+        if (notesRes.ok) {
+          const notesJson = await notesRes.json();
+          const rawNotes = Array.isArray(notesJson)
+            ? notesJson
+            : Array.isArray(notesJson?.notes)
+            ? notesJson.notes
+            : [];
+          setNotes(rawNotes.map(normalizeNote));
+        }
+      } catch {
+        if (active) setNotFound(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-[1720px] px-4 py-5 sm:px-6 lg:px-8 space-y-5 animate-pulse">
+        <div className="h-12 w-full rounded-xl bg-[#151024] border border-[#292142]" />
+        <div className="h-11 w-full rounded-xl bg-[#151024] border border-[#292142]" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="h-40 rounded-2xl bg-[#151024] border border-[#292142]" />
+          <div className="h-40 rounded-2xl bg-[#151024] border border-[#292142]" />
+          <div className="h-40 rounded-2xl bg-[#151024] border border-[#292142]" />
+          <div className="h-40 rounded-2xl bg-[#151024] border border-[#292142]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !project) {
     return (
       <div className="min-h-[80vh] flex items-center justify-center p-6">
         <EmptyState
@@ -41,51 +130,15 @@ export default async function ProjectPage({
     );
   }
 
-  const [{ data: rawStories }, { data: epics }, { data: notesData }] = await Promise.all([
-    db
-      .from("stories")
-      .select("id,project_id,epic_id,title,description,acceptance_criteria,assumptions,clarifications,status,team_review_status,team_approved_by_id,team_approved_by_name,team_approved_at,client_review_status,client_approved_by_id,client_approved_by_name,client_approved_at,created_by_id,created_at,updated_at")
-      .eq("project_id", id)
-      .order("updated_at", { ascending: false })
-      .order("created_at", { ascending: false }),
-    db
-      .from("epics")
-      .select("id,project_id,name,description,status,sort_order,created_at,updated_at")
-      .eq("project_id", id)
-      .order("created_at", { ascending: false }),
-    db
-      .from("project_notes")
-      .select("*")
-      .eq("project_id", id)
-      .order("updated_at", { ascending: false }),
-  ]);
-
-  const storyList = (rawStories || []) as Story[];
-  const storyIds = storyList.map((s) => s.id);
-  const [reviewersMap, healed] = await Promise.all([
-    getReviewersForStories(storyIds),
-    autoSyncStoriesFeedbackStatus(storyIds),
-  ]);
-
-  const initialStories: Story[] = storyList.map((s) => ({
-    ...s,
-    status: healed[s.id]?.status || s.status,
-    client_review_status: (healed[s.id]?.clientReviewStatus as any) || s.client_review_status,
-    team_review_status: (healed[s.id]?.teamReviewStatus as any) || s.team_review_status,
-    reviewer_ids: (reviewersMap[s.id] || []).map((r) => r.user_id),
-    reviewers: reviewersMap[s.id] || [],
-  }));
-
   return (
     <ProjectWorkspace
-      projectId={id}
+      projectId={project.id}
       projectName={project.name}
       projectDescription={project.description || undefined}
       projectStatus={project.status || "active"}
-      initialStories={initialStories}
-      initialEpics={epics ?? []}
-      initialNotes={(notesData || []) as ProjectNote[]}
+      initialEpics={epics}
+      initialStories={stories}
+      initialNotes={notes}
     />
   );
 }
-

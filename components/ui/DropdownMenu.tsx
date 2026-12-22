@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
 
 export interface DropdownItem {
@@ -29,8 +30,15 @@ export function DropdownMenu({
   const [open, setOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const [horizontalAlign, setHorizontalAlign] = useState<"left" | "right">(align);
+  const [coords, setCoords] = useState<{ top: number; bottom: number; left: number; right: number }>({
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+  });
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const portalMenuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const itemsRef = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -43,6 +51,13 @@ export function DropdownMenu({
     const estimatedHeight = Math.max(items.length * 42 + 20, 160);
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
+
+    setCoords({
+      top: rect.bottom + 6,
+      bottom: window.innerHeight - rect.top + 6,
+      left: rect.left,
+      right: window.innerWidth - rect.right,
+    });
 
     // Flip upwards if cramped below but room above
     if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
@@ -76,7 +91,12 @@ export function DropdownMenu({
     updatePosition();
 
     function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(target) &&
+        (!portalMenuRef.current || !portalMenuRef.current.contains(target))
+      ) {
         setOpen(false);
       }
     }
@@ -169,47 +189,52 @@ export function DropdownMenu({
         </button>
       )}
 
-      {open && (
-        <div
-          role="menu"
-          aria-orientation="vertical"
-          aria-label={ariaLabel}
-          className={`absolute ${
-            horizontalAlign === "right" ? "right-0" : "left-0"
-          } ${
-            openUpward
-              ? "bottom-full mb-1.5 origin-bottom-right"
-              : "top-full mt-1.5 origin-top-right"
-          } z-50 min-w-[165px] max-w-[calc(100vw-2rem)] rounded-xl border border-[rgba(15,23,42,0.10)] bg-white/94 backdrop-blur-[20px] p-1 shadow-[0_15px_40px_rgba(15,23,42,0.12)] animate-in fade-in zoom-in-95 duration-100`}
-        >
-          <div className="space-y-0.5">
-            {items.map((item, idx) => (
-              <button
-                key={idx}
-                ref={(el) => {
-                  itemsRef.current[idx] = el;
-                }}
-                type="button"
-                role="menuitem"
-                tabIndex={open ? 0 : -1}
-                disabled={item.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  item.onClick();
-                }}
-                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium transition text-left disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none ${
-                  item.variant === "danger"
-                    ? "text-[#E11D48] hover:bg-rose-50/80 focus:bg-rose-50/80"
-                    : "text-[#0F172A] hover:bg-[rgba(204,160,56,0.06)] hover:text-[#785312] focus:bg-[rgba(204,160,56,0.06)] focus:text-[#785312]"
-                }`}
-              >
-                {item.icon && <span className="shrink-0 text-[#64748B]">{item.icon}</span>}
-                <span className="truncate">{item.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={portalMenuRef}
+            role="menu"
+            aria-orientation="vertical"
+            aria-label={ariaLabel}
+            style={{
+              position: "fixed",
+              ...(openUpward ? { bottom: coords.bottom } : { top: coords.top }),
+              ...(horizontalAlign === "right" ? { right: coords.right } : { left: coords.left }),
+            }}
+            className={`z-[9999] min-w-[165px] max-w-[calc(100vw-2rem)] rounded-xl border border-[rgba(15,23,42,0.10)] bg-white/95 backdrop-blur-[20px] p-1 shadow-[0_15px_40px_rgba(15,23,42,0.18)] animate-in fade-in zoom-in-95 duration-100 ${
+              openUpward ? "origin-bottom-right" : "origin-top-right"
+            }`}
+          >
+            <div className="space-y-0.5">
+              {items.map((item, idx) => (
+                <button
+                  key={idx}
+                  ref={(el) => {
+                    itemsRef.current[idx] = el;
+                  }}
+                  type="button"
+                  role="menuitem"
+                  tabIndex={open ? 0 : -1}
+                  disabled={item.disabled}
+                  onClick={() => {
+                    setOpen(false);
+                    item.onClick();
+                  }}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium transition text-left disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none ${
+                    item.variant === "danger"
+                      ? "text-[#E11D48] hover:bg-rose-50/80 focus:bg-rose-50/80"
+                      : "text-[#0F172A] hover:bg-[rgba(204,160,56,0.06)] hover:text-[#785312] focus:bg-[rgba(204,160,56,0.06)] focus:text-[#785312]"
+                  }`}
+                >
+                  {item.icon && <span className="shrink-0 text-[#64748B]">{item.icon}</span>}
+                  <span className="truncate">{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

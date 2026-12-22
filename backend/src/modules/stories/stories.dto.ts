@@ -36,6 +36,10 @@ export class CreateStoryDto {
   status?: string;
 
   @IsOptional()
+  @IsIn(['feature', 'bug', 'improvement'])
+  storyType?: 'feature' | 'bug' | 'improvement';
+
+  @IsOptional()
   @IsString()
   featureBranch?: string;
 
@@ -72,6 +76,10 @@ export class UpdateStoryDto {
   @IsOptional()
   @IsString()
   status?: string;
+
+  @IsOptional()
+  @IsIn(['feature', 'bug', 'improvement'])
+  storyType?: 'feature' | 'bug' | 'improvement';
 
   @IsOptional()
   @IsString()

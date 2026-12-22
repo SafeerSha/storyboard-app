@@ -3,8 +3,9 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { LogOut, PanelLeft } from "lucide-react";
+import { LogOut, Moon, PanelLeft, Sun } from "lucide-react";
 import { StoryBoardLogoMark } from "@/components/brand/StoryBoardLogo";
+import { useTheme } from "@/components/ThemeProvider";
 
 export interface DockItemConfig {
   id: string;
@@ -53,6 +54,7 @@ export function AppDock({
   className = "hidden md:flex",
 }: AppDockProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const { theme, toggleTheme } = useTheme();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [menuCoords, setMenuCoords] = useState<{ bottom: number; right: number } | null>(null);
@@ -248,6 +250,35 @@ export function AppDock({
               })}
             </React.Fragment>
           ))}
+        </div>
+
+        {/* Theme Switcher (Light / Dark) */}
+        <div className="w-[1px] h-6 bg-zinc-400/20 shadow-[1px_0_0_0_rgba(255,255,255,0.5)] mx-1 sm:mx-1.5 shrink-0" />
+        <div
+          className="relative flex items-center justify-center shrink-0"
+          onMouseEnter={() => setHoveredId("theme-switcher")}
+          onMouseLeave={() => setHoveredId((prev) => (prev === "theme-switcher" ? null : prev))}
+        >
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            className="grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl text-zinc-400 hover:bg-white/8 hover:text-zinc-100 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none cursor-pointer border border-transparent"
+          >
+            {theme === "dark" ? <Sun size={19} className="text-[#F59E0B]" /> : <Moon size={19} className="text-[#7C3AED]" />}
+          </button>
+
+          {hoveredId === "theme-switcher" && (
+            <div
+              role="tooltip"
+              className="absolute bottom-full mb-3.5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center"
+            >
+              <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-2xl whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
+                {theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              </div>
+              <div className="w-2 h-1 border-x-4 border-x-transparent border-t-4 border-t-zinc-900" />
+            </div>
+          )}
         </div>
 
         {/* Layout Variety Switcher (Sidebar ⇄ Dock) */}

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -24,6 +25,7 @@ import {
   LayoutGrid,
   Receipt,
   Calendar,
+  Users,
   X,
 } from "lucide-react";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
@@ -42,8 +44,14 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/lib/toast";
-import type { Story, Epic, StoryStatus, ProjectNote, StoryLifecycleStatus } from "@/lib/types";
-import { normalizeStoryStatus, getStoryStatusLabel } from "@/lib/types";
+import type { Story, Epic, StoryStatus, ProjectNote, StoryLifecycleStatus, StoryType } from "@/lib/types";
+import {
+  STORY_QUICK_STATUSES,
+  STORY_TYPE_CONFIG,
+  extractStoryType,
+  normalizeStoryStatus,
+  getStoryStatusLabel,
+} from "@/lib/types";
 import { EpicFolder } from "@/components/epics/EpicFolder";
 import { EpicFeedbackThread } from "@/components/epics/EpicFeedbackThread";
 import { EpicKanbanBoard } from "@/components/epics/EpicKanbanBoard";
@@ -85,6 +93,7 @@ export function ProjectWorkspace({
   viewerType = "freelancer",
 }: ProjectWorkspaceProps) {
   const [stories, setStories] = useState<Story[]>(initialStories);
+  const router = useRouter();
   const [epics, setEpics] = useState<Epic[]>(initialEpics);
   const [notes, setNotes] = useState<ProjectNote[]>(initialNotes || []);
   const [activeTab, setActiveTab] = useState<"hierarchy" | "tasks" | "notes" | "meetings" | "remuneration">("hierarchy");
@@ -103,6 +112,14 @@ export function ProjectWorkspace({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Inline Team Member assignment popover state
+  const [teamPopoverOpen, setTeamPopoverOpen] = useState(false);
+  const [allCompanyTeamUsers, setAllCompanyTeamUsers] = useState<
+    Array<{ id: string; name: string; username?: string | null; role?: string }>
+  >([]);
+  const [loadingCompanyTeam, setLoadingCompanyTeam] = useState(false);
+  const [togglingMemberId, setTogglingMemberId] = useState<string | null>(null);
 
   const handleNoteConversionComplete = useCallback(
     (result: { epic: Epic; stories: Story[]; note: ProjectNote }) => {
@@ -172,7 +189,29 @@ export function ProjectWorkspace({
 
   const [epicFilter, setEpicFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "changes" | StoryLifecycleStatus>("all");
+  const [storyTypeFilter, setStoryTypeFilter] = useState<"all" | StoryType>("all");
   const [collapsedEpicIds, setCollapsedEpicIds] = useState<Record<string, boolean>>({});
+  const [drawerEpicId, setDrawerEpicId] = useState<string | null>(null);
+  const [mobileBarExpanded, setMobileBarExpanded] = useState(false);
+
+  // Quick Manual Story Creation Modal (Feature / Bug / Improvement under a Module)
+  const [addStoryModalOpen, setAddStoryModalOpen] = useState(false);
+  const [creatingManualStory, setCreatingManualStory] = useState(false);
+  const [addStoryForm, setAddStoryForm] = useState<{
+    epic_id: string;
+    story_type: StoryType;
+    title: string;
+    description: string;
+    status: StoryStatus;
+    acceptance_criteria_text: string;
+  }>({
+    epic_id: "",
+    story_type: "feature",
+    title: "",
+    description: "",
+    status: "new",
+    acceptance_criteria_text: "",
+  });
 
   const toggleEpic = useCallback((epicId: string) => {
     setCollapsedEpicIds((prev) => ({
@@ -259,6 +298,72 @@ export function ProjectWorkspace({
     }
   }, [projectId]);
 
+  const reloadTeamMembers = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/projects/${projectId}/team-members?forReviewers=false`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.teamMembers) setProjectTeamMembers(data.teamMembers);
+      }
+    } catch {
+      // Silently catch
+    }
+  }, [projectId]);
+
+  const openTeamPopover = useCallback(async () => {
+    const nextOpen = !teamPopoverOpen;
+    setTeamPopoverOpen(nextOpen);
+    if (!nextOpen || allCompanyTeamUsers.length > 0 || loadingCompanyTeam) return;
+    setLoadingCompanyTeam(true);
+    try {
+      const res = await fetch("/api/users");
+      if (!res.ok) return;
+      const data = await res.json();
+      const users = Array.isArray(data.users) ? data.users : [];
+      setAllCompanyTeamUsers(
+        users
+          .filter((u: any) => u.userType === "team_user" && u.status === "active")
+          .map((u: any) => ({
+            id: u.id,
+            name: u.name,
+            username: u.username,
+            role: u.roleDisplay || u.role || "Member",
+          }))
+      );
+    } catch {
+      // Non-blocking
+    } finally {
+      setLoadingCompanyTeam(false);
+    }
+  }, [teamPopoverOpen, allCompanyTeamUsers.length, loadingCompanyTeam]);
+
+  const handleToggleProjectMember = useCallback(
+    async (teamUserId: string, isAssigned: boolean) => {
+      setTogglingMemberId(teamUserId);
+      try {
+        const res = isAssigned
+          ? await fetch(
+              `/api/projects/${projectId}/team-members?teamUserId=${encodeURIComponent(teamUserId)}`,
+              { method: "DELETE" }
+            )
+          : await fetch(`/api/projects/${projectId}/team-members`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ teamUserId }),
+            });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to update team member");
+        await reloadTeamMembers();
+        toast.success(isAssigned ? "Member removed from project" : "Member assigned to project");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Unable to update team member");
+      } finally {
+        setTogglingMemberId(null);
+      }
+    },
+    [projectId, reloadTeamMembers]
+  );
+
   const reloadStories = useCallback(async () => {
     try {
       const res = await fetch(`/api/stories?projectId=${projectId}`);
@@ -333,7 +438,71 @@ export function ProjectWorkspace({
   }, [editing]);
 
   // Story Actions
-  async function handleStoryStatusChange(storyId: string, newStatus: StoryLifecycleStatus) {
+  function openAddStoryModal(defaultEpicId = "") {
+    setAddStoryForm({
+      epic_id: defaultEpicId || epics[0]?.id || "",
+      story_type: "feature",
+      title: "",
+      description: "",
+      status: "new",
+      acceptance_criteria_text: "",
+    });
+    setAddStoryModalOpen(true);
+  }
+
+  async function handleCreateManualStory(addAnother = false) {
+    if (!addStoryForm.title.trim()) return;
+    setCreatingManualStory(true);
+    try {
+      const criteria = addStoryForm.acceptance_criteria_text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      const res = await fetch("/api/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project_id: projectId,
+          epic_id: addStoryForm.epic_id || null,
+          story_type: addStoryForm.story_type,
+          title: addStoryForm.title.trim(),
+          description: addStoryForm.description.trim(),
+          acceptance_criteria: criteria,
+          status: addStoryForm.status,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to create story");
+
+      const createdStory: Story = data.story;
+      setStories((prev) => [createdStory, ...prev]);
+      if (createdStory.epic_id) {
+        setCollapsedEpicIds((prev) => ({ ...prev, [createdStory.epic_id!]: false }));
+      }
+      toast.success(
+        `${STORY_TYPE_CONFIG[addStoryForm.story_type].label} story added`
+      );
+
+      if (addAnother) {
+        setAddStoryForm((prev) => ({
+          ...prev,
+          title: "",
+          description: "",
+          acceptance_criteria_text: "",
+        }));
+      } else {
+        setAddStoryModalOpen(false);
+        setEditing(createdStory);
+      }
+    } catch (e: any) {
+      toast.error(e.message || "Unable to create story");
+    } finally {
+      setCreatingManualStory(false);
+    }
+  }
+
+  async function handleStoryStatusChange(storyId: string, newStatus: StoryStatus) {
     try {
       const res = await fetch(`/api/stories/${storyId}`, {
         method: "PATCH",
@@ -346,7 +515,13 @@ export function ProjectWorkspace({
       setStories((v) => v.map((s) => (s.id === storyId ? data.story : s)));
       setEditing((prev: any) => (prev && prev.id === storyId ? data.story : prev));
       loadFeedbackCounts();
-      toast.success(`Story status updated to ${getStoryStatusLabel(newStatus)}`);
+      const label =
+        newStatus === "review"
+          ? "Review"
+          : newStatus === "changes_requested"
+          ? "Changes Requested"
+          : getStoryStatusLabel(newStatus);
+      toast.success(`Story status updated to ${label}`);
     } catch (e: any) {
       toast.error(e.message || "Unable to update story status");
       throw e;
@@ -612,10 +787,18 @@ export function ProjectWorkspace({
     [sortedEpics, epicFilter]
   );
   const filteredStories = useMemo(() => {
-    if (statusFilter === "all") return stories;
-    if (statusFilter === "changes") return stories.filter((s) => s.status === "changes_requested");
-    return stories.filter((s) => normalizeStoryStatus(s.status) === statusFilter);
-  }, [stories, statusFilter]);
+    return stories.filter((s) => {
+      const matchesStatus =
+        statusFilter === "all"
+          ? true
+          : statusFilter === "changes"
+          ? s.status === "changes_requested"
+          : normalizeStoryStatus(s.status) === statusFilter;
+      const matchesType =
+        storyTypeFilter === "all" || extractStoryType(s) === storyTypeFilter;
+      return matchesStatus && matchesType;
+    });
+  }, [stories, statusFilter, storyTypeFilter]);
 
   const uncategorizedStories = useMemo(
     () => sortStories(filteredStories.filter((s) => !s.epic_id)),
@@ -648,6 +831,95 @@ export function ProjectWorkspace({
         backLabel="Projects"
         actions={
           <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+            {viewerType === "freelancer" && (
+              <div className="relative">
+                <Button
+                  variant="secondary"
+                  className="h-9 sm:h-10 px-3 text-xs sm:text-sm justify-center whitespace-nowrap shadow-2xs"
+                  leftIcon={<Users size={13} className="shrink-0" />}
+                  onClick={openTeamPopover}
+                  title="Assign or remove team members"
+                >
+                  <span>Team</span>
+                  <span className="ml-1 rounded-full bg-[rgba(204,160,56,0.16)] px-1.5 py-0.5 text-[10px] font-bold text-[#785312]">
+                    {projectTeamMembers.length}
+                  </span>
+                </Button>
+
+                {teamPopoverOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setTeamPopoverOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[rgba(15,23,42,0.12)] bg-white p-3 shadow-xl z-40">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[rgba(15,23,42,0.08)]">
+                        <div>
+                          <div className="text-xs font-bold text-[#0F172A]">Project Team</div>
+                          <div className="text-[11px] text-[#64748B]">
+                            Toggle members to assign/unassign
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setTeamPopoverOpen(false)}
+                          className="p-1 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100 cursor-pointer"
+                          aria-label="Close team popover"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+
+                      <div className="max-h-64 overflow-y-auto space-y-1">
+                        {loadingCompanyTeam ? (
+                          <div className="py-4 text-center text-xs text-[#64748B]">
+                            Loading team members...
+                          </div>
+                        ) : allCompanyTeamUsers.length === 0 ? (
+                          <div className="py-3 text-center text-xs text-[#64748B]">
+                            No active team members found. Add them in Users first.
+                          </div>
+                        ) : (
+                          allCompanyTeamUsers.map((tu) => {
+                            const isAssigned = projectTeamMembers.some((m) => m.id === tu.id);
+                            const isBusy = togglingMemberId === tu.id;
+                            return (
+                              <button
+                                key={tu.id}
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleToggleProjectMember(tu.id, isAssigned)}
+                                className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer disabled:opacity-60 ${
+                                  isAssigned
+                                    ? "bg-[rgba(204,160,56,0.12)] text-[#0F172A] font-semibold"
+                                    : "hover:bg-slate-50 text-[#334155]"
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="truncate">{tu.name}</div>
+                                  <div className="text-[10px] text-[#64748B] truncate">
+                                    @{tu.username || "member"} &bull; {tu.role || "Member"}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`h-5 w-5 rounded-md flex items-center justify-center shrink-0 border ${
+                                    isAssigned
+                                      ? "bg-[#CCA038] border-[#CCA038] text-white"
+                                      : "border-slate-300 bg-white"
+                                  }`}
+                                >
+                                  {isAssigned && <Check size={12} />}
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
             <Button
               variant="secondary"
               className="flex-1 sm:flex-initial h-9 sm:h-10 px-3 sm:px-4 text-xs sm:text-sm justify-center whitespace-nowrap shadow-2xs"
@@ -664,15 +936,120 @@ export function ProjectWorkspace({
               leftIcon={<Plus size={13} className="shrink-0" />}
               onClick={() => openCreateEpic()}
             >
-              Add Epic
+              Add Module
             </Button>
           </div>
         }
       />
 
       <main className="w-full min-w-0 mx-auto max-w-[1720px] px-4 py-4 sm:px-6 sm:py-8 lg:px-8 space-y-4 sm:space-y-6 pb-32">
-        {/* View Switcher Tabs between Requirements Hierarchy and Discussion Notes */}
-        <div className="flex items-center gap-1.5 sm:gap-2 border-b border-[rgba(15,23,42,0.08)] pb-2 overflow-x-auto no-scrollbar">
+        {/* Single-Row Workspace Tabs + Compact Controls (Mobile Dropdowns) */}
+        <div className="relative flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 border-b border-[rgba(15,23,42,0.08)] pb-2.5">
+          {/* Mobile Single-Line Bar: Tab Select + Floating Filters Dropdown */}
+          <div className="flex xl:hidden items-center justify-between gap-2 w-full">
+            <select
+              value={activeTab}
+              onChange={(e) => setActiveTab(e.target.value as any)}
+              aria-label="Select workspace section"
+              className="h-9 flex-1 min-w-0 rounded-xl border border-[#292142] bg-[#151024] px-3 text-xs font-semibold text-white outline-none cursor-pointer"
+            >
+              <option value="hierarchy">Modules ({epics.length}M &bull; {totalStoriesCount}S)</option>
+              <option value="tasks">To-Do Tasks ({projectTasks.length})</option>
+              <option value="notes">Discussion Notes ({notes.filter((n) => n.status !== "archived").length})</option>
+              <option value="meetings">Meetings</option>
+              <option value="remuneration">Remuneration</option>
+            </select>
+
+            {activeTab === "hierarchy" && (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMobileBarExpanded((prev) => !prev)}
+                  aria-expanded={mobileBarExpanded}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#292142] bg-[#151024] px-3 text-xs font-semibold text-zinc-200 cursor-pointer"
+                >
+                  <span>Filters</span>
+                  {mobileBarExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+
+                {mobileBarExpanded && (
+                  <div className="absolute right-0 top-full mt-2 z-30 w-64 rounded-2xl border border-[#292142] bg-[#151024] p-3 shadow-2xl space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-zinc-400">View</span>
+                      <div className="inline-flex items-center rounded-lg border border-[#292142] bg-[#0C0914] p-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRequirementsView("hierarchy");
+                            setMobileBarExpanded(false);
+                          }}
+                          className={`rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                            requirementsView === "hierarchy" ? "bg-[#1F1835] text-[#FDE68A]" : "text-zinc-400"
+                          }`}
+                        >
+                          Hierarchy
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRequirementsView("kanban");
+                            setMobileBarExpanded(false);
+                          }}
+                          className={`rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                            requirementsView === "kanban" ? "bg-[#1F1835] text-[#FDE68A]" : "text-zinc-400"
+                          }`}
+                        >
+                          Kanban
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-zinc-400">Client Sign-off</span>
+                      <span className="font-bold text-[#CCA038] tabular-nums">
+                        {totalStoriesCount > 0 ? Math.round((approvedStoriesCount / totalStoriesCount) * 100) : 0}%
+                      </span>
+                    </div>
+
+                    <select
+                      value={storyTypeFilter}
+                      onChange={(e) => {
+                        setStoryTypeFilter(e.target.value as "all" | StoryType);
+                        setMobileBarExpanded(false);
+                      }}
+                      aria-label="Filter by story type"
+                      className="h-8 w-full rounded-lg border border-[#292142] bg-[#0C0914] px-2.5 text-xs font-semibold text-zinc-100 outline-none"
+                    >
+                      <option value="all">All Types</option>
+                      <option value="feature">Feature</option>
+                      <option value="bug">Bug</option>
+                      <option value="improvement">Improvement</option>
+                    </select>
+
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => {
+                        setStatusFilter(e.target.value as "all" | "changes" | StoryLifecycleStatus);
+                        setMobileBarExpanded(false);
+                      }}
+                      aria-label="Filter by story status"
+                      className="h-8 w-full rounded-lg border border-[#292142] bg-[#0C0914] px-2.5 text-xs font-semibold text-zinc-100 outline-none"
+                    >
+                      <option value="all">All ({totalStoriesCount})</option>
+                      <option value="new">New ({newStoriesCount})</option>
+                      <option value="active">Active ({activeStoriesCount})</option>
+                      <option value="done">Done ({doneStoriesCount})</option>
+                      {changesRequestedCount > 0 && (
+                        <option value="changes">Changes ({changesRequestedCount})</option>
+                      )}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="hidden xl:flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
           <button
             type="button"
             onClick={() => setActiveTab("hierarchy")}
@@ -683,11 +1060,11 @@ export function ProjectWorkspace({
             }`}
           >
             <Layers size={14} className={activeTab === "hierarchy" ? "text-[#CCA038]" : "text-[#64748B]"} />
-            <span className="hidden sm:inline">Requirements Hierarchy</span>
-            <span className="sm:hidden">Hierarchy</span>
+            <span className="hidden sm:inline">Modules & Stories</span>
+            <span className="sm:hidden">Modules</span>
             <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#785312]">
-              <span className="hidden sm:inline">{epics.length} Epics • {totalStoriesCount} Stories</span>
-              <span className="sm:hidden">{epics.length}E • {totalStoriesCount}S</span>
+              <span className="hidden sm:inline">{epics.length} Modules &bull; {totalStoriesCount} Stories</span>
+              <span className="sm:hidden">{epics.length}M &bull; {totalStoriesCount}S</span>
             </span>
           </button>
 
@@ -760,6 +1137,82 @@ export function ProjectWorkspace({
               Ledger
             </span>
           </button>
+          </div>
+
+          {activeTab === "hierarchy" && (
+            <div className="hidden xl:flex flex-wrap items-center gap-2 shrink-0">
+              {/* Requirements View Toggle */}
+              <div
+                id="requirements-view-toggle"
+                className="inline-flex items-center rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] p-0.5 shadow-2xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => setRequirementsView("hierarchy")}
+                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                    requirementsView === "hierarchy"
+                      ? "bg-white text-[#0F172A] shadow-xs border border-[rgba(15,23,42,0.12)]"
+                      : "text-[#334155] hover:text-[#0F172A]"
+                  }`}
+                >
+                  <Layers size={12} className={requirementsView === "hierarchy" ? "text-[#CCA038]" : "text-[#64748B]"} />
+                  <span>Hierarchy</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRequirementsView("kanban")}
+                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                    requirementsView === "kanban"
+                      ? "bg-white text-[#0F172A] shadow-xs border border-[rgba(15,23,42,0.12)]"
+                      : "text-[#334155] hover:text-[#0F172A]"
+                  }`}
+                >
+                  <LayoutGrid size={12} className={requirementsView === "kanban" ? "text-[#CCA038]" : "text-[#64748B]"} />
+                  <span>Kanban</span>
+                </button>
+              </div>
+
+              {/* Compact Sign-off Pill */}
+              <span
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#292142] bg-[#151024] px-2.5 py-1 text-[11px] font-semibold text-zinc-200 tabular-nums"
+                title="Client Sign-off"
+              >
+                <span className="text-zinc-400">Sign-off</span>
+                <span className="text-[#CCA038]">
+                  {totalStoriesCount > 0 ? Math.round((approvedStoriesCount / totalStoriesCount) * 100) : 0}%
+                </span>
+              </span>
+
+              {/* Compact Type Filter */}
+              <select
+                value={storyTypeFilter}
+                onChange={(e) => setStoryTypeFilter(e.target.value as "all" | StoryType)}
+                aria-label="Filter by story type"
+                className="h-8 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-2.5 text-[11px] font-semibold text-[#0F172A] outline-none cursor-pointer"
+              >
+                <option value="all">All Types</option>
+                <option value="feature">Feature</option>
+                <option value="bug">Bug</option>
+                <option value="improvement">Improvement</option>
+              </select>
+
+              {/* Compact Status Filter */}
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as "all" | "changes" | StoryLifecycleStatus)}
+                aria-label="Filter by story status"
+                className="h-8 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-2.5 text-[11px] font-semibold text-[#0F172A] outline-none cursor-pointer"
+              >
+                <option value="all">All ({totalStoriesCount})</option>
+                <option value="new">New ({newStoriesCount})</option>
+                <option value="active">Active ({activeStoriesCount})</option>
+                <option value="done">Done ({doneStoriesCount})</option>
+                {changesRequestedCount > 0 && (
+                  <option value="changes">Changes ({changesRequestedCount})</option>
+                )}
+              </select>
+            </div>
+          )}
         </div>
 
         {activeTab === "meetings" ? (
@@ -794,215 +1247,6 @@ export function ProjectWorkspace({
           />
         ) : (
           <>
-        {/* Optimized Requirements Hierarchy Control Panel */}
-        <div className="w-full rounded-[18px] border border-slate-200/90 bg-white/95 p-4 sm:p-5 shadow-[0_4px_24px_rgba(15,23,42,0.05)] backdrop-blur-[16px] space-y-4">
-
-          {/* Header Row: Title, Epic/Story counts, and Status Breakdown Pills */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-[#0F172A]">
-                  Requirements Hierarchy
-                </h2>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] px-2.5 py-0.5 text-xs font-semibold text-[#785312] border border-[#CCA038]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(120,80,15,0.06)]">
-                  <Layers size={12} className="text-[#CCA038]" />
-                  <span>{epics.length} {epics.length === 1 ? "Epic" : "Epics"}</span>
-                  <span className="text-[rgba(120,80,15,0.3)]">•</span>
-                  <span>{totalStoriesCount} Stories</span>
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-[#334155] leading-relaxed">
-                Epics group focused product areas. Stories contain criteria and client discussions.
-              </p>
-            </div>
-
-            {/* View Toggle & Status Breakdown Pills */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
-              {/* Requirements View Toggle (Hierarchy vs Kanban Board) */}
-              <div
-                id="requirements-view-toggle"
-                className="relative z-10 inline-flex items-center rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] p-1 shadow-2xs shrink-0 self-start sm:self-auto"
-              >
-                <button
-                  type="button"
-                  onClick={() => setRequirementsView("hierarchy")}
-                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
-                    requirementsView === "hierarchy"
-                      ? "bg-white text-[#0F172A] shadow-xs border border-[rgba(15,23,42,0.12)]"
-                      : "text-[#334155] hover:text-[#0F172A]"
-                  }`}
-                  title="Standard Hierarchy View"
-                >
-                  <Layers size={13} className={requirementsView === "hierarchy" ? "text-[#CCA038]" : "text-[#64748B]"} />
-                  <span>Hierarchy</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRequirementsView("kanban")}
-                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all cursor-pointer ${
-                    requirementsView === "kanban"
-                      ? "bg-white text-[#0F172A] shadow-xs border border-[rgba(15,23,42,0.12)]"
-                      : "text-[#334155] hover:text-[#0F172A]"
-                  }`}
-                  title="Kanban Board View"
-                >
-                  <LayoutGrid size={13} className={requirementsView === "kanban" ? "text-[#CCA038]" : "text-[#64748B]"} />
-                  <span>Kanban</span>
-                </button>
-              </div>
-
-              {/* Status Breakdown Pills (Clickable filter controls - 4-column balanced grid on mobile) */}
-              <div className="grid grid-cols-4 sm:flex items-center gap-1.5 sm:gap-2 text-xs w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("all")}
-                  className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-1.5 sm:px-2.5 py-1.5 sm:py-1 font-semibold transition cursor-pointer shadow-2xs text-center ${
-                    statusFilter === "all"
-                      ? "bg-[#0F172A] text-white shadow-xs"
-                      : "bg-[#F8F9FB] text-[#334155] border border-[rgba(15,23,42,0.12)] hover:text-[#0F172A] hover:bg-white"
-                  }`}
-                  title="Show all stories"
-                >
-                  <span>All ({totalStoriesCount})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter(statusFilter === "new" ? "all" : "new")}
-                  className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-1 sm:px-2.5 py-1.5 sm:py-1 font-semibold transition cursor-pointer shadow-2xs text-center ${
-                    statusFilter === "new"
-                      ? "bg-sky-100 text-sky-800 border-2 border-sky-500/70 ring-2 ring-sky-500/20"
-                      : "bg-sky-50 text-sky-700 border border-sky-200/80 hover:bg-sky-100/60"
-                  }`}
-                  title="Filter by New status"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-sky-500 shrink-0" />
-                  <span className="truncate">{newStoriesCount} New</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter(statusFilter === "active" ? "all" : "active")}
-                  className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-1 sm:px-2.5 py-1.5 sm:py-1 font-semibold transition cursor-pointer text-center ${
-                    statusFilter === "active"
-                      ? "bg-gradient-to-b from-amber-50 to-[#F6EADB] text-[#785312] border border-[#CCA038] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1.5px_3px_rgba(120,80,15,0.15)] ring-1 ring-[#CCA038]/30"
-                      : "bg-white text-[#334155] border border-slate-200/90 hover:bg-[#F8F9FB] shadow-2xs"
-                  }`}
-                  title="Filter by Active status"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-b from-[#E0B95C] to-[#996D14] shadow-[0_1px_1px_rgba(0,0,0,0.25)] shrink-0" />
-                  <span className="truncate">{activeStoriesCount} Act.</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter(statusFilter === "done" ? "all" : "done")}
-                  className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-1 sm:px-2.5 py-1.5 sm:py-1 font-semibold transition cursor-pointer shadow-2xs text-center ${
-                    statusFilter === "done"
-                      ? "bg-emerald-100 text-emerald-800 border-2 border-emerald-500/70 ring-2 ring-emerald-500/20"
-                      : "bg-emerald-50/90 text-emerald-700 border border-emerald-200/70 hover:bg-emerald-100/60"
-                  }`}
-                  title="Filter by Done status"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="truncate">{doneStoriesCount} Done</span>
-                </button>
-                {changesRequestedCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setStatusFilter(statusFilter === "changes" ? "all" : "changes")}
-                    className={`col-span-4 sm:col-auto inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold text-rose-700 border border-rose-200/70 shadow-2xs ${
-                      statusFilter === "changes"
-                        ? "bg-rose-100 border-2 border-rose-500/70 ring-2 ring-rose-500/20"
-                        : "bg-rose-50/90 hover:bg-rose-100/60"
-                    }`}
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-                    {changesRequestedCount} Changes Requested
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Integrated Action & Progress Row */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-[rgba(15,23,42,0.06)]">
-            {/* Inline Sign-off Progress Bar */}
-            <div className="flex items-center gap-3 w-full lg:max-w-md min-w-0">
-              <span className="text-xs font-semibold text-[#0F172A] shrink-0">
-                Client Sign-off:
-              </span>
-              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200/80 border border-slate-300/80 shadow-[inset_0_1.5px_2px_rgba(0,0,0,0.12)] p-[1px]">
-                <div
-                  className="h-full rounded-full bg-gradient-to-b from-[#F2D78E] via-[#CCA038] to-[#996D14] transition-all duration-500 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.7),inset_0_-1px_0.5px_rgba(0,0,0,0.3),0_1px_2px_rgba(0,0,0,0.15)]"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-              <span className="text-xs font-bold text-[#785312] shrink-0 min-w-[2.5rem] text-right font-mono">
-                {progressPercent}%
-              </span>
-            </div>
-
-            {/* Filter & Quick Folding Controls - Full width 2-column grids on mobile */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full lg:w-auto">
-              {/* Epic & Status Dropdowns in equal 2-column grid on mobile */}
-              <div className="grid grid-cols-2 gap-2 flex-1 sm:flex-initial">
-                <div className="flex items-center gap-1.5 bg-[#F8F9FB] border border-[rgba(15,23,42,0.12)] rounded-xl px-2.5 h-8.5 shadow-2xs min-w-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] shrink-0">
-                    Epic:
-                  </span>
-                  <select
-                    value={epicFilter}
-                    onChange={(e) => setEpicFilter(e.target.value)}
-                    className="w-full bg-transparent text-xs font-medium text-[#0F172A] outline-none truncate cursor-pointer"
-                  >
-                    <option value="all">All Epics ({epics.length})</option>
-                    {epics.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-1.5 bg-[#F8F9FB] border border-[rgba(15,23,42,0.12)] rounded-xl px-2.5 h-8.5 shadow-2xs min-w-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] shrink-0">
-                    Status:
-                  </span>
-                  <select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value as any)}
-                    className="w-full bg-transparent text-xs font-medium text-[#0F172A] outline-none truncate cursor-pointer"
-                  >
-                    <option value="all">All Statuses ({totalStoriesCount})</option>
-                    <option value="new">New ({newStoriesCount})</option>
-                    <option value="active">Active ({activeStoriesCount})</option>
-                    <option value="done">Done ({doneStoriesCount})</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Segmented Quick Fold / Expand Controls - 50/50 balanced grid on mobile */}
-              <div className="grid grid-cols-2 sm:inline-flex items-center rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] p-0.5 text-xs shadow-2xs shrink-0 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={foldAllEpics}
-                  className="flex items-center justify-center gap-1 rounded-lg py-1.5 sm:px-2.5 sm:py-1 text-xs sm:text-[11px] font-medium text-[#334155] hover:text-[#0F172A] hover:bg-white transition cursor-pointer whitespace-nowrap"
-                  title="Collapse all epics"
-                >
-                  <ChevronUp size={13} className="shrink-0" />
-                  <span>Fold all</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={expandAllEpics}
-                  className="flex items-center justify-center gap-1 rounded-lg py-1.5 sm:px-2.5 sm:py-1 text-xs sm:text-[11px] font-medium text-[#334155] hover:text-[#0F172A] hover:bg-white transition cursor-pointer whitespace-nowrap"
-                  title="Expand all epics"
-                >
-                  <ChevronDown size={13} className="shrink-0" />
-                  <span>Expand all</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
 
         {error && (
           <div className="rounded-xl border border-rose-200/80 bg-rose-50/80 p-4 text-xs sm:text-sm text-[#E11D48]">
@@ -1032,15 +1276,25 @@ export function ProjectWorkspace({
             />
           </div>
         ) : (
-        /* Split View: Epics/Stories on Left, Story Document Inspector on Right */
-        <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] items-start w-full min-w-0 transition-opacity duration-200 animate-in fade-in">
-          {/* Left Column: Epics and Stories List */}
-          <div className="space-y-3 sm:space-y-6 w-full min-w-0">
+        /* Split View when story selected; Full Width when browsing modules */
+        <div
+          className={`grid gap-6 items-start w-full min-w-0 transition-opacity duration-200 animate-in fade-in ${
+            editing ? "lg:grid-cols-[1.15fr_0.85fr]" : "grid-cols-1"
+          }`}
+        >
+          {/* Left Column: Epics and Stories List (2-column grid when no story is selected) */}
+          <div
+            className={
+              editing
+                ? "space-y-3 sm:space-y-4 w-full min-w-0"
+                : "grid grid-cols-1 md:grid-cols-2 gap-4 w-full min-w-0 items-stretch"
+            }
+          >
             {epics.length === 0 && stories.length === 0 ? (
               <EmptyState
                 icon={Layers}
-                title="No Epics yet"
-                description="Create your first Epic to group feature stories into structured product areas."
+                title="No Modules yet"
+                description="Create your first Module to organize feature and bug stories under this project."
                 action={
                   <Button
                     variant="primary"
@@ -1048,7 +1302,7 @@ export function ProjectWorkspace({
                     leftIcon={<Plus size={14} />}
                     onClick={() => openCreateEpic()}
                   >
-                    Create Epic
+                    Create Module
                   </Button>
                 }
               />
@@ -1091,23 +1345,23 @@ export function ProjectWorkspace({
                       priority={epic.priority}
                       creatorName={projectTeamMembers.find(tm => tm.id === epic.created_by_id)?.name || undefined}
                       storyCount={epicStories.length}
-                      isExpanded={!collapsedEpicIds[epic.id]}
-                      onToggle={() => toggleEpic(epic.id)}
+                      isExpanded={false}
+                      onToggle={() => setDrawerEpicId(epic.id)}
                       onStatusCycle={(newStatus) => handleEpicStatusChange(epic.id, newStatus)}
                       onPriorityChange={(newPriority) => handleEpicPriorityChange(epic.id, newPriority)}
                       headerExtra={
                         <span className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium flex-wrap">
-                          <span className="text-[rgba(15,23,42,0.2)]">•</span>
+                          <span className="text-[rgba(15,23,42,0.2)]">&bull;</span>
                           <span className="text-[#059669]">{approvedCount} approved</span>
                           {changesCount > 0 && (
                             <>
-                              <span className="text-[rgba(15,23,42,0.2)]">•</span>
+                              <span className="text-[rgba(15,23,42,0.2)]">&bull;</span>
                               <span className="text-[#E11D48]">{changesCount} changes</span>
                             </>
                           )}
                           {epicNotes.length > 0 && (
                             <>
-                              <span className="text-[rgba(15,23,42,0.2)]">•</span>
+                              <span className="text-[rgba(15,23,42,0.2)]">&bull;</span>
                               <span className="text-[#785312] font-semibold">
                                 {epicNotes.length} {epicNotes.length === 1 ? "note" : "notes"}
                               </span>
@@ -1138,25 +1392,41 @@ export function ProjectWorkspace({
                           <Button
                             variant="secondary"
                             size="sm"
+                            leftIcon={<Plus size={12} className="text-[#CCA038] sm:w-3.5 sm:h-3.5" />}
+                            onClick={() => openAddStoryModal(epic.id)}
+                            className="text-xs w-6 sm:w-auto p-0 sm:px-2.5 h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs"
+                            title={`Add story or bug to ${epic.name}`}
+                          >
+                            <span className="hidden sm:inline">Story</span>
+                          </Button>
+
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             leftIcon={<Sparkles size={12} className="text-[#CCA038] sm:w-3.5 sm:h-3.5" />}
                             onClick={() => setGeneratingEpicId(epic.id)}
                             className="text-xs w-6 sm:w-auto p-0 sm:px-2.5 h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs"
                             title="Generate stories with AI"
                           >
-                            <span className="hidden sm:inline">Generate</span>
+                            <span className="hidden sm:inline">AI Generate</span>
                           </Button>
 
                           <DropdownMenu
                             ariaLabel={`Actions for ${epic.name}`}
                             triggerClassName="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center !rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:text-[#0F172A] hover:border-[rgba(204,160,56,0.3)] shadow-2xs transition-all cursor-pointer"
                             items={[
+                              {
+                                label: "Add Story / Bug",
+                                icon: <Plus size={14} />,
+                                onClick: () => openAddStoryModal(epic.id),
+                              },
                               ...(viewerId ? [{
-                                label: "Epic Discussion",
+                                label: "Module Discussion",
                                 icon: <MessageSquare size={14} />,
                                 onClick: () => { window.location.href = `/project/${projectId}/epics/${epic.id}/discussion`; },
                               }] : []),
                               {
-                                label: "Epic Notes",
+                                label: "Module Notes",
                                 icon: <FileText size={14} />,
                                 onClick: () => setActiveEpicForNotes(epic),
                               },
@@ -1166,12 +1436,12 @@ export function ProjectWorkspace({
                                 onClick: () => setEpicPromptTarget(epic),
                               },
                               {
-                                label: "Edit Epic",
+                                label: "Edit Module",
                                 icon: <Edit2 size={14} />,
                                 onClick: () => openEditEpic(epic),
                               },
                               {
-                                label: "Delete Epic",
+                                label: "Delete Module",
                                 icon: <Trash2 size={14} />,
                                 variant: "danger" as const,
                                 onClick: () => deleteEpic(epic.id),
@@ -1190,17 +1460,27 @@ export function ProjectWorkspace({
                           )}
                         </div>
                       }
-                      emptyMessage={statusFilter !== "all" ? `No ${statusFilterLabel.toLowerCase()} stories in this Epic.` : "No stories in this Epic yet."}
+                      emptyMessage={statusFilter !== "all" || storyTypeFilter !== "all" ? "No matching stories in this Module." : "No stories in this Module yet."}
                       emptyAction={
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-[#785312]"
-                          leftIcon={<Sparkles size={13} />}
-                          onClick={() => setGeneratingEpicId(epic.id)}
-                        >
-                          Generate stories with AI
-                        </Button>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Plus size={13} />}
+                            onClick={() => openAddStoryModal(epic.id)}
+                          >
+                            Add Story / Bug
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-[#785312]"
+                            leftIcon={<Sparkles size={13} />}
+                            onClick={() => setGeneratingEpicId(epic.id)}
+                          >
+                            Generate with AI
+                          </Button>
+                        </div>
                       }
                     >
                       {epicStories.map((story) => (
@@ -1217,7 +1497,8 @@ export function ProjectWorkspace({
                             setStoryTaskModalOpen(true);
                           }}
                           onEditGitLinks={(s, field) => setStoryGitLink({ story: s, field })}
-                          onClick={() => setEditing(story)}
+                          onStatusChange={(s, nextStatus) => handleStoryStatusChange(s.id, nextStatus)}
+                          onClick={() => router.push(`/project/${projectId}/stories/${story.id}`)}
                         />
                       ))}
                     </EpicFolder>
@@ -1231,8 +1512,8 @@ export function ProjectWorkspace({
                     name="Uncategorized"
                     description="Requirements not assigned to an Epic"
                     storyCount={uncategorizedStories.length}
-                    isExpanded={!collapsedEpicIds["uncategorized"]}
-                    onToggle={() => toggleEpic("uncategorized")}
+                    isExpanded={false}
+                    onToggle={() => setDrawerEpicId("uncategorized")}
                     isUncategorized={true}
                   >
                     {uncategorizedStories.map((story) => (
@@ -1249,7 +1530,8 @@ export function ProjectWorkspace({
                           setStoryTaskModalOpen(true);
                         }}
                         onEditGitLinks={(s, field) => setStoryGitLink({ story: s, field })}
-                        onClick={() => setEditing(story)}
+                        onStatusChange={(s, nextStatus) => handleStoryStatusChange(s.id, nextStatus)}
+                        onClick={() => router.push(`/project/${projectId}/stories/${story.id}`)}
                       />
                     ))}
                   </EpicFolder>
@@ -1296,6 +1578,7 @@ export function ProjectWorkspace({
                     await updateStory(editing.id, {
                       title: updated.title,
                       description: updated.description,
+                      story_type: (updated as any).story_type,
                       acceptance_criteria: updated.acceptance_criteria,
                       assumptions: updated.assumptions,
                       clarifications: updated.clarifications,
@@ -1311,19 +1594,7 @@ export function ProjectWorkspace({
                   onDelete={() => deleteStory(editing.id)}
                 />
               </div>
-            ) : (
-              <div className="rounded-[18px] border border-dashed border-[rgba(15,23,42,0.12)] bg-white/80 backdrop-blur-[16px] p-8 sm:p-12 text-center shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
-                <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] text-[#CCA038] mb-3 shadow-sm border border-[rgba(204,160,56,0.15)]">
-                  <Layers size={18} />
-                </div>
-                <h4 className="text-sm font-semibold text-[#0F172A]">
-                  Select a feature story
-                </h4>
-                <p className="mt-1 text-xs text-[#334155] max-w-xs mx-auto">
-                  Click any story on the left to review criteria, inspect assumptions, and participate in discussion threads.
-                </p>
-              </div>
-            )}
+            ) : null}
           </div>
         </div>
         )}
@@ -1332,12 +1603,118 @@ export function ProjectWorkspace({
       </main>
 
 
-      {/* Epic Modal (Create / Edit) */}
+      {/* Right-Side Module Details Slide-Over Drawer */}
+      {drawerEpicId && (() => {
+        const isUncat = drawerEpicId === "uncategorized";
+        const activeEpic = isUncat ? null : epics.find((e) => e.id === drawerEpicId) ?? null;
+        if (!isUncat && !activeEpic) return null;
+        const drawerStories = sortStories(
+          isUncat
+            ? uncategorizedStories
+            : filteredStories.filter((s) => s.epic_id === drawerEpicId)
+        );
+        return (
+          <div className="fixed inset-0 z-50 flex justify-end">
+            <div
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+              onClick={() => setDrawerEpicId(null)}
+            />
+            <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-[#292142] bg-[#0C0914] shadow-2xl animate-in slide-in-from-right duration-200">
+              <div className="flex items-start justify-between gap-3 border-b border-[#292142] bg-[#151024]/90 px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#CCA038]">
+                      {isUncat ? "Uncategorized" : "Module"}
+                    </span>
+                    <span className="rounded-full border border-[#292142] bg-[#1F1835] px-2 py-0.5 text-[11px] font-semibold text-zinc-200 tabular-nums">
+                      {drawerStories.length} {drawerStories.length === 1 ? "story" : "stories"}
+                    </span>
+                  </div>
+                  <h3 className="mt-1 text-base sm:text-lg font-semibold text-white truncate">
+                    {isUncat ? "Uncategorized Stories" : activeEpic?.name}
+                  </h3>
+                  {!isUncat && activeEpic?.description && (
+                    <p className="mt-1 text-xs text-zinc-400 line-clamp-2">
+                      {activeEpic.description}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {!isUncat && activeEpic && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Plus size={13} />}
+                        onClick={() => {
+                          setDrawerEpicId(null);
+                          openAddStoryModal(activeEpic.id);
+                        }}
+                      >
+                        Story
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<Sparkles size={13} />}
+                        onClick={() => {
+                          setDrawerEpicId(null);
+                          setGeneratingEpicId(activeEpic.id);
+                        }}
+                      >
+                        AI Generate
+                      </Button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDrawerEpicId(null)}
+                    aria-label="Close module drawer"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-[#292142] bg-[#1F1835] text-zinc-300 hover:text-white cursor-pointer"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
+                {drawerStories.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#292142] bg-[#151024]/50 p-8 text-center">
+                    <p className="text-sm font-medium text-zinc-300">No stories in this module yet</p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Add a story manually or generate scope with AI.
+                    </p>
+                  </div>
+                ) : (
+                  drawerStories.map((story) => (
+                    <StoryCard
+                      key={story.id}
+                      story={story}
+                      isSelected={editing?.id === story.id}
+                      openFeedbackCount={feedbackCounts[story.id] || 0}
+                      creatorName={projectTeamMembers.find((tm) => tm.id === story.created_by_id)?.name}
+                      tasksCount={taskCountsByStory[story.id]}
+                      completedTasksCount={completedTaskCountsByStory[story.id]}
+                      onStatusChange={(s, newStatus) => handleStoryStatusChange(s.id, newStatus)}
+                      onClick={() => {
+                        setDrawerEpicId(null);
+                        router.push(`/project/${projectId}/stories/${story.id}`);
+                      }}
+                    />
+                  ))
+                )}
+              </div>
+            </aside>
+          </div>
+        );
+      })()}
+
+      {/* Module Modal (Create / Edit) */}
       <Modal
         isOpen={epicModalOpen}
         onClose={() => setEpicModalOpen(false)}
-        title={editingEpic ? "Edit Epic" : "Create Epic"}
-        description="Epics represent major product areas or feature themes."
+        title={editingEpic ? "Edit Module" : "Create Module"}
+        description="Modules organize features and bug stories inside your project."
         footer={
           <>
             <Button
@@ -1356,7 +1733,7 @@ export function ProjectWorkspace({
               isLoading={loading}
               disabled={!epicForm.name.trim()}
             >
-              {editingEpic ? "Save changes" : "Create Epic"}
+              {editingEpic ? "Save changes" : "Create Module"}
             </Button>
           </>
         }
@@ -1372,7 +1749,7 @@ export function ProjectWorkspace({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                Epic Name <span className="text-[#E11D48]">*</span>
+                Module Name <span className="text-[#E11D48]">*</span>
               </label>
               <button
                 type="button"
@@ -1467,6 +1844,177 @@ export function ProjectWorkspace({
                 <option value="high">High Priority</option>
               </select>
             </div>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Quick Add Story / Bug Modal */}
+      <Modal
+        isOpen={addStoryModalOpen}
+        onClose={() => setAddStoryModalOpen(false)}
+        title="Add Story to Module"
+        description="Create a feature, bug, or improvement story directly under a module."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              onClick={() => setAddStoryModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              type="button"
+              isLoading={creatingManualStory}
+              disabled={!addStoryForm.title.trim()}
+              onClick={() => handleCreateManualStory(true)}
+            >
+              Save & Add Another
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              type="submit"
+              form="add-story-modal-form"
+              isLoading={creatingManualStory}
+              disabled={!addStoryForm.title.trim()}
+            >
+              Add Story
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="add-story-modal-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleCreateManualStory(false);
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                Module
+              </label>
+              <select
+                value={addStoryForm.epic_id}
+                onChange={(e) =>
+                  setAddStoryForm((prev) => ({ ...prev, epic_id: e.target.value }))
+                }
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] cursor-pointer"
+              >
+                <option value="">Uncategorized</option>
+                {epics.map((ep) => (
+                  <option key={ep.id} value={ep.id}>
+                    {ep.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                Status
+              </label>
+              <select
+                value={addStoryForm.status}
+                onChange={(e) =>
+                  setAddStoryForm((prev) => ({ ...prev, status: e.target.value as StoryStatus }))
+                }
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] cursor-pointer"
+              >
+                {STORY_QUICK_STATUSES.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+              Type
+            </label>
+            <div className="inline-flex flex-wrap gap-1.5">
+              {(["feature", "bug", "improvement"] as StoryType[]).map((t) => {
+                const active = addStoryForm.story_type === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() =>
+                      setAddStoryForm((prev) => ({ ...prev, story_type: t }))
+                    }
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+                      active
+                        ? STORY_TYPE_CONFIG[t].badgeClass
+                        : "border-[#292142] bg-[#151024] text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    {STORY_TYPE_CONFIG[t].label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+              Story Title <span className="text-[#E11D48]">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={addStoryForm.title}
+              onChange={(e) =>
+                setAddStoryForm((prev) => ({ ...prev, title: e.target.value }))
+              }
+              placeholder={
+                addStoryForm.story_type === "bug"
+                  ? "e.g. Fix login redirect loop on expired token"
+                  : "e.g. Add passwordless login with magic link"
+              }
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+              Description
+            </label>
+            <Textarea
+              rows={3}
+              value={addStoryForm.description}
+              onChange={(e) =>
+                setAddStoryForm((prev) => ({ ...prev, description: e.target.value }))
+              }
+              placeholder="Describe the behavior or bug details..."
+              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] resize-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+              Acceptance Criteria (one per line, optional)
+            </label>
+            <Textarea
+              rows={2}
+              value={addStoryForm.acceptance_criteria_text}
+              onChange={(e) =>
+                setAddStoryForm((prev) => ({
+                  ...prev,
+                  acceptance_criteria_text: e.target.value,
+                }))
+              }
+              placeholder="User receives confirmation email&#10;Invalid token shows clear error"
+              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] resize-none"
+            />
           </div>
         </form>
       </Modal>

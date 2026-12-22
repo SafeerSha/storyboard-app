@@ -1,93 +1,76 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+"use client";
+
+import { useEffect, useState } from "react";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { TasksWorkspace } from "@/components/tasks/TasksWorkspace";
 import type { Task } from "@/lib/types/task";
 
-export const dynamic = "force-dynamic";
+function normalizeTask(raw: Record<string, any>): Task {
+  return {
+    id: String(raw.id),
+    project_id: String(raw.project_id ?? raw.projectId ?? ""),
+    story_id: (raw.story_id ?? raw.storyId ?? null) as string | null,
+    title: String(raw.title ?? ""),
+    description: String(raw.description ?? ""),
+    status: (raw.status ?? "todo") as Task["status"],
+    priority: (raw.priority ?? "medium") as Task["priority"],
+    category: (raw.category ?? "general") as Task["category"],
+    assignees: Array.isArray(raw.assignees) ? raw.assignees : [],
+    due_date: (raw.due_date ?? raw.dueDate ?? null) as string | null,
+    assignee_id: (raw.assignee_id ?? raw.assigneeId ?? null) as string | null,
+    assignee_type: (raw.assignee_type ?? raw.assigneeType ?? null) as Task["assignee_type"],
+    assignee_name: (raw.assignee_name ?? raw.assigneeName ?? null) as string | null,
+    assignee_email: (raw.assignee_email ?? raw.assigneeEmail ?? null) as string | null,
+    created_by_id: (raw.created_by_id ?? raw.createdById ?? null) as string | null,
+    created_by_type: (raw.created_by_type ?? raw.createdByType ?? "freelancer") as Task["created_by_type"],
+    created_by_name: (raw.created_by_name ?? raw.createdByName ?? null) as string | null,
+    created_at: String(raw.created_at ?? raw.createdAt ?? ""),
+    updated_at: String(raw.updated_at ?? raw.updatedAt ?? ""),
+    project: raw.project ?? raw.projects ?? null,
+    story: raw.story ?? raw.stories ?? null,
+    notes_count: Number(raw.notes_count ?? raw.notesCount ?? raw._count?.notes ?? 0),
+    attachments_count: Number(raw.attachments_count ?? raw.attachmentsCount ?? raw._count?.attachments ?? 0),
+  };
+}
 
-export const metadata = {
-  title: "Tasks & To-Do | REQly",
-  description:
-    "Track and manage to-do tasks across team members, clients, and user stories.",
-};
+export default function TasksPage() {
+  const [loading, setLoading] = useState(true);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
 
-export default async function TasksPage() {
-  const admin = createAdminClient();
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      try {
+        const [projRes, tasksRes] = await Promise.all([
+          fetch("/api/projects"),
+          fetch("/api/tasks"),
+        ]);
+        if (!active) return;
 
-  const [{ data: projectsData }, { data: rawTasks, error }] = await Promise.all([
-    admin.from("projects").select("id, name").order("name", { ascending: true }),
-    admin
-      .from("tasks")
-      .select(`
-        id,
-        project_id,
-        story_id,
-        title,
-        description,
-        status,
-        priority,
-        category,
-        assignees,
-        due_date,
-        assignee_id,
-        assignee_type,
-        assignee_name,
-        assignee_email,
-        created_by_id,
-        created_by_type,
-        created_by_name,
-        created_at,
-        updated_at,
-        projects:projects(id, name),
-        stories:stories(id, title, status)
-      `)
-      .order("updated_at", { ascending: false }),
-  ]);
-
-  let tasks: Task[] = [];
-  if (!error && rawTasks) {
-    tasks = rawTasks.map((t: any) => ({
-      ...t,
-      project: t.projects || null,
-      story: t.stories || null,
-      projects: undefined,
-      stories: undefined,
-    }));
-
-    if (tasks.length > 0) {
-      const taskIds = tasks.map((t) => t.id);
-      const [notesRes, attachmentsRes] = await Promise.all([
-        admin.from("task_notes").select("task_id").in("task_id", taskIds),
-        admin.from("task_attachments").select("task_id").in("task_id", taskIds),
-      ]);
-
-      const notesMap: Record<string, number> = {};
-      const attachMap: Record<string, number> = {};
-
-      if (notesRes.data) {
-        for (const n of notesRes.data) {
-          notesMap[n.task_id] = (notesMap[n.task_id] || 0) + 1;
+        if (projRes.ok) {
+          const pJson = await projRes.json();
+          const list = Array.isArray(pJson) ? pJson : Array.isArray(pJson?.projects) ? pJson.projects : [];
+          setProjects(list.map((p: any) => ({ id: String(p.id), name: String(p.name ?? "") })));
         }
-      }
-      if (attachmentsRes.data) {
-        for (const a of attachmentsRes.data) {
-          attachMap[a.task_id] = (attachMap[a.task_id] || 0) + 1;
+        if (tasksRes.ok) {
+          const tJson = await tasksRes.json();
+          const list = Array.isArray(tJson) ? tJson : Array.isArray(tJson?.tasks) ? tJson.tasks : [];
+          setTasks(list.map(normalizeTask));
         }
+      } finally {
+        if (active) setLoading(false);
       }
-
-      tasks = tasks.map((t) => ({
-        ...t,
-        notes_count: notesMap[t.id] || 0,
-        attachments_count: attachMap[t.id] || 0,
-      }));
     }
-  }
-
-  const projects = (projectsData || []).map((p) => ({ id: p.id, name: p.name }));
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="w-full min-h-screen pb-16">
-      {/* Top Header (DashboardHeader includes the centralized NotificationCenter automatically) */}
       <DashboardHeader
         title="To-Do Tasks"
         description="Manage and assign project tasks across teams, clients, and user stories."
@@ -98,9 +81,15 @@ export default async function TasksPage() {
         }
       />
 
-      {/* Main Workspace Body */}
       <main className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <TasksWorkspace initialTasks={tasks} initialProjects={projects} />
+        {loading ? (
+          <div className="space-y-4 animate-pulse">
+            <div className="h-12 w-full rounded-xl bg-[#151024] border border-[#292142]" />
+            <div className="h-64 w-full rounded-2xl bg-[#151024] border border-[#292142]" />
+          </div>
+        ) : (
+          <TasksWorkspace initialTasks={tasks} initialProjects={projects} />
+        )}
       </main>
     </div>
   );

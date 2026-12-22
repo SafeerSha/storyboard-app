@@ -12,7 +12,10 @@ import {
   AlertCircle,
   MoreVertical,
   BookOpen,
+  Play,
+  Square,
 } from "lucide-react";
+import { useTimeTracker } from "@/components/time-tracker/TimeTrackerProvider";
 import type { Task, TaskPriority, TaskStatus } from "@/lib/types/task";
 import {
   getTaskPriorityLabel,
@@ -45,6 +48,7 @@ export function TaskCard({
   onPointerDown,
   className = "",
 }: TaskCardProps) {
+  const { activeTimer, busy: timerBusy, startTimer, stopTimer } = useTimeTracker();
   const priorityConfig: Record<
     TaskPriority,
     { label: string; bg: string; text: string; border: string; dot: string }
@@ -180,6 +184,7 @@ export function TaskCard({
               const nextStatus: Record<TaskStatus, TaskStatus> = {
                 todo: "in_progress",
                 in_progress: "in_review",
+                blocked: "in_progress",
                 in_review: "done",
                 done: "todo",
               };
@@ -276,6 +281,43 @@ export function TaskCard({
 
         {/* Counts & Due Date */}
         <div className="flex items-center gap-2.5 shrink-0 text-[#334155]">
+          {(task.status === "todo" ||
+            task.status === "in_progress" ||
+            activeTimer?.taskId === task.id) && (
+            <button
+              type="button"
+              disabled={timerBusy}
+              onClick={async (e) => {
+                e.stopPropagation();
+                if (activeTimer?.taskId === task.id) {
+                  await stopTimer();
+                } else {
+                  const wasTodo = task.status === "todo";
+                  await startTimer(task.id);
+                  if (wasTodo && onStatusChange) {
+                    onStatusChange("in_progress");
+                  }
+                }
+              }}
+              className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-[10px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                activeTimer?.taskId === task.id
+                  ? "bg-rose-500/20 border-rose-400/40 text-rose-300"
+                  : "bg-[#CCA038]/18 border-[#CCA038]/45 text-[#FDE68A] hover:bg-[#CCA038]/30"
+              }`}
+            >
+              {activeTimer?.taskId === task.id ? (
+                <>
+                  <Square size={9} className="fill-current" />
+                  <span>Stop</span>
+                </>
+              ) : (
+                <>
+                  <Play size={9} className="fill-current" />
+                  <span>Start</span>
+                </>
+              )}
+            </button>
+          )}
           {dueDateText && (
             <span
               className={`flex items-center gap-1 font-medium ${

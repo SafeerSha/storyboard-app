@@ -1,6 +1,8 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { GlobalLoader } from "@/components/GlobalLoader";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { TimeTrackerProvider } from "@/components/time-tracker/TimeTrackerProvider";
 import { ToastProvider } from "@/components/ui/Toast";
 import { PWAProvider } from "@/components/PWAProvider";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -10,7 +12,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#090A0D",
+  themeColor: "#0C0914",
 };
 
 export const metadata: Metadata = {
@@ -36,15 +38,26 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{children: React.ReactNode}>) {
   return (
-    <html lang="en" className="obsidian">
+    <html lang="en" className="obsidian" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('reqly-theme');var r=document.documentElement;if(t==='light'){r.classList.remove('obsidian');r.classList.add('light');r.style.colorScheme='light';}else{r.classList.remove('light');r.classList.add('obsidian');r.style.colorScheme='dark';}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body>
-        <GlobalLoader />
-        <ToastProvider />
-        <PWAProvider>
-          {children}
-          <InstallPrompt />
-          <PWAReloadButton />
-        </PWAProvider>
+        <ThemeProvider>
+          <TimeTrackerProvider>
+            <GlobalLoader />
+            <ToastProvider />
+            <PWAProvider>
+              {children}
+              <InstallPrompt />
+              <PWAReloadButton />
+            </PWAProvider>
+          </TimeTrackerProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

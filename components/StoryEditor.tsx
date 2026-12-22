@@ -31,9 +31,13 @@ import { TaskDetailDrawer } from "@/components/tasks/TaskDetailDrawer";
 import type { Task } from "@/lib/types/task";
 import { AiAgentPromptModal } from "@/components/stories/AiAgentPromptModal";
 import {
+  STORY_TYPE_CONFIG,
+  cleanStoryDescription,
+  extractStoryType,
   normalizeStoryStatus,
   getStoryStatusLabel,
   type StoryLifecycleStatus,
+  type StoryType,
   type GeneratedStory,
   type Epic,
   type Story,
@@ -47,6 +51,7 @@ interface StoryFormState {
   id?: string;
   title: string;
   description: string;
+  story_type: StoryType;
   acceptance_criteria: string[];
   assumptions: string[];
   clarifications: string[];
@@ -89,7 +94,7 @@ export function StoryEditor({
   onCreateEpic: (name: string) => void;
   onDelete?: () => void;
   onFeedbackChange?: (storyId?: string, newStatus?: StoryStatus) => void;
-  onStatusChange?: (newStatus: StoryLifecycleStatus) => Promise<void> | void;
+  onStatusChange?: (newStatus: StoryStatus) => Promise<void> | void;
   viewerType?: FeedbackAuthorType;
   currentUserId?: string;
   isReviewer?: boolean;
@@ -101,7 +106,8 @@ export function StoryEditor({
   const normalizeStory = (s: any): StoryFormState => ({
     ...s,
     title: s?.title || "",
-    description: s?.description || "",
+    description: cleanStoryDescription(s?.description),
+    story_type: extractStoryType(s || {}),
     acceptance_criteria: Array.isArray(s?.acceptance_criteria) ? s.acceptance_criteria : [],
     assumptions: Array.isArray(s?.assumptions) ? s.assumptions : [],
     clarifications: Array.isArray(s?.clarifications) ? s.clarifications : [],
@@ -289,12 +295,22 @@ export function StoryEditor({
 
   const assignedEpic = epics.find((e) => e.id === value.epic_id);
   const normalizedStatus = normalizeStoryStatus(value.status);
-  const statusLabel = `Story · ${getStoryStatusLabel(value.status)}`;
+  const effectiveStatus: StoryStatus =
+    value.status === "review" || value.status === "changes_requested"
+      ? value.status
+      : normalizedStatus;
+  const statusLabel = `${STORY_TYPE_CONFIG[value.story_type].label} · ${
+    effectiveStatus === "review"
+      ? "Review"
+      : effectiveStatus === "changes_requested"
+      ? "Changes Requested"
+      : getStoryStatusLabel(value.status)
+  }`;
   const [savingStatus, setSavingStatus] = useState(false);
 
-  const handleStatusChange = async (newStatus: StoryLifecycleStatus) => {
+  const handleStatusChange = async (newStatus: StoryStatus) => {
     if (isReadOnly || savingStatus) return;
-    if (normalizeStoryStatus(value.status) === newStatus) return;
+    if (effectiveStatus === newStatus) return;
 
     const prevStatus = value.status;
     setValue((prev) => ({ ...prev, status: newStatus }));
@@ -323,7 +339,11 @@ export function StoryEditor({
         if (!res.ok) throw new Error(data.error || "Failed to update story status");
 
         onFeedbackChange?.(storyId, newStatus);
-        toast.success(`Story status updated to ${getStoryStatusLabel(newStatus)}`);
+        toast.success(
+          `Story status updated to ${
+            newStatus === "review" ? "Review" : getStoryStatusLabel(newStatus)
+          }`
+        );
       } catch (err: any) {
         setValue((prev) => ({ ...prev, status: prevStatus }));
         toast.error(err.message || "Failed to update story status");
@@ -332,6 +352,34 @@ export function StoryEditor({
       }
     }
   };
+
+  const renderTypeSelector = () => (
+    <div className="space-y-1.5">
+      <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+        Story Type
+      </label>
+      <div className="inline-flex flex-wrap rounded-xl p-1 bg-[#F8F9FB] border border-[rgba(15,23,42,0.10)] gap-1">
+        {(["feature", "bug", "improvement"] as StoryType[]).map((t) => {
+          const active = value.story_type === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              disabled={isReadOnly}
+              onClick={() => setValue((prev) => ({ ...prev, story_type: t }))}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                active
+                  ? `${STORY_TYPE_CONFIG[t].badgeClass} border shadow-xs`
+                  : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
+              }`}
+            >
+              {STORY_TYPE_CONFIG[t].label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   const renderStatusSelector = () => (
     <div className="space-y-1.5">
@@ -352,18 +400,18 @@ export function StoryEditor({
           <span className="text-xs text-[#334155]">Read-only status</span>
         </div>
       ) : (
-        <div className="inline-flex rounded-xl p-1 bg-[#F8F9FB] border border-[rgba(15,23,42,0.10)] gap-1">
+        <div className="inline-flex flex-wrap rounded-xl p-1 bg-[#F8F9FB] border border-[rgba(15,23,42,0.10)] gap-1">
           <button
             type="button"
             disabled={savingStatus}
             onClick={() => handleStatusChange("new")}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-              normalizedStatus === "new"
+              effectiveStatus === "new"
                 ? "bg-white text-sky-700 shadow-xs border border-sky-200/80 ring-1 ring-sky-500/10"
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Sparkles size={12} className={normalizedStatus === "new" ? "text-sky-600" : "text-[#64748B]"} />
+            <Sparkles size={12} className={effectiveStatus === "new" ? "text-sky-600" : "text-[#64748B]"} />
             <span>New</span>
           </button>
 
@@ -372,13 +420,27 @@ export function StoryEditor({
             disabled={savingStatus}
             onClick={() => handleStatusChange("active")}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-              normalizedStatus === "active"
+              effectiveStatus === "active"
                 ? "bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] text-[#785312] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1.5px_3px_rgba(120,80,15,0.12)] border border-[#CCA038]/60"
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Clock size={12} className={normalizedStatus === "active" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <Clock size={12} className={effectiveStatus === "active" ? "text-[#CCA038]" : "text-[#64748B]"} />
             <span>Active</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={savingStatus}
+            onClick={() => handleStatusChange("review")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+              effectiveStatus === "review"
+                ? "bg-white text-amber-700 shadow-xs border border-amber-300/60"
+                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
+            }`}
+          >
+            <Clock size={12} className={effectiveStatus === "review" ? "text-amber-500" : "text-[#64748B]"} />
+            <span>Review</span>
           </button>
 
           <button
@@ -386,12 +448,12 @@ export function StoryEditor({
             disabled={savingStatus}
             onClick={() => handleStatusChange("done")}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-              normalizedStatus === "done"
+              effectiveStatus === "done"
                 ? "bg-white text-[#059669] shadow-xs border border-[rgba(5,150,105,0.30)] ring-1 ring-[#059669]/15"
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <CheckCircle2 size={12} className={normalizedStatus === "done" ? "text-[#059669]" : "text-[#64748B]"} />
+            <CheckCircle2 size={12} className={effectiveStatus === "done" ? "text-[#059669]" : "text-[#64748B]"} />
             <span>Done</span>
           </button>
         </div>
@@ -722,13 +784,14 @@ export function StoryEditor({
 
           </div>
           <div className="space-y-5 sm:space-y-6">
-            {/* Story Status Control */}
+            {/* Story Type & Status Control */}
+            {renderTypeSelector()}
             {renderStatusSelector()}
 
-            {/* Epic Assignment */}
+            {/* Module Assignment */}
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                Assigned Epic
+                Assigned Module
               </label>
               <select
                 value={value.epic_id || ""}
@@ -737,7 +800,7 @@ export function StoryEditor({
                 }
                 className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs cursor-pointer"
               >
-                <option value="">No Epic assigned (Uncategorized)</option>
+                <option value="">No Module assigned (Uncategorized)</option>
                 {epics.map((epic) => (
                   <option key={epic.id} value={epic.id}>
                     {epic.name}
@@ -1135,13 +1198,14 @@ export function StoryEditor({
             </div>
           )}
 
-          {/* Story Status Control */}
+          {/* Story Type & Status Control */}
+          {renderTypeSelector()}
           {renderStatusSelector()}
 
-          {/* Epic Assignment */}
+          {/* Module Assignment */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-              Assigned Epic
+              Assigned Module
             </label>
             <select
               value={value.epic_id || ""}
@@ -1150,7 +1214,7 @@ export function StoryEditor({
               }
               className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs cursor-pointer"
             >
-              <option value="">No Epic assigned (Uncategorized)</option>
+              <option value="">No Module assigned (Uncategorized)</option>
               {epics.map((epic) => (
                 <option key={epic.id} value={epic.id}>
                   {epic.name}

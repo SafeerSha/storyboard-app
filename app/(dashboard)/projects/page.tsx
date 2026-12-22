@@ -4,11 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Briefcase,
+  Check,
   Edit3,
   FolderKanban,
   Plus,
   Search,
+  Sparkles,
   Trash2,
+  Users,
 } from "lucide-react";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Button } from "@/components/ui/Button";
@@ -79,6 +82,13 @@ export default function ProjectsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [createOwnerId, setCreateOwnerId] = useState("");
+  const [selectedTeamUserIds, setSelectedTeamUserIds] = useState<string[]>([]);
+  const [initialRequirement, setInitialRequirement] = useState("");
+  const [availableTeamUsers, setAvailableTeamUsers] = useState<
+    Array<{ id: string; name: string; username?: string | null; role?: string }>
+  >([]);
+  const [teamUsersLoaded, setTeamUsersLoaded] = useState(false);
+  const [loadingTeamUsers, setLoadingTeamUsers] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
@@ -122,6 +132,37 @@ export default function ProjectsPage() {
     load();
   }, []);
 
+  async function loadTeamUsersIfNeeded() {
+    if (teamUsersLoaded || loadingTeamUsers) return;
+    setLoadingTeamUsers(true);
+    try {
+      const res = await fetch("/api/users");
+      if (!res.ok) return;
+      const data = await res.json();
+      const users = Array.isArray(data.users) ? data.users : [];
+      const activeTeam = users
+        .filter((u: any) => u.userType === "team_user" && u.status === "active")
+        .map((u: any) => ({
+          id: u.id,
+          name: u.name,
+          username: u.username,
+          role: u.roleDisplay || u.role || "Member",
+        }));
+      setAvailableTeamUsers(activeTeam);
+      setTeamUsersLoaded(true);
+    } catch {
+      // Non-blocking: team assignment can still be done inside the project
+    } finally {
+      setLoadingTeamUsers(false);
+    }
+  }
+
+  function toggleTeamUserSelection(userId: string) {
+    setSelectedTeamUserIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  }
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
@@ -139,10 +180,67 @@ export default function ProjectsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create project");
+
+      const newProjectId: string | undefined = data.project?.id;
+
+      // 1. Assign selected team members in parallel (best-effort, non-blocking)
+      if (newProjectId && selectedTeamUserIds.length > 0) {
+        const memberResults = await Promise.allSettled(
+          selectedTeamUserIds.map((teamUserId) =>
+            fetch(`/api/projects/${newProjectId}/team-members`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ teamUserId }),
+            })
+          )
+        );
+        const anyMemberFailed = memberResults.some(
+          (r) => r.status === "rejected" || (r.status === "fulfilled" && !r.value.ok)
+        );
+        if (anyMemberFailed) {
+          toast.error("Project created, but some team members could not be assigned.");
+        }
+      }
+
+      // 2. Optionally seed initial Epic + AI-generated Stories from raw brief
+      const trimmedReq = initialRequirement.trim();
+      if (newProjectId && trimmedReq) {
+        try {
+          const epicRes = await fetch("/api/epics", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              projectId: newProjectId,
+              name: "Initial Scope",
+              description: "Auto-created from project brief",
+            }),
+          });
+          const epicData = await epicRes.json();
+          if (epicRes.ok && epicData?.id) {
+            const aiRes = await fetch("/api/generate-stories", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                projectId: newProjectId,
+                epicId: epicData.id,
+                requirement: trimmedReq,
+              }),
+            });
+            if (!aiRes.ok) {
+              toast.error("Project created, but AI story generation failed. You can generate inside the workspace.");
+            }
+          }
+        } catch {
+          toast.error("Project created, but AI story generation failed.");
+        }
+      }
+
       await load();
       setName("");
       setDescription("");
       setCreateOwnerId("");
+      setSelectedTeamUserIds([]);
+      setInitialRequirement("");
       setCreateModalOpen(false);
       toast.success("Project created successfully");
     } catch (e) {
@@ -280,6 +378,26 @@ export default function ProjectsPage() {
       <DashboardHeader
         eyebrow="WORKSPACE"
         title="Projects"
+        badge={
+          <div className="hidden lg:flex items-center gap-1.5 ml-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#292142] bg-[#1F1835]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+              <span className="font-bold text-white">{portfolioStats.totalProjects}</span>
+              <span className="text-zinc-400">Projects</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#292142] bg-[#1F1835]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+              <span className="font-bold text-white">{portfolioStats.totalEpics}</span>
+              <span className="text-zinc-400">Epics</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#292142] bg-[#1F1835]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+              <span className="font-bold text-white">{portfolioStats.totalStories}</span>
+              <span className="text-zinc-400">Stories</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#CCA038]/35 bg-[#CCA038]/12 px-2.5 py-1 text-[11px] font-semibold text-[#FDE68A] tabular-nums">
+              <span>{portfolioStats.signedOffPct}%</span>
+              <span className="text-[#E8C97E]/90">Signed Off</span>
+            </span>
+          </div>
+        }
         actions={
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <div className="relative flex-1 sm:w-64">
@@ -293,8 +411,11 @@ export default function ProjectsPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search projects..."
                 aria-label="Search projects"
-                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] pl-9 pr-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCA038] focus:outline-none"
+                className="h-9 w-full rounded-xl border border-[#292142] bg-[#0C0914]/90 pl-9 pr-8 text-xs text-zinc-100 placeholder:text-zinc-500 transition focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/20 focus:outline-none"
               />
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center rounded border border-[#292142] bg-[#151024] px-1.5 py-0.5 text-[10px] font-mono text-zinc-400">
+                /
+              </kbd>
             </div>
             <Button
               variant="primary"
@@ -303,8 +424,11 @@ export default function ProjectsPage() {
               onClick={() => {
                 setName("");
                 setDescription("");
+                setSelectedTeamUserIds([]);
+                setInitialRequirement("");
                 setCreateError("");
                 setCreateModalOpen(true);
+                loadTeamUsersIfNeeded();
               }}
             >
               New project
@@ -313,34 +437,7 @@ export default function ProjectsPage() {
         }
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:px-8 space-y-6">
-        {/* Subtle 4-Pill Portfolio Strip */}
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-zinc-800 bg-[#141417] px-4 py-3.5">
-            <div className="text-xs text-zinc-400">Total Projects</div>
-            <div className="text-xl font-bold text-zinc-50 mt-0.5 tabular-nums">
-              {portfolioStats.totalProjects}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-zinc-800 bg-[#141417] px-4 py-3.5">
-            <div className="text-xs text-zinc-400">Total Epics</div>
-            <div className="text-xl font-bold text-zinc-50 mt-0.5 tabular-nums">
-              {portfolioStats.totalEpics}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-zinc-800 bg-[#141417] px-4 py-3.5">
-            <div className="text-xs text-zinc-400">Defined Stories</div>
-            <div className="text-xl font-bold text-zinc-50 mt-0.5 tabular-nums">
-              {portfolioStats.totalStories}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-[#CCA038]/30 bg-[#141417] px-4 py-3.5">
-            <div className="text-xs text-[#E8C97E]">Signed Off</div>
-            <div className="text-xl font-bold text-[#CCA038] mt-0.5 tabular-nums">
-              {portfolioStats.signedOffPct}%
-            </div>
-          </div>
-        </section>
+      <main className="mx-auto max-w-6xl px-4 py-5 pb-28 sm:px-6 lg:px-8 space-y-5">
 
         {/* Filter + View Bar */}
         <section className="flex flex-wrap items-center justify-between gap-3">
@@ -749,6 +846,69 @@ export default function ProjectsPage() {
               </p>
             </div>
           )}
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <Users size={12} />
+                Assign Team Members (Optional)
+              </label>
+              {selectedTeamUserIds.length > 0 && (
+                <span className="text-[11px] font-medium text-[#E8C97E]">
+                  {selectedTeamUserIds.length} selected
+                </span>
+              )}
+            </div>
+            {loadingTeamUsers ? (
+              <div className="text-xs text-zinc-500 py-2">Loading team members...</div>
+            ) : availableTeamUsers.length === 0 ? (
+              <div className="text-xs text-zinc-500 rounded-xl border border-zinc-800 bg-[#09090B] px-3 py-2.5">
+                No active team members found. You can add them anytime inside the project.
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto rounded-xl border border-zinc-800 bg-[#09090B] p-2.5">
+                {availableTeamUsers.map((tu) => {
+                  const selected = selectedTeamUserIds.includes(tu.id);
+                  return (
+                    <button
+                      key={tu.id}
+                      type="button"
+                      onClick={() => toggleTeamUserSelection(tu.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium border transition cursor-pointer ${
+                        selected
+                          ? "bg-[#CCA038]/20 border-[#CCA038]/60 text-[#E8C97E]"
+                          : "bg-[#141417] border-zinc-800 text-zinc-300 hover:border-zinc-700"
+                      }`}
+                    >
+                      {selected && <Check size={12} className="shrink-0" />}
+                      <span>{tu.name}</span>
+                      {tu.role && (
+                        <span className="text-[10px] text-zinc-500">({tu.role})</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              <Sparkles size={12} className="text-[#CCA038]" />
+              Kickstart Scope with AI (Optional)
+            </label>
+            <Textarea
+              rows={3}
+              maxLength={5000}
+              value={initialRequirement}
+              onChange={(e) => setInitialRequirement(e.target.value)}
+              placeholder="Paste rough requirements or meeting notes here to auto-generate initial stories..."
+              className="w-full rounded-xl border border-zinc-800 bg-[#09090B] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] resize-none"
+            />
+            <p className="mt-1 text-[11px] text-zinc-400">
+              If provided, AI will create an &ldquo;Initial Scope&rdquo; epic and generate stories automatically.
+            </p>
+          </div>
 
           {createError && (
             <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 p-2.5 rounded-lg">

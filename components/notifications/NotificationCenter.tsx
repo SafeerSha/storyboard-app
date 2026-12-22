@@ -14,7 +14,9 @@ export function NotificationCenter() {
 
   const fetchNotifications = async () => {
     try {
-      const res = await fetch("/api/notifications");
+      const res = await fetch("/api/notifications", {
+        headers: { "x-skip-loader": "1" },
+      });
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.notifications || []);
@@ -76,7 +78,10 @@ export function NotificationCenter() {
     try {
       await fetch("/api/notifications", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-skip-loader": "1",
+        },
         body: JSON.stringify({ notificationId: id }),
       });
       setNotifications((prev) =>

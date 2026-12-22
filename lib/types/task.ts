@@ -1,4 +1,4 @@
-export type TaskStatus = "todo" | "in_progress" | "in_review" | "done";
+export type TaskStatus = "todo" | "in_progress" | "blocked" | "in_review" | "done";
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
@@ -56,6 +56,7 @@ export interface Task {
   title: string;
   description: string;
   status: TaskStatus;
+  blocker_reason?: string | null;
   priority: TaskPriority;
   category?: TaskCategory | null;
   due_date?: string | null;
@@ -97,6 +98,8 @@ export function getTaskStatusLabel(status: TaskStatus): string {
       return "To Do";
     case "in_progress":
       return "In Progress";
+    case "blocked":
+      return "Blocked";
     case "in_review":
       return "In Review";
     case "done":

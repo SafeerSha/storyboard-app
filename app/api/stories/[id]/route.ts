@@ -10,11 +10,13 @@ import {
   getStoryReviewers,
   syncFreelancerToTeam,
 } from "@/lib/story-reviewer-auth";
+import { cleanStoryDescription, embedStoryTypeInDescription, extractStoryType } from "@/lib/types";
 
 const patchSchema = z.object({
   epic_id: z.string().uuid().nullable().optional(),
   title: z.string().min(1).max(500).optional(),
   description: z.string().max(10000).optional(),
+  story_type: z.enum(["feature", "bug", "improvement"]).optional(),
   acceptance_criteria: z.array(z.string()).optional(),
   assumptions: z.array(z.string()).optional(),
   clarifications: z.array(z.string()).optional(),
@@ -232,6 +234,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
     const updateData: any = { ...body, updated_at: new Date().toISOString() };
     delete updateData.reviewer_ids;
+    if (updateData.description !== undefined) {
+      updateData.description = cleanStoryDescription(updateData.description);
+    }
 
     // If approved and materially changed, reset status to review
     if (story.status === "approved" && isMaterialChange && !body.status) {
@@ -260,18 +265,38 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       });
     }
 
-    const { data: updated, error } = await admin
+    let { data: updated, error } = await admin
       .from("stories")
       .update(updateData)
       .eq("id", id)
       .select("*")
       .single();
 
+    if (error && (error.code === "42703" || error.message?.includes("story_type"))) {
+      const fallbackUpdate = { ...updateData };
+      const targetType = body.story_type || extractStoryType(story);
+      delete fallbackUpdate.story_type;
+      if (body.story_type !== undefined || body.description !== undefined) {
+        const baseDesc = body.description !== undefined ? body.description : story.description;
+        fallbackUpdate.description = embedStoryTypeInDescription(baseDesc || "", targetType);
+      }
+      const retry = await admin
+        .from("stories")
+        .update(fallbackUpdate)
+        .eq("id", id)
+        .select("*")
+        .single();
+      updated = retry.data;
+      error = retry.error;
+    }
+
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
     const reviewers = await getStoryReviewers(id);
     const enrichedStory = {
       ...updated,
+      story_type: extractStoryType(updated),
+      description: cleanStoryDescription(updated.description),
       reviewer_ids: reviewers.map((r) => r.user_id),
       reviewers,
     };

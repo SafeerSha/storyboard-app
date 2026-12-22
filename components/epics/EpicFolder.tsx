@@ -66,7 +66,7 @@ export function EpicFolder({
   onPriorityChange,
   actions,
   headerExtra,
-  emptyMessage = "No stories in this Epic yet.",
+  emptyMessage = "No stories in this Module yet.",
   emptyAction,
   children,
   isUncategorized = false,
@@ -101,7 +101,7 @@ export function EpicFolder({
     const next = getNextEpicStatus(optimisticStatus);
     setOptimisticStatus(next);
     onStatusCycle?.(next);
-    toast.success("Epic status updated", `${name} moved to ${getEpicStatusLabel(next)}`);
+    toast.success("Module status updated", `${name} moved to ${getEpicStatusLabel(next)}`);
   };
 
   // Story 3 (AC-3.1, AC-3.3): Priority change
@@ -167,7 +167,7 @@ export function EpicFolder({
   return (
     <div
       id={`epic-folder-${id}`}
-      className={`relative rounded-[18px] border transition-all duration-200 focus-within:z-20 hover:z-10 w-full min-w-0 overflow-hidden ${
+      className={`relative flex flex-col h-full rounded-[18px] border transition-all duration-200 focus-within:z-20 hover:z-10 w-full min-w-0 ${
         isUncategorized
           ? "border-amber-200/90 bg-white/95 shadow-[0_4px_24px_rgba(180,120,40,0.08)] backdrop-blur-[16px]"
           : "border-slate-200/90 bg-white/95 shadow-[0_4px_24px_rgba(15,23,42,0.05)] backdrop-blur-[16px]"
@@ -175,13 +175,15 @@ export function EpicFolder({
     >
       {/* Epic Header / Accordion Button */}
       <div
-        className={`border-b rounded-t-[18px] transition-colors ${
+        className={`flex flex-col flex-1 transition-colors ${
+          isExpanded ? "border-b rounded-t-[18px]" : "rounded-[18px]"
+        } ${
           isUncategorized
             ? "border-amber-200/70 bg-amber-50/40"
             : "border-slate-200/70 bg-[#F8F9FB]/95"
-        } p-2.5 sm:p-4`}
+        } p-3 sm:p-4`}
       >
-        <div className="flex items-center justify-between gap-1.5 sm:gap-3 min-w-0">
+        <div className="flex flex-col justify-between flex-1 gap-2.5 min-w-0">
           {/* Clickable Header Button */}
           <button
             type="button"
@@ -191,24 +193,15 @@ export function EpicFolder({
             aria-label={`${isExpanded ? "Collapse" : "Expand"} ${name} folder`}
             className="flex items-center gap-1.5 sm:gap-3 text-left min-w-0 flex-1 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038] rounded-xl py-0.5 sm:py-1 px-1 -ml-1 transition cursor-pointer overflow-hidden"
           >
-            {/* Expand / Collapse Chevron */}
-            <span
-              className={`grid h-6 w-6 sm:h-7 sm:w-7 shrink-0 place-items-center rounded-lg border transition ${
-                isUncategorized
-                  ? "border-amber-200 bg-amber-100/70 text-amber-800 group-hover:bg-amber-100"
-                  : "border-[rgba(15,23,42,0.10)] bg-white text-[#334155] group-hover:text-[#0F172A] group-hover:border-[rgba(204,160,56,0.3)] shadow-2xs"
-              }`}
-            >
-              {isExpanded ? (
-                <ChevronDown size={13} className="sm:w-3.5 sm:h-3.5 transition-transform" />
-              ) : (
-                <ChevronRight size={13} className="sm:w-3.5 sm:h-3.5 transition-transform" />
-              )}
-            </span>
-
             {/* Folder Title + Count + Priority */}
-            <span className="block min-w-0 flex-1 overflow-hidden">
-              <span className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span className="block min-w-0 flex-1">
+              <span
+                className="block text-sm sm:text-base font-semibold text-[#0F172A] tracking-tight leading-snug group-hover:text-[#785312] transition-colors"
+                title={name}
+              >
+                {name}
+              </span>
+              <span className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                 {isUncategorized ? (
                   <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/80 px-1.5 py-0.5 rounded border border-amber-200 shrink-0">
                     <AlertCircle size={10} />
@@ -220,13 +213,6 @@ export function EpicFolder({
                     Epic
                   </span>
                 )}
-
-                <span
-                  className="text-xs sm:text-base font-semibold text-[#0F172A] tracking-tight truncate group-hover:text-[#785312] transition-colors shrink min-w-0"
-                  title={name}
-                >
-                  {name}
-                </span>
 
                 {/* Story Count Badge */}
                 <span
@@ -257,18 +243,13 @@ export function EpicFolder({
                 </span>
               </span>
 
-              {/* Desktop inline description */}
-              {cleanDesc && (
-                <span className="hidden sm:block mt-0.5 text-xs text-[#334155] line-clamp-1 leading-relaxed">
-                  {cleanDesc}
-                </span>
-              )}
+              {/* Description hidden on module tile; shown in slide-over drawer */}
             </span>
           </button>
 
           {/* Action buttons & Top Right Status Indicator Icon */}
           <div
-            className="flex items-center gap-1 sm:gap-1.5 shrink-0"
+            className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 pt-1 border-t border-slate-200/40"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Story 2: Attach Media */}

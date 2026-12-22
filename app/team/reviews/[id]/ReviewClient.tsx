@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { StoryEditor } from "@/components/StoryEditor";
-import type { Story, Epic, StoryLifecycleStatus } from "@/lib/types";
+import type { Story, Epic, StoryStatus } from "@/lib/types";
 import { getStoryStatusLabel } from "@/lib/types";
 import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -26,7 +26,7 @@ export function ReviewClient({ initialStory, epics, teamUser, isReviewer }: Revi
   const [loading, setLoading] = useState(false);
   const [feedbackKey, setFeedbackKey] = useState(0); // For forcing feedback reload
 
-  async function handleStoryStatusChange(storyId: string, newStatus: StoryLifecycleStatus) {
+  async function handleStoryStatusChange(storyId: string, newStatus: StoryStatus) {
     try {
       const res = await fetch(`/api/stories/${storyId}`, {
         method: "PATCH",
@@ -38,7 +38,11 @@ export function ReviewClient({ initialStory, epics, teamUser, isReviewer }: Revi
 
       setStory(data.story);
       setFeedbackKey((k) => k + 1);
-      toast.success(`Story status updated to ${getStoryStatusLabel(newStatus)}`);
+      toast.success(
+        `Story status updated to ${
+          newStatus === "review" ? "Review" : getStoryStatusLabel(newStatus)
+        }`
+      );
     } catch (e: any) {
       toast.error(e.message || "Unable to update story status");
       throw e;
@@ -53,6 +57,7 @@ export function ReviewClient({ initialStory, epics, teamUser, isReviewer }: Revi
         body: JSON.stringify({
           title: updated.title,
           description: updated.description,
+          story_type: updated.story_type,
           acceptance_criteria: updated.acceptance_criteria,
           assumptions: updated.assumptions,
           clarifications: updated.clarifications,

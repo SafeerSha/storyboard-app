@@ -25,11 +25,21 @@ import {
   ChevronRight,
   Bell,
   Loader2,
+  Play,
+  Square,
+  Timer,
+  PictureInPicture2,
 } from "lucide-react";
+import {
+  formatDurationCompact,
+  formatDurationHms,
+  useTimeTracker,
+} from "@/components/time-tracker/TimeTrackerProvider";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { toast } from "@/lib/toast";
+import { normalizeAssigneesResponse, normalizeStoryOptionsResponse } from "@/lib/normalize";
 import type {
   Task,
   TaskNote,
@@ -78,6 +88,62 @@ export function TaskDetailDrawer({
   // Re-assign / Story linking state
   const [assigneeOptions, setAssigneeOptions] = useState<TaskAssigneeOption[]>([]);
   const [storyOptions, setStoryOptions] = useState<Array<{ id: string; title: string }>>([]);
+
+  // Time Tracking state
+  const {
+    activeTimer,
+    elapsedSeconds,
+    busy: timerBusy,
+    canPopOutPiP,
+    startTimer,
+    stopTimer,
+    popOutPiP,
+  } = useTimeTracker();
+  const [totalLoggedSeconds, setTotalLoggedSeconds] = useState(0);
+  const [loggingManual, setLoggingManual] = useState(false);
+
+  const loadTimeLogs = React.useCallback(async () => {
+    if (!taskId) return;
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/time-logs`, {
+        headers: { "x-skip-loader": "1" },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTotalLoggedSeconds(Number(data?.totalSeconds ?? 0));
+      }
+    } catch {
+      // Non-blocking
+    }
+  }, [taskId]);
+
+  useEffect(() => {
+    if (isOpen && taskId) {
+      loadTimeLogs();
+    }
+  }, [isOpen, taskId, loadTimeLogs]);
+
+  const handleManualLog = async (seconds: number) => {
+    if (!taskId) return;
+    setLoggingManual(true);
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/time-logs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-skip-loader": "1" },
+        body: JSON.stringify({ durationSeconds: seconds }),
+      });
+      if (res.ok) {
+        setTotalLoggedSeconds((prev) => prev + seconds);
+        toast.success(`Logged ${formatDurationCompact(seconds)}`);
+      } else {
+        toast.error("Failed to log time");
+      }
+    } catch {
+      toast.error("Failed to log time");
+    } finally {
+      setLoggingManual(false);
+    }
+  };
   const [updatingAssignee, setUpdatingAssignee] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -99,12 +165,12 @@ export function TaskDetailDrawer({
           if (data.task.project_id) {
             fetch(`/api/projects/${data.task.project_id}/assignees`)
               .then((r) => r.json())
-              .then((aData) => setAssigneeOptions(aData.assignees || []))
+              .then((aData) => setAssigneeOptions(normalizeAssigneesResponse(aData)))
               .catch(() => {});
 
             fetch(`/api/projects/${data.task.project_id}/stories/options`)
               .then((r) => r.json())
-              .then((sData) => setStoryOptions(sData.stories || []))
+              .then((sData) => setStoryOptions(normalizeStoryOptionsResponse(sData)))
               .catch(() => {});
           }
         }
@@ -121,6 +187,7 @@ export function TaskDetailDrawer({
   const statusSteps: { id: TaskStatus; label: string }[] = [
     { id: "todo", label: "To Do" },
     { id: "in_progress", label: "In Progress" },
+    { id: "blocked", label: "Blocked" },
     { id: "in_review", label: "In Review" },
     { id: "done", label: "Done" },
   ];
@@ -137,7 +204,7 @@ export function TaskDetailDrawer({
       if (!res.ok) throw new Error(data.error);
 
       setTask((prev) => (prev ? { ...prev, status: newStatus } : null));
-      onTaskUpdated(data.task);
+      onTaskUpdated(data.task ?? data);
       toast.success(`Task status moved to ${getTaskStatusLabel(newStatus)}`);
     } catch (err: any) {
       toast.error(err.message || "Failed to update status");
@@ -417,8 +484,37 @@ export function TaskDetailDrawer({
               </div>
             </div>
 
+            {/* Optional Blocker Reason when status is Blocked */}
+            {task.status === "blocked" && (
+              <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-3 space-y-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                  Blocker Reason (Optional)
+                </label>
+                <input
+                  type="text"
+                  defaultValue={task.blocker_reason ?? (task as any).blockerReason ?? ""}
+                  placeholder="Why is this task blocked? (e.g. Waiting for API spec)"
+                  onBlur={async (e) => {
+                    const reason = e.target.value.trim();
+                    const res = await fetch(`/api/tasks/${task.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ blockerReason: reason || null }),
+                    });
+                    if (res.ok) {
+                      const d = await res.json();
+                      setTask((prev) => (prev ? { ...prev, blocker_reason: reason || null } : null));
+                      onTaskUpdated(d.task ?? d);
+                      toast.success("Blocker reason saved");
+                    }
+                  }}
+                  className="h-9 w-full rounded-lg border border-rose-400/30 bg-[#0C0914] px-3 text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-rose-400"
+                />
+              </div>
+            )}
+
             {/* Quick Meta Controls: Assignee & Story Linking */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#FBFAFD] p-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-4">
               {/* Assignee Box */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
@@ -540,6 +636,94 @@ export function TaskDetailDrawer({
             </div>
 
             {/* Description */}
+            {/* Time Tracker Bar */}
+            {(() => {
+              const isRunningHere = activeTimer?.taskId === task.id;
+              const liveTotal = totalLoggedSeconds + (isRunningHere ? elapsedSeconds : 0);
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#292142] bg-[#151024] p-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#CCA038]/15 text-[#CCA038] border border-[#CCA038]/30">
+                      <Timer size={15} />
+                    </span>
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Time Consumed
+                      </div>
+                      <div className="text-sm font-bold text-white tabular-nums">
+                        {isRunningHere
+                          ? `${formatDurationHms(elapsedSeconds)} (running)`
+                          : formatDurationCompact(liveTotal)}
+                        {isRunningHere && totalLoggedSeconds > 0 && (
+                          <span className="ml-2 text-[11px] font-medium text-zinc-400">
+                            · Total {formatDurationCompact(liveTotal)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isRunningHere ? (
+                      <>
+                        {canPopOutPiP && (
+                          <button
+                            type="button"
+                            onClick={popOutPiP}
+                            title="Pop out floating timer across screen"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#292142] bg-[#1F1835] px-2.5 text-xs font-semibold text-zinc-200 hover:border-[#C084FC]/60 cursor-pointer"
+                          >
+                            <PictureInPicture2 size={13} />
+                            <span>Pop out</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={timerBusy}
+                          onClick={async () => {
+                            await stopTimer();
+                            await loadTimeLogs();
+                          }}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-rose-500/20 border border-rose-400/40 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-500/30 cursor-pointer disabled:opacity-50"
+                        >
+                          <Square size={11} className="fill-current" />
+                          <span>Stop</span>
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={timerBusy}
+                        onClick={() => startTimer(task.id)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#CCA038] px-3 text-xs font-semibold text-[#0C0914] hover:bg-[#D9AC43] cursor-pointer disabled:opacity-50"
+                      >
+                        <Play size={11} className="fill-current" />
+                        <span>Start Timer</span>
+                      </button>
+                    )}
+
+                    <div className="inline-flex items-center rounded-lg border border-[#292142] bg-[#0C0914] p-0.5">
+                      {[
+                        { label: "+15m", secs: 900 },
+                        { label: "+30m", secs: 1800 },
+                        { label: "+1h", secs: 3600 },
+                      ].map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          disabled={loggingManual}
+                          onClick={() => handleManualLog(p.secs)}
+                          className="rounded-md px-2 py-1 text-[11px] font-semibold text-zinc-300 hover:bg-[#1F1835] hover:text-white cursor-pointer disabled:opacity-50"
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {task.description && (
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
@@ -634,11 +818,12 @@ export function TaskDetailDrawer({
 
                   {/* Add Note Form */}
                   <form onSubmit={handleAddNote} className="space-y-2">
-                    <Textarea
+                    <textarea
                       value={newNoteContent}
                       onChange={(e) => setNewNoteContent(e.target.value)}
                       placeholder="Write an internal note or progress update..."
                       rows={2}
+                      className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white p-3 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 resize-none"
                     />
                     <div className="flex justify-end">
                       <Button

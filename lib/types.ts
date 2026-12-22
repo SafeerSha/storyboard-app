@@ -1,5 +1,56 @@
 export type StoryLifecycleStatus = "new" | "active" | "done";
 
+export type StoryType = "feature" | "bug" | "improvement";
+
+export const STORY_TYPE_CONFIG: Record<
+  StoryType,
+  { label: string; badgeClass: string }
+> = {
+  feature: {
+    label: "Feature",
+    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-400/35",
+  },
+  bug: {
+    label: "Bug",
+    badgeClass: "bg-rose-500/15 text-rose-300 border-rose-400/35",
+  },
+  improvement: {
+    label: "Improvement",
+    badgeClass: "bg-violet-500/15 text-violet-300 border-violet-400/35",
+  },
+};
+
+export function normalizeStoryType(type?: string | null): StoryType {
+  const t = (type || "").toLowerCase().trim();
+  if (t === "bug") return "bug";
+  if (t === "improvement" || t === "feature_change" || t === "enhancement") return "improvement";
+  return "feature";
+}
+
+export function extractStoryType(story: { story_type?: string | null; description?: string | null }): StoryType {
+  if (story.story_type) return normalizeStoryType(story.story_type);
+  const match = (story.description || "").match(/<!--type:(feature|bug|improvement)-->/i);
+  if (match) return normalizeStoryType(match[1]);
+  return "feature";
+}
+
+export function cleanStoryDescription(description?: string | null): string {
+  if (!description) return "";
+  return description.replace(/<!--type:(feature|bug|improvement)-->/gi, "").trim();
+}
+
+export function embedStoryTypeInDescription(description: string, storyType: StoryType): string {
+  const cleaned = cleanStoryDescription(description);
+  return cleaned ? `${cleaned}\n<!--type:${storyType}-->` : `<!--type:${storyType}-->`;
+}
+
+export const STORY_QUICK_STATUSES: Array<{ value: StoryStatus; label: string }> = [
+  { value: "new", label: "New" },
+  { value: "active", label: "Active" },
+  { value: "review", label: "Review" },
+  { value: "done", label: "Done" },
+];
+
 export type StoryStatus =
   | "new"
   | "active"
@@ -126,6 +177,7 @@ export type Story = {
   id: string;
   project_id: string;
   epic_id: string | null;
+  story_type?: StoryType | null;
   title: string;
   description: string;
   acceptance_criteria: string[];

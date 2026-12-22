@@ -514,7 +514,7 @@ export function TeamWorkspace({
   }
 
   // Story Inspector Actions
-  async function handleStoryStatusChange(storyId: string, newStatus: StoryLifecycleStatus) {
+  async function handleStoryStatusChange(storyId: string, newStatus: StoryStatus) {
     try {
       const res = await fetch(`/api/stories/${storyId}`, {
         method: "PATCH",
@@ -527,7 +527,11 @@ export function TeamWorkspace({
       setStories((v) => v.map((s) => (s.id === storyId ? data.story : s)));
       setEditingStory((prev: any) => (prev && prev.id === storyId ? data.story : prev));
       loadFeedbackCounts();
-      toast.success(`Story status updated to ${getStoryStatusLabel(newStatus)}`);
+      toast.success(
+        `Story status updated to ${
+          newStatus === "review" ? "Review" : getStoryStatusLabel(newStatus)
+        }`
+      );
     } catch (e: any) {
       toast.error(e.message || "Unable to update story status");
       throw e;
@@ -543,6 +547,7 @@ export function TeamWorkspace({
         body: JSON.stringify({
           title: updated.title,
           description: updated.description,
+          story_type: updated.story_type,
           acceptance_criteria: updated.acceptance_criteria,
           assumptions: updated.assumptions,
           clarifications: updated.clarifications,

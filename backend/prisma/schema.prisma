@@ -136,6 +136,7 @@ model Story {
   assumptions          Json      @default("[]")
   clarifications       Json      @default("[]")
   status               String    @default("new")
+  storyType            String    @default("feature") @map("story_type")
   featureBranch        String?   @map("feature_branch")
   pullRequestUrl       String?   @map("pull_request_url")
   createdById          String?   @map("created_by_id") @db.Uuid
@@ -500,7 +501,8 @@ model Task {
   storyId       String?   @map("story_id") @db.Uuid
   title         String
   description   String    @default("")
-  status        String    @default("todo")   // 'todo' | 'in_progress' | 'in_review' | 'done'
+  status        String    @default("todo")   // 'todo' | 'in_progress' | 'blocked' | 'in_review' | 'done'
+  blockerReason String?   @map("blocker_reason")
   priority      String    @default("medium") // 'low' | 'medium' | 'high' | 'urgent'
   category      String?                      // 'frontend' | 'backend' | 'fullstack' | 'test'
   dueDate       DateTime? @map("due_date") @db.Timestamptz
@@ -519,6 +521,7 @@ model Task {
   story       Story?           @relation(fields: [storyId], references: [id], onDelete: SetNull)
   notes       TaskNote[]
   attachments TaskAttachment[]
+  timeLogs    TaskTimeLog[]
 
   @@index([projectId], map: "idx_tasks_project_id")
   @@index([storyId], map: "idx_tasks_story_id")
@@ -563,6 +566,30 @@ model TaskAttachment {
 
   @@index([taskId], map: "idx_task_attachments_task_id")
   @@map("task_attachments")
+}
+
+model TaskTimeLog {
+  id              String    @id @default(uuid()) @db.Uuid
+  taskId          String    @map("task_id") @db.Uuid
+  projectId       String    @map("project_id") @db.Uuid
+  actorId         String    @map("actor_id") @db.Uuid
+  actorType       String    @default("freelancer") @map("actor_type")
+  actorName       String    @map("actor_name")
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz
+  endedAt         DateTime? @map("ended_at") @db.Timestamptz
+  durationSeconds Int       @default(0) @map("duration_seconds")
+  note            String?
+  isManual        Boolean   @default(false) @map("is_manual")
+  billable        Boolean   @default(true)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId], map: "idx_task_time_logs_task_id")
+  @@index([projectId], map: "idx_task_time_logs_project_id")
+  @@index([actorId, endedAt], map: "idx_task_time_logs_actor_active")
+  @@map("task_time_logs")
 }
 
 model RecurringTask {

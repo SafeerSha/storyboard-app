@@ -1,11 +1,15 @@
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  MaxLength,
+  Min,
 } from 'class-validator';
 
 export class CreateTaskDto {
@@ -24,8 +28,13 @@ export class CreateTaskDto {
   description?: string;
 
   @IsOptional()
-  @IsIn(['todo', 'in_progress', 'in_review', 'done'])
-  status?: 'todo' | 'in_progress' | 'in_review' | 'done';
+  @IsIn(['todo', 'in_progress', 'blocked', 'in_review', 'done'])
+  status?: 'todo' | 'in_progress' | 'blocked' | 'in_review' | 'done';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  blockerReason?: string | null;
 
   @IsOptional()
   @IsIn(['low', 'medium', 'high', 'urgent'])
@@ -52,6 +61,10 @@ export class CreateTaskDto {
   assigneeName?: string;
 
   @IsOptional()
+  @IsString()
+  assigneeEmail?: string;
+
+  @IsOptional()
   @IsArray()
   assignees?: unknown[];
 }
@@ -66,8 +79,13 @@ export class UpdateTaskDto {
   description?: string;
 
   @IsOptional()
-  @IsIn(['todo', 'in_progress', 'in_review', 'done'])
-  status?: 'todo' | 'in_progress' | 'in_review' | 'done';
+  @IsIn(['todo', 'in_progress', 'blocked', 'in_review', 'done'])
+  status?: 'todo' | 'in_progress' | 'blocked' | 'in_review' | 'done';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  blockerReason?: string | null;
 
   @IsOptional()
   @IsIn(['low', 'medium', 'high', 'urgent'])
@@ -91,12 +109,44 @@ export class BatchTasksDto {
   taskIds!: string[];
 
   @IsOptional()
-  @IsIn(['todo', 'in_progress', 'in_review', 'done'])
-  status?: 'todo' | 'in_progress' | 'in_review' | 'done';
+  @IsIn(['todo', 'in_progress', 'blocked', 'in_review', 'done'])
+  status?: 'todo' | 'in_progress' | 'blocked' | 'in_review' | 'done';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  blockerReason?: string | null;
 
   @IsOptional()
   @IsIn(['low', 'medium', 'high', 'urgent'])
   priority?: 'low' | 'medium' | 'high' | 'urgent';
+}
+
+export class StartTimerDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  billable?: boolean;
+}
+
+export class CreateManualTimeLogDto {
+  @IsInt()
+  @Min(60)
+  @Max(86400)
+  durationSeconds!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  billable?: boolean;
 }
 
 export class CreateTaskNoteDto {

@@ -40,7 +40,7 @@ export function DashboardHeader({
   return (
     <header className="w-full sticky top-0 z-20 border-b border-zinc-800 bg-[#141417]/90 backdrop-blur-[20px] transition-colors">
       <div
-        className={`relative w-full mx-auto ${maxWidth} px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4`}
+        className={`relative w-full mx-auto ${maxWidth} px-4 sm:px-8 py-2.5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4`}
       >
         <div className="flex items-start justify-between gap-3 min-w-0 w-full sm:w-auto sm:flex-1 pr-11 sm:pr-0">
           <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
@@ -55,24 +55,26 @@ export function DashboardHeader({
             </button>
 
             <div className="min-w-0 flex-1">
-              {backHref && (
-                <Link
-                  href={backHref}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#334155] hover:text-[#0F172A] transition-colors mb-1 group"
-                >
-                  <ArrowLeft size={13} className="transition-transform group-hover:-translate-x-0.5" />
-                  <span>{backLabel || (backHref === "/projects" ? "Projects" : "Back")}</span>
-                </Link>
-              )}
-
-              {label && (
+              {label && !backHref && (
                 <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-0.5">
                   {label}
                 </p>
               )}
 
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg sm:text-2xl lg:text-[28px] font-semibold tracking-tight text-[#0F172A] leading-tight">
+                {backHref && (
+                  <>
+                    <Link
+                      href={backHref}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#292142] bg-[#1F1835]/70 px-2.5 py-1 text-xs font-medium text-zinc-300 hover:text-white hover:border-[#CCA038]/50 transition-colors group shrink-0"
+                    >
+                      <ArrowLeft size={13} className="transition-transform group-hover:-translate-x-0.5" />
+                      <span>{backLabel || (backHref === "/projects" ? "Projects" : "Back")}</span>
+                    </Link>
+                    <span className="text-zinc-600 text-sm select-none">/</span>
+                  </>
+                )}
+                <h1 className="text-lg sm:text-xl lg:text-2xl font-semibold tracking-tight text-[#0F172A] leading-tight truncate">
                   {title}
                 </h1>
                 {badge && <div className="shrink-0">{badge}</div>}

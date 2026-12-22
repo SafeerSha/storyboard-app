@@ -177,10 +177,10 @@ export function EpicKanbanBoard({
               onDragOver={(e) => handleDragOver(e, col.id)}
               onDragLeave={() => handleDragLeave(col.id)}
               onDrop={(e) => handleDrop(e, col.id)}
-              className={`w-[85vw] max-w-[340px] lg:max-w-none lg:w-auto shrink-0 lg:shrink flex flex-col rounded-[20px] border transition-all duration-200 p-3 sm:p-3.5 h-[480px] sm:h-[500px] snap-center ${
+              className={`w-[85vw] max-w-[340px] lg:max-w-none lg:w-auto shrink-0 lg:shrink flex flex-col rounded-[20px] border transition-all duration-200 p-2 sm:p-2.5 h-[480px] sm:h-[500px] snap-center ${
                 isOver
                   ? "border-[#CCA038] bg-[rgba(204,160,56,0.06)] ring-2 ring-[#CCA038]/30"
-                  : "border-[rgba(15,23,42,0.08)] bg-[#FBFAFD]/85"
+                  : "border-[#292142] bg-[#151024]/70"
               }`}
             >
               {/* Column Header */}
@@ -217,7 +217,7 @@ export function EpicKanbanBoard({
               </p>
 
               {/* Epic Cards Container */}
-              <div className="space-y-3 flex-1 min-h-0 overflow-y-auto pr-1 pb-1 [scrollbar-width:thin] [scrollbar-color:rgba(15,23,42,0.2)_transparent]">
+              <div className="space-y-3 flex-1 min-h-0 overflow-y-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {columnEpics.length > 0 ? (
                   columnEpics.map((epic) => (
                     <EpicKanbanCard

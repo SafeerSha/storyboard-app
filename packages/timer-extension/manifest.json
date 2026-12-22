@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "REQly Task Timer",
+  "version": "1.0.0",
+  "description": "Automatic floating task timer widget and live toolbar badge for REQly.",
+  "permissions": ["alarms", "storage"],
+  "host_permissions": [
+    "http://localhost:3000/*",
+    "https://reqly.xmiravo.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "widget.html",
+    "default_title": "REQly Task Timer"
+  }
+}

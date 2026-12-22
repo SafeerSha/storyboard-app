@@ -13,9 +13,11 @@ import { CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
   BatchTasksDto,
+  CreateManualTimeLogDto,
   CreateTaskAttachmentDto,
   CreateTaskDto,
   CreateTaskNoteDto,
+  StartTimerDto,
   UpdateTaskDto,
 } from './tasks.dto.js';
 import { TasksService } from './tasks.service.js';
@@ -37,6 +39,11 @@ export class TasksController {
   @Post('tasks/batch')
   batch(@Body() dto: BatchTasksDto, @CurrentActor() actor: AuthActor) {
     return this.tasksService.batchUpdate(dto, actor);
+  }
+
+  @Get('tasks/timer/active')
+  getActiveTimer(@CurrentActor() actor: AuthActor) {
+    return this.tasksService.getActiveTimer(actor);
   }
 
   @Post('tasks/ai-suggest')
@@ -114,6 +121,49 @@ export class TasksController {
     @CurrentActor() actor: AuthActor,
   ) {
     return this.tasksService.removeAttachment(id, attachmentId, actor);
+  }
+
+  @Get('tasks/:id/time-logs')
+  listTimeLogs(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.tasksService.listTimeLogs(id, actor);
+  }
+
+  @Post('tasks/:id/timer/start')
+  startTimer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: StartTimerDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.tasksService.startTimer(id, dto, actor);
+  }
+
+  @Post('tasks/:id/timer/stop')
+  stopTimer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.tasksService.stopTimer(id, actor);
+  }
+
+  @Post('tasks/:id/time-logs')
+  addManualTimeLog(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateManualTimeLogDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.tasksService.addManualTimeLog(id, dto, actor);
+  }
+
+  @Delete('tasks/:id/time-logs/:logId')
+  removeTimeLog(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('logId', ParseUUIDPipe) logId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.tasksService.removeTimeLog(id, logId, actor);
   }
 
   @Get('meetings')
