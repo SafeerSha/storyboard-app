@@ -218,6 +218,7 @@ html.obsidian .bg-gray-200 {
 }
 
 html.obsidian .hover\:bg-white:hover,
+html.obsidian [class*="hover:bg-white/"]:hover,
 html.obsidian .hover\:bg-slate-50:hover,
 html.obsidian .hover\:bg-slate-100:hover,
 html.obsidian [class*="hover:bg-slate-100/"]:hover,
