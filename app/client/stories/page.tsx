@@ -222,8 +222,8 @@ export default function ClientAllStoriesPage() {
         <div className="mx-auto max-w-[1720px]">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(204,160,56,0.10)] px-2.5 py-0.5 text-[11px] font-semibold text-[#785312] border border-[rgba(204,160,56,0.18)] mb-2 uppercase tracking-wider">
-                <Layers size={12} className="text-[#CCA038]" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(249,115,22,0.10)] px-2.5 py-0.5 text-[11px] font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.18)] mb-2 uppercase tracking-wider">
+                <Layers size={12} className="text-[#F97316]" />
                 <span>Requirements Directory</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
@@ -236,12 +236,12 @@ export default function ClientAllStoriesPage() {
 
             {/* Total Metric */}
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2.5 rounded-2xl border border-[rgba(204,160,56,0.22)] bg-gradient-to-br from-white/90 to-[#FDFBF7] px-4 py-2.5 shadow-xs">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.14)] text-[#785312]">
+              <div className="flex items-center gap-2.5 rounded-2xl border border-[rgba(249,115,22,0.22)] bg-gradient-to-br from-white/90 to-[#FDFBF7] px-4 py-2.5 shadow-xs">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.14)] text-[#C2410C]">
                   <Layers size={18} />
                 </div>
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#785312]/80">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#C2410C]/80">
                     Total Requirements
                   </div>
                   <div className="text-lg font-bold text-[#0F172A]">
@@ -276,7 +276,7 @@ export default function ClientAllStoriesPage() {
                     updateQueryParams({ search: searchInput });
                   }
                 }}
-                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white/80 pl-10 pr-4 text-sm text-[#0F172A] placeholder-[#A09CAB] backdrop-blur-[12px] transition focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 shadow-sm"
+                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white/80 pl-10 pr-4 text-sm text-[#0F172A] placeholder-[#A09CAB] backdrop-blur-[12px] transition focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20 shadow-sm"
               />
               {searchInput && (
                 <button
@@ -359,7 +359,7 @@ export default function ClientAllStoriesPage() {
 
         {/* Error State */}
         {!loading && error && (
-          <div className="mt-8 rounded-3xl border border-rose-500/30 bg-[#141417] p-8 sm:p-12 text-center shadow-xs">
+          <div className="mt-8 rounded-3xl border border-rose-500/30 bg-[#12100E] p-8 sm:p-12 text-center shadow-xs">
             <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-500/15 text-rose-400">
               <AlertCircle size={28} />
             </div>
@@ -379,7 +379,7 @@ export default function ClientAllStoriesPage() {
             {[1, 2, 3].map((item) => (
               <div
                 key={item}
-                className="h-24 animate-pulse rounded-2xl border border-zinc-800 bg-[#141417]/80"
+                className="h-24 animate-pulse rounded-2xl border border-zinc-800 bg-[#12100E]/80"
               />
             ))}
           </div>
@@ -388,7 +388,7 @@ export default function ClientAllStoriesPage() {
         {/* Empty State */}
         {!loading && !error && stories.length === 0 && (
           <div className="mt-8 rounded-3xl border border-[rgba(15,23,42,0.12)] bg-white/80 p-10 sm:p-16 text-center shadow-xs backdrop-blur-[16px]">
-            <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[rgba(204,160,56,0.12)] text-[#CCA038] shadow-xs">
+            <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[rgba(249,115,22,0.12)] text-[#F97316] shadow-xs">
               <Layers size={32} />
             </div>
             <h3 className="text-xl font-bold text-[#0F172A]">
@@ -475,7 +475,7 @@ export default function ClientAllStoriesPage() {
                 type="button"
                 disabled={pagination.page <= 1}
                 onClick={() => updateQueryParams({ page: pagination.page - 1 })}
-                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(204,160,56,0.08)] hover:border-[#CCA038] transition"
+                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(249,115,22,0.08)] hover:border-[#F97316] transition"
               >
                 <ChevronLeft size={14} />
                 <span>Previous</span>
@@ -489,7 +489,7 @@ export default function ClientAllStoriesPage() {
                 type="button"
                 disabled={pagination.page >= pagination.totalPages}
                 onClick={() => updateQueryParams({ page: pagination.page + 1 })}
-                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(204,160,56,0.08)] hover:border-[#CCA038] transition"
+                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(249,115,22,0.08)] hover:border-[#F97316] transition"
               >
                 <span>Next</span>
                 <ChevronRight size={14} />

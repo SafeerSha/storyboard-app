@@ -12,8 +12,8 @@ export default function Loading() {
 
         /* Logo icon soft glow pulse */
         @keyframes rq-glow-pulse {
-          0%, 100% { box-shadow: 0 0 0 0   rgba(204,160,56,0.00); }
-          50%       { box-shadow: 0 0 0 10px rgba(204,160,56,0.13); }
+          0%, 100% { box-shadow: 0 0 0 0   rgba(249,115,22,0.00); }
+          50%       { box-shadow: 0 0 0 10px rgba(249,115,22,0.13); }
         }
 
         /* Three-dot shimmer wave */
@@ -44,7 +44,7 @@ export default function Loading() {
         .rq-dot {
           width: 5px; height: 5px;
           border-radius: 50%;
-          background: #CCA038;
+          background: #F97316;
           display: inline-block;
           animation: rq-dot-wave 1.4s ease-in-out infinite;
         }
@@ -57,21 +57,21 @@ export default function Loading() {
           position: fixed;
           bottom: 0; left: 0;
           width: 100%; height: 2px;
-          background: rgba(204,160,56,0.12);
+          background: rgba(249,115,22,0.12);
           overflow: hidden;
           z-index: 9999;
         }
         .rq-bar-fill {
           position: absolute;
           top: 0; height: 100%;
-          background: linear-gradient(90deg, transparent, #CCA038, #E2C17C, #CCA038, transparent);
+          background: linear-gradient(90deg, transparent, #F97316, #E2C17C, #F97316, transparent);
           animation: rq-bar-sweep 1.6s ease-in-out infinite;
         }
 
         /* Divider line */
         .rq-divider {
           width: 32px; height: 1px;
-          background: linear-gradient(90deg, transparent, rgba(204,160,56,0.40), transparent);
+          background: linear-gradient(90deg, transparent, rgba(249,115,22,0.40), transparent);
           margin: 0 auto;
         }
       `}</style>
@@ -87,9 +87,9 @@ export default function Loading() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#09090B",
+          background: "#080706",
           backgroundImage:
-            "radial-gradient(ellipse at 20% 15%, rgba(204,160,56,0.12) 0%, transparent 48%), " +
+            "radial-gradient(ellipse at 20% 15%, rgba(249,115,22,0.12) 0%, transparent 48%), " +
             "radial-gradient(ellipse at 80% 85%, rgba(232,201,126,0.07) 0%, transparent 48%)",
           fontFamily:
             '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -117,7 +117,7 @@ export default function Loading() {
                 color: "#F4F4F5",
               }}
             >
-              REQ<span style={{ color: "#CCA038" }}>ly</span>
+              REQ<span style={{ color: "#F97316" }}>ly</span>
             </p>
 
             <div className="rq-3 rq-divider" />
@@ -133,7 +133,7 @@ export default function Loading() {
                 color: "#A1A1AA",
               }}
             >
-              From <span style={{ color: "#CCA038" }}>requirements</span> to <span style={{ color: "#CCA038" }}>delivery</span>
+              From <span style={{ color: "#F97316" }}>requirements</span> to <span style={{ color: "#F97316" }}>delivery</span>
             </p>
           </div>
 

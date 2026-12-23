@@ -148,9 +148,9 @@ export function TaskKanbanBoard({
     {
       id: "in_progress",
       label: "In Progress",
-      dotColor: "bg-[#CCA038]",
-      badgeBg: "bg-[#CCA038]/18 border border-[#CCA038]/35",
-      badgeText: "text-[#E8C97E]",
+      dotColor: "bg-[#F97316]",
+      badgeBg: "bg-[#F97316]/18 border border-[#F97316]/35",
+      badgeText: "text-[#FB923C]",
     },
     {
       id: "in_review",
@@ -202,8 +202,8 @@ export function TaskKanbanBoard({
               onClick={() => scrollToColumn(col.id)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
                 isActive
-                  ? "bg-[#CCA038] text-white shadow-xs"
-                  : "bg-[#141417] text-zinc-300 border border-zinc-800 hover:border-[#CCA038]/40"
+                  ? "bg-[#F97316] text-white shadow-xs"
+                  : "bg-[#12100E] text-zinc-300 border border-zinc-800 hover:border-[#F97316]/40"
               }`}
             >
               <span className={`h-2 w-2 rounded-full ${col.dotColor}`} />
@@ -233,7 +233,7 @@ export function TaskKanbanBoard({
               }}
               className={`w-[85vw] max-w-[340px] md:w-auto shrink-0 md:shrink flex flex-col rounded-2xl border p-3 sm:p-3.5 min-h-[380px] sm:min-h-[450px] snap-center transition-colors ${
                 dragOverColumn === col.id && dragState
-                  ? "border-[#CCA038] bg-[#CCA038]/[0.06] ring-1 ring-[#CCA038]/30"
+                  ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316]/30"
                   : "border-zinc-800 bg-[#111114]"
               }`}
             >
@@ -256,7 +256,7 @@ export function TaskKanbanBoard({
                   type="button"
                   onClick={() => onCreateInStatus(col.id)}
                   title={`Add task to ${col.label}`}
-                  className="rounded-lg p-1 text-zinc-400 hover:text-[#E8C97E] hover:bg-[#CCA038]/12 transition-colors cursor-pointer"
+                  className="rounded-lg p-1 text-zinc-400 hover:text-[#FB923C] hover:bg-[#F97316]/12 transition-colors cursor-pointer"
                 >
                   <Plus size={15} />
                 </button>
@@ -295,13 +295,13 @@ export function TaskKanbanBoard({
                   />
                 ))
               ) : (
-                <div className="py-12 flex flex-col items-center justify-center text-center px-4 rounded-xl border border-dashed border-zinc-800 bg-[#09090B]/60">
+                <div className="py-12 flex flex-col items-center justify-center text-center px-4 rounded-xl border border-dashed border-zinc-800 bg-[#080706]/60">
                   <p className="text-xs text-zinc-400 font-medium">No tasks in {col.label}</p>
                   {onCreateInStatus && (
                     <button
                       type="button"
                       onClick={() => onCreateInStatus(col.id)}
-                      className="mt-2 text-xs font-semibold text-[#CCA038] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="mt-2 text-xs font-semibold text-[#F97316] hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Plus size={12} /> Add task
                     </button>
@@ -327,7 +327,7 @@ export function TaskKanbanBoard({
           <TaskCard
             task={dragState.task}
             showProject={showProject}
-            className="!bg-[#18181B] !border-[#CCA038] shadow-[0_24px_60px_rgba(0,0,0,0.85)] rotate-[1.2deg] scale-[1.02] !opacity-100"
+            className="!bg-[#1A1614] !border-[#F97316] shadow-[0_24px_60px_rgba(0,0,0,0.85)] rotate-[1.2deg] scale-[1.02] !opacity-100"
           />
         </div>
       )}

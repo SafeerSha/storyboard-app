@@ -206,7 +206,7 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
       {/* AI Header */}
       <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-white/60 px-4 py-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#CCA038] text-white shadow-xs shrink-0">
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#F97316] text-white shadow-xs shrink-0">
             <Sparkles size={16} />
           </div>
           <div className="min-w-0">
@@ -241,7 +241,7 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
                     setShowThreadDropdown(false);
                     setNewThreadModal(true);
                   }}
-                  className="text-[#785312] hover:underline font-semibold"
+                  className="text-[#C2410C] hover:underline font-semibold"
                 >
                   + New
                 </button>
@@ -258,7 +258,7 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
                     }}
                     className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-left transition ${
                       t.id === activeThreadId
-                        ? "bg-[rgba(204,160,56,0.09)] font-semibold text-[#785312]"
+                        ? "bg-[rgba(249,115,22,0.09)] font-semibold text-[#C2410C]"
                         : "text-[#0F172A] hover:bg-white"
                     }`}
                   >
@@ -275,12 +275,12 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
       <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-transparent">
         {loadingMessages ? (
           <div className="flex h-full items-center justify-center text-xs text-[#64748B] gap-2">
-            <Loader2 size={16} className="animate-spin text-[#CCA038]" />
+            <Loader2 size={16} className="animate-spin text-[#F97316]" />
             <span>Loading discussion...</span>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex h-full flex-col justify-center items-center text-center p-4">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] text-[#CCA038] mb-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] text-[#F97316] mb-3">
               <Sparkles size={20} />
             </div>
             <h4 className="text-sm font-semibold text-[#0F172A]">
@@ -301,10 +301,10 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
                   type="button"
                   onClick={() => handleSendMessage(prompt)}
                   disabled={sending}
-                  className="flex w-full items-center justify-between rounded-xl border border-[#E2E8F0] bg-white/90 p-2.5 text-xs font-medium text-[#0F172A] hover:border-[#CCA038] hover:text-[#785312] hover:bg-[#F8F9FB] transition group text-left shadow-xs"
+                  className="flex w-full items-center justify-between rounded-xl border border-[#E2E8F0] bg-white/90 p-2.5 text-xs font-medium text-[#0F172A] hover:border-[#F97316] hover:text-[#C2410C] hover:bg-[#F8F9FB] transition group text-left shadow-xs"
                 >
                   <span>{prompt}</span>
-                  <CornerDownLeft size={12} className="text-[#64748B] group-hover:text-[#785312]" />
+                  <CornerDownLeft size={12} className="text-[#64748B] group-hover:text-[#C2410C]" />
                 </button>
               ))}
             </div>
@@ -320,7 +320,7 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
                 }`}
               >
                 {!isUser && (
-                  <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#CCA038] text-white shadow-xs mt-0.5">
+                  <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F97316] text-white shadow-xs mt-0.5">
                     <Sparkles size={13} />
                   </div>
                 )}
@@ -328,7 +328,7 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
                 <div
                   className={`max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed ${
                     isUser
-                      ? "bg-[#CCA038] text-white rounded-br-sm shadow-xs"
+                      ? "bg-[#F97316] text-white rounded-br-sm shadow-xs"
                       : "bg-white border border-[#E2E8F0] text-[#0F172A] rounded-bl-sm shadow-xs"
                   }`}
                 >
@@ -351,11 +351,11 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
         {/* Thinking Indicator */}
         {sending && (
           <div className="flex gap-3 text-xs items-start">
-            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#CCA038] text-white shadow-xs mt-0.5 animate-pulse">
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F97316] text-white shadow-xs mt-0.5 animate-pulse">
               <Sparkles size={13} />
             </div>
             <div className="rounded-2xl border border-[#E2E8F0] bg-white px-4 py-2.5 shadow-xs text-[#334155] flex items-center gap-2">
-              <Loader2 size={13} className="animate-spin text-[#CCA038]" />
+              <Loader2 size={13} className="animate-spin text-[#F97316]" />
               <span className="text-xs">Reqly AI is analyzing your idea...</span>
             </div>
           </div>
@@ -396,7 +396,7 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
             onChange={(e) => setInputPrompt(e.target.value)}
             placeholder="Ask anything about this idea..."
             disabled={sending}
-            className="h-10 flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8F9FB] px-3.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] outline-none transition focus:bg-white focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+            className="h-10 flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8F9FB] px-3.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] outline-none transition focus:bg-white focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
           />
           <Button
             type="submit"
@@ -424,7 +424,7 @@ export function InboxAiWorkspace({ item }: InboxAiWorkspaceProps) {
               placeholder="e.g. Competitor Research"
               value={newThreadTitle}
               onChange={(e) => setNewThreadTitle(e.target.value)}
-              className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs sm:text-sm text-[#0F172A] outline-none focus:border-[#CCA038]"
+              className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs sm:text-sm text-[#0F172A] outline-none focus:border-[#F97316]"
             />
             <div className="flex justify-end gap-2 pt-2">
               <Button

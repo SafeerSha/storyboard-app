@@ -367,14 +367,14 @@ export function FreelancerSidebar({
   const navItemClass = (active: boolean) =>
     `relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-all font-medium ${
       active
-        ? "bg-gradient-to-r from-[#F59E0B]/18 via-[#C084FC]/10 to-transparent border border-[#F59E0B]/35 text-[#FDE68A] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[#F59E0B] before:shadow-[0_0_8px_rgba(245,158,11,0.8)]"
-        : "text-zinc-300 hover:bg-[#1F1835]/80 hover:text-zinc-50 border border-transparent"
+        ? "bg-gradient-to-r from-[#F97316]/20 via-[#EA580C]/10 to-transparent border border-[#F97316]/40 text-[#FDBA74] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-r-full before:bg-[#F97316] before:shadow-[0_0_8px_rgba(249,115,22,0.8)]"
+        : "text-stone-300 hover:bg-[#1A1614]/85 hover:text-white border border-transparent"
     }`;
 
   const renderDesktopNav = () => (
     <div className="flex h-full flex-col bg-transparent">
       {/* Brand Header with Ambient Aura */}
-      <div className="flex h-[76px] items-center border-b border-[#292142] px-5 bg-[radial-gradient(ellipse_at_top_left,rgba(192,132,252,0.16),rgba(245,158,11,0.08)_50%,transparent_75%)]">
+      <div className="flex h-[76px] items-center border-b border-[#26211D] px-5 bg-[radial-gradient(ellipse_at_top_left,rgba(249,115,22,0.16),rgba(249,115,22,0.08)_50%,transparent_75%)]">
         <Link
           href="/"
           className="flex items-center group focus-visible:outline-none"
@@ -398,14 +398,14 @@ export function FreelancerSidebar({
             <Link href="/" className={navItemClass(isOverviewActive)}>
               <LayoutDashboard
                 size={16}
-                className={isOverviewActive ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]" : "text-zinc-400"}
+                className={isOverviewActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
               />
               <span>Overview</span>
             </Link>
             <Link href="/projects" className={navItemClass(isProjectsActive)}>
               <FolderKanban
                 size={16}
-                className={isProjectsActive ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]" : "text-zinc-400"}
+                className={isProjectsActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
               />
               <span>Projects</span>
             </Link>
@@ -413,7 +413,7 @@ export function FreelancerSidebar({
             <Link href="/tasks" className={navItemClass(isTasksActive)}>
               <CheckSquare
                 size={16}
-                className={isTasksActive ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]" : "text-zinc-400"}
+                className={isTasksActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
               />
               <span>Tasks</span>
             </Link>
@@ -421,7 +421,7 @@ export function FreelancerSidebar({
             <Link href="/meetings" className={navItemClass(isMeetingsActive)}>
               <Calendar
                 size={16}
-                className={isMeetingsActive ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]" : "text-zinc-400"}
+                className={isMeetingsActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
               />
               <span>Meetings</span>
             </Link>
@@ -435,13 +435,13 @@ export function FreelancerSidebar({
                   size={16}
                   className={
                     isInboxActive
-                      ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]"
-                      : "text-zinc-400 group-hover:text-[#CCA038]"
+                      ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]"
+                      : "text-zinc-400 group-hover:text-[#F97316]"
                   }
                 />
                 <span className="truncate">Project Inbox</span>
               </div>
-              <span className="rounded bg-[#CCA038]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#E8C97E] border border-[#CCA038]/30">
+              <span className="rounded bg-[#F97316]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#FB923C] border border-[#F97316]/30">
                 Ideas
               </span>
             </Link>
@@ -449,13 +449,13 @@ export function FreelancerSidebar({
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent("storyboard:open-copilot"))}
-              className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-all text-[#F3E8FF] bg-gradient-to-r from-[#C084FC]/15 via-[#1F1835]/90 to-[#F59E0B]/12 hover:from-[#C084FC]/25 hover:to-[#F59E0B]/20 border border-[#C084FC]/35 hover:border-[#C084FC]/60 shadow-[0_0_16px_rgba(192,132,252,0.12)] font-medium group cursor-pointer"
+              className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-all text-[#FED7AA] bg-gradient-to-r from-[#F97316]/15 via-[#1A1614]/90 to-[#EA580C]/10 hover:from-[#F97316]/25 hover:to-[#EA580C]/20 border border-[#F97316]/35 hover:border-[#F97316]/60 shadow-[0_0_16px_rgba(249,115,22,0.12)] font-medium group cursor-pointer"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <BotMessageSquare size={16} className="text-[#C084FC] group-hover:scale-110 transition-transform" />
+                <BotMessageSquare size={16} className="text-[#FB923C] group-hover:scale-110 transition-transform" />
                 <span className="truncate">AI Copilot</span>
               </div>
-              <span className="rounded bg-[#0C0914] px-1.5 py-0.5 text-[10px] font-mono text-[#E9D5FF] font-semibold border border-[#C084FC]/30">
+              <span className="rounded bg-[#080706] px-1.5 py-0.5 text-[10px] font-mono text-[#FED7AA] font-semibold border border-[#FB923C]/30">
                 Ctrl+J
               </span>
             </button>
@@ -471,21 +471,21 @@ export function FreelancerSidebar({
             <Link href="/remunerations" className={navItemClass(isRemunerationsActive)}>
               <Receipt
                 size={16}
-                className={isRemunerationsActive ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]" : "text-zinc-400"}
+                className={isRemunerationsActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
               />
               <span>Remunerations</span>
             </Link>
             <Link href="/clients" className={navItemClass(isClientsActive)}>
               <Users
                 size={16}
-                className={isClientsActive ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]" : "text-zinc-400"}
+                className={isClientsActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
               />
               <span>Clients</span>
             </Link>
             <Link href="/users" className={navItemClass(isUsersActive)}>
               <ShieldCheck
                 size={16}
-                className={isUsersActive ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]" : "text-zinc-400"}
+                className={isUsersActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
               />
               <span>Users</span>
             </Link>
@@ -496,7 +496,7 @@ export function FreelancerSidebar({
               <Settings
                 size={16}
                 className={
-                  isSettingsActive && !isUsersActive ? "text-[#F59E0B] drop-shadow-[0_0_6px_rgba(245,158,11,0.55)]" : "text-zinc-400"
+                  isSettingsActive && !isUsersActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"
                 }
               />
               <span>Settings</span>
@@ -506,24 +506,24 @@ export function FreelancerSidebar({
       </div>
 
       {/* User Profile Pill & Popover Menu */}
-      <div className="relative border-t border-[#292142] p-3 space-y-2" ref={menuRef}>
+      <div className="relative border-t border-[#26211D] p-3 space-y-2" ref={menuRef}>
         {/* Theme Mode Toggle */}
         <button
           type="button"
           onClick={toggleTheme}
           title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
           aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-          className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 hover:text-zinc-50 bg-[#1F1835] hover:bg-[#CCA038]/12 border border-[#292142] hover:border-[#CCA038]/40 transition-all cursor-pointer group"
+          className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 hover:text-zinc-50 bg-[#1A1614] hover:bg-[#F97316]/12 border border-[#26211D] hover:border-[#F97316]/40 transition-all cursor-pointer group"
         >
           <div className="flex items-center gap-2 min-w-0">
             {theme === "dark" ? (
-              <Sun size={15} className="text-[#F59E0B] shrink-0" />
+              <Sun size={15} className="text-[#F97316] shrink-0" />
             ) : (
               <Moon size={15} className="text-[#7C3AED] shrink-0" />
             )}
             <span className="truncate">{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
           </div>
-          <span className="text-[10px] font-bold text-zinc-400 group-hover:text-[#E8C97E] uppercase tracking-wider shrink-0">
+          <span className="text-[10px] font-bold text-zinc-400 group-hover:text-[#FB923C] uppercase tracking-wider shrink-0">
             {theme === "dark" ? "Dark" : "Light"}
           </span>
         </button>
@@ -534,18 +534,18 @@ export function FreelancerSidebar({
           onClick={toggleDesktopNavMode}
           title="Switch to macOS Bottom Dock"
           aria-label="Switch to macOS Bottom Dock"
-          className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 hover:text-zinc-50 bg-[#1F1835] hover:bg-[#CCA038]/12 border border-[#292142] hover:border-[#CCA038]/40 transition-all cursor-pointer group"
+          className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-300 hover:text-zinc-50 bg-[#1A1614] hover:bg-[#F97316]/12 border border-[#26211D] hover:border-[#F97316]/40 transition-all cursor-pointer group"
         >
           <div className="flex items-center gap-2 min-w-0">
-            <PanelBottom size={15} className="text-zinc-400 group-hover:text-[#CCA038] transition-colors shrink-0" />
+            <PanelBottom size={15} className="text-zinc-400 group-hover:text-[#F97316] transition-colors shrink-0" />
             <span className="truncate">Dock Layout</span>
           </div>
-          <span className="text-[10px] font-bold text-zinc-400 group-hover:text-[#E8C97E] uppercase tracking-wider shrink-0">Switch</span>
+          <span className="text-[10px] font-bold text-zinc-400 group-hover:text-[#FB923C] uppercase tracking-wider shrink-0">Switch</span>
         </button>
 
         {showUserMenu && (
-          <div className="absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-xl border border-[#292142] bg-[#1F1835]/98 backdrop-blur-[20px] p-1 shadow-[0_15px_40px_rgba(0,0,0,0.7)] animate-in fade-in zoom-in-95 duration-100">
-            <div className="border-b border-[#292142] px-3 py-2">
+          <div className="absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-xl border border-[#26211D] bg-[#1A1614]/98 backdrop-blur-[20px] p-1 shadow-[0_15px_40px_rgba(0,0,0,0.7)] animate-in fade-in zoom-in-95 duration-100">
+            <div className="border-b border-[#26211D] px-3 py-2">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                 Signed in as
               </p>
@@ -567,11 +567,11 @@ export function FreelancerSidebar({
         <button
           type="button"
           onClick={() => setShowUserMenu((prev) => !prev)}
-          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-[#1F1835] cursor-pointer"
+          className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-[#1A1614] cursor-pointer"
         >
-          <div className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FBBF24] to-[#D97706] text-[11px] font-semibold text-[#0C0914] shadow-[0_0_10px_rgba(245,158,11,0.3)]">
+          <div className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FB923C] to-[#EA580C] text-[11px] font-semibold text-white shadow-[0_0_10px_rgba(249,115,22,0.35)]">
             {userInitials}
-            <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#151024] shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
+            <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#12100E] shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium text-zinc-100">{userName}</p>
@@ -614,7 +614,7 @@ export function FreelancerSidebar({
 
       {/* Desktop Persistent Sidebar (when sidebar mode selected) */}
       {desktopNavMode === "sidebar" && (
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-[#292142] bg-gradient-to-b from-[#1F1835]/85 via-[#151024]/95 to-[#0C0914]/98 backdrop-blur-[20px] md:flex md:flex-col after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-gradient-to-b after:from-[#C084FC]/35 after:via-[#F59E0B]/20 after:to-transparent">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-[#26211D] bg-gradient-to-b from-[#171310]/95 via-[#12100E]/98 to-[#080706] backdrop-blur-[20px] md:flex md:flex-col after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-gradient-to-b after:from-[#F97316]/30 after:via-[#EA580C]/15 after:to-transparent">
           {renderDesktopNav()}
         </aside>
       )}

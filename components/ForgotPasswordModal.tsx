@@ -142,7 +142,7 @@ export function ForgotPasswordModal({
                     if (error) setError("");
                   }}
                   placeholder="name@company.com"
-                  className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-3.5 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] disabled:opacity-60"
+                  className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-3.5 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] disabled:opacity-60"
                 />
               </div>
             </div>
@@ -166,7 +166,7 @@ export function ForgotPasswordModal({
         ) : (
           /* AC-1.3: Generic confirmation state */
           <div className="flex flex-col items-center text-center py-2 space-y-4">
-            <div className="grid h-14 w-14 place-items-center rounded-full bg-[rgba(204,160,56,0.12)] text-[#785312] border border-[rgba(204,160,56,0.25)]">
+            <div className="grid h-14 w-14 place-items-center rounded-full bg-[rgba(249,115,22,0.12)] text-[#C2410C] border border-[rgba(249,115,22,0.25)]">
               <CheckCircle2 size={30} />
             </div>
 
@@ -192,7 +192,7 @@ export function ForgotPasswordModal({
                   type="button"
                   disabled={loading}
                   onClick={() => handleSendResetLink()}
-                  className="inline-flex items-center gap-1 font-medium text-[#CCA038] hover:underline disabled:opacity-50"
+                  className="inline-flex items-center gap-1 font-medium text-[#F97316] hover:underline disabled:opacity-50"
                 >
                   <RefreshCw size={12} />
                   Resend reset link

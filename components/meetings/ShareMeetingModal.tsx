@@ -197,11 +197,11 @@ export function ShareMeetingModal({
             onClick={() => setActiveTab("email")}
             className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               activeTab === "email"
-                ? "bg-white text-[#785312] shadow-2xs font-bold"
+                ? "bg-white text-[#C2410C] shadow-2xs font-bold"
                 : "text-[#334155] hover:text-[#0F172A]"
             }`}
           >
-            <Mail size={13} className="text-[#785312]" />
+            <Mail size={13} className="text-[#C2410C]" />
             <span>Email</span>
           </button>
 
@@ -231,7 +231,7 @@ export function ShareMeetingModal({
                 placeholder="e.g. +91 9876543210 (Leave blank to choose in WhatsApp)"
                 value={recipientPhone}
                 onChange={(e) => setRecipientPhone(e.target.value)}
-                className="w-full rounded-xl border border-[rgba(15,23,42,0.15)] bg-white px-3.5 py-2 text-xs sm:text-sm text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#CCA038]"
+                className="w-full rounded-xl border border-[rgba(15,23,42,0.15)] bg-white px-3.5 py-2 text-xs sm:text-sm text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#F97316]"
               />
               <p className="mt-1 text-[11px] text-[#64748B]">
                 WhatsApp will open with the invitation pre-filled. You can review the message before sending.
@@ -309,7 +309,7 @@ export function ShareMeetingModal({
                       handleAddEmail(customEmailInput);
                     }
                   }}
-                  className="flex-1 rounded-xl border border-[rgba(15,23,42,0.15)] bg-white px-3 py-1.5 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038]"
+                  className="flex-1 rounded-xl border border-[rgba(15,23,42,0.15)] bg-white px-3 py-1.5 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316]"
                 />
                 <Button
                   variant="secondary"
@@ -339,7 +339,7 @@ export function ShareMeetingModal({
                           onClick={() => (isAdded ? handleRemoveEmail(emailCandidate) : handleAddEmail(emailCandidate))}
                           className={`text-[11px] px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
                             isAdded
-                              ? "bg-amber-50 text-[#785312] border-amber-200"
+                              ? "bg-amber-50 text-[#C2410C] border-amber-200"
                               : "bg-white text-[#334155] border-[rgba(15,23,42,0.1)] hover:bg-[#F8F9FB]"
                           }`}
                         >

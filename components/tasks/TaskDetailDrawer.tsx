@@ -38,6 +38,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { toast } from "@/lib/toast";
 import { normalizeAssigneesResponse, normalizeStoryOptionsResponse } from "@/lib/normalize";
 import type {
@@ -387,7 +388,7 @@ export function TaskDetailDrawer({
       return <ImageIcon size={18} className="text-indigo-500" />;
     if (fileType.includes("sheet") || fileType.includes("csv") || fileType.includes("excel"))
       return <FileSpreadsheet size={18} className="text-emerald-500" />;
-    return <FileText size={18} className="text-[#785312]" />;
+    return <FileText size={18} className="text-[#C2410C]" />;
   };
 
   return (
@@ -446,7 +447,7 @@ export function TaskDetailDrawer({
         {/* Content Body */}
         {loading ? (
           <div className="flex-1 flex items-center justify-center p-8 text-[#64748B]">
-            <Loader2 size={24} className="animate-spin text-[#CCA038]" />
+            <Loader2 size={24} className="animate-spin text-[#F97316]" />
           </div>
         ) : task ? (
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5 sm:space-y-6">
@@ -468,7 +469,7 @@ export function TaskDetailDrawer({
                       onClick={() => handleStatusChange(step.id)}
                       className={`flex items-center justify-center p-2.5 rounded-xl border text-xs font-semibold transition-all ${
                         isActive
-                          ? "border-[#CCA038] bg-[rgba(204,160,56,0.12)] text-[#785312] shadow-xs"
+                          ? "border-[#F97316] bg-[rgba(249,115,22,0.12)] text-[#C2410C] shadow-xs"
                           : isPast
                           ? "border-emerald-200 bg-emerald-50/60 text-emerald-700"
                           : "border-[rgba(15,23,42,0.08)] bg-white text-[#334155] hover:border-zinc-300"
@@ -508,7 +509,7 @@ export function TaskDetailDrawer({
                       toast.success("Blocker reason saved");
                     }
                   }}
-                  className="h-9 w-full rounded-lg border border-rose-400/30 bg-[#0C0914] px-3 text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-rose-400"
+                  className="h-9 w-full rounded-lg border border-rose-400/30 bg-[#080706] px-3 text-xs text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-rose-400"
                 />
               </div>
             )}
@@ -519,18 +520,18 @@ export function TaskDetailDrawer({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold text-[#0F172A] uppercase tracking-wider flex items-center gap-1.5">
-                    <User size={13} className="text-[#785312]" />
+                    <User size={13} className="text-[#C2410C]" />
                     Assignee
                   </label>
                   {updatingAssignee && (
-                    <Loader2 size={12} className="animate-spin text-[#CCA038]" />
+                    <Loader2 size={12} className="animate-spin text-[#F97316]" />
                   )}
                 </div>
                 <select
                   value={task.assignee_id || ""}
                   onChange={(e) => handleAssigneeChange(e.target.value)}
                   disabled={updatingAssignee}
-                  className="w-full rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#CCA038] focus:outline-none"
+                  className="w-full rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#F97316] focus:outline-none"
                 >
                   <option value="">Unassigned</option>
                   {assigneeOptions.map((a, idx) => (
@@ -547,7 +548,7 @@ export function TaskDetailDrawer({
                         key={a.id}
                         className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white border border-[rgba(15,23,42,0.12)] text-xs text-[#0F172A] font-medium shadow-2xs"
                       >
-                        <span className="h-4 w-4 rounded-full bg-[#CCA038]/20 text-[#785312] text-[9px] font-bold grid place-items-center">
+                        <span className="h-4 w-4 rounded-full bg-[#F97316]/20 text-[#C2410C] text-[9px] font-bold grid place-items-center">
                           {a.name?.[0]?.toUpperCase() || "U"}
                         </span>
                         <span>{a.name}</span>
@@ -569,30 +570,39 @@ export function TaskDetailDrawer({
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-bold text-[#0F172A] uppercase tracking-wider flex items-center gap-1.5">
-                    <BookOpen size={13} className="text-[#785312]" />
+                    <BookOpen size={13} className="text-[#C2410C]" />
                     Linked Story
                   </label>
                   {task.story_id && (
                     <Link
                       href={`/project/${task.project_id}?storyId=${task.story_id}`}
-                      className="text-[11px] text-[#785312] hover:underline flex items-center gap-0.5"
+                      className="text-[11px] text-[#C2410C] hover:underline flex items-center gap-0.5"
                     >
                       View Story <ExternalLink size={10} />
                     </Link>
                   )}
                 </div>
-                <select
+                <SearchableSelect
                   value={task.story_id || ""}
-                  onChange={(e) => handleStoryChange(e.target.value)}
-                  className="w-full rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#CCA038] focus:outline-none"
-                >
-                  <option value="">No Story (Standalone Task)</option>
-                  {storyOptions.map((s, idx) => (
-                    <option key={`${s.id}-${idx}`} value={s.id}>
-                      Story: {s.title}
-                    </option>
-                  ))}
-                </select>
+                  onChange={handleStoryChange}
+                  searchable={true}
+                  placeholder="No Story (Standalone Task)"
+                  searchPlaceholder="Search stories..."
+                  ariaLabel="Linked Story"
+                  className="w-full"
+                  menuWidthClass="w-full min-w-[280px]"
+                  align="right"
+                  triggerClassName="group w-full flex items-center justify-between gap-2 rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:border-[#F97316]/60 focus:border-[#F97316] focus:outline-none cursor-pointer"
+                  options={[
+                    { value: "", label: "No Story (Standalone Task)" },
+                    ...Array.from(
+                      new Map(storyOptions.map((s) => [s.id, s])).values()
+                    ).map((s) => ({
+                      value: s.id,
+                      label: `Story: ${s.title}`,
+                    })),
+                  ]}
+                />
                 <p className="mt-1 text-[11px] text-[#64748B]">
                   {task.story_id ? "Linked to active story" : "Click to link to a story"}
                 </p>
@@ -618,7 +628,7 @@ export function TaskDetailDrawer({
 
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-[#0F172A]">Priority:</span>
-                <span className="capitalize font-bold text-[#785312]">
+                <span className="capitalize font-bold text-[#C2410C]">
                   {getTaskPriorityLabel(task.priority)}
                 </span>
               </div>
@@ -641,9 +651,9 @@ export function TaskDetailDrawer({
               const isRunningHere = activeTimer?.taskId === task.id;
               const liveTotal = totalLoggedSeconds + (isRunningHere ? elapsedSeconds : 0);
               return (
-                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#292142] bg-[#151024] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#26211D] bg-[#12100E] p-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#CCA038]/15 text-[#CCA038] border border-[#CCA038]/30">
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#F97316]/15 text-[#F97316] border border-[#F97316]/30">
                       <Timer size={15} />
                     </span>
                     <div>
@@ -653,10 +663,10 @@ export function TaskDetailDrawer({
                       <div className="text-sm font-bold text-white tabular-nums">
                         {isRunningHere
                           ? `${formatDurationHms(elapsedSeconds)} (running)`
-                          : formatDurationCompact(liveTotal)}
+                          : formatDurationHms(liveTotal)}
                         {isRunningHere && totalLoggedSeconds > 0 && (
                           <span className="ml-2 text-[11px] font-medium text-zinc-400">
-                            · Total {formatDurationCompact(liveTotal)}
+                            · Total {formatDurationHms(liveTotal)}
                           </span>
                         )}
                       </div>
@@ -671,7 +681,7 @@ export function TaskDetailDrawer({
                             type="button"
                             onClick={popOutPiP}
                             title="Pop out floating timer across screen"
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#292142] bg-[#1F1835] px-2.5 text-xs font-semibold text-zinc-200 hover:border-[#C084FC]/60 cursor-pointer"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#26211D] bg-[#1A1614] px-2.5 text-xs font-semibold text-zinc-200 hover:border-[#FB923C]/60 cursor-pointer"
                           >
                             <PictureInPicture2 size={13} />
                             <span>Pop out</span>
@@ -695,14 +705,14 @@ export function TaskDetailDrawer({
                         type="button"
                         disabled={timerBusy}
                         onClick={() => startTimer(task.id)}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#CCA038] px-3 text-xs font-semibold text-[#0C0914] hover:bg-[#D9AC43] cursor-pointer disabled:opacity-50"
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#F97316] px-3 text-xs font-semibold text-[#080706] hover:bg-[#FB923C] cursor-pointer disabled:opacity-50"
                       >
                         <Play size={11} className="fill-current" />
                         <span>Start Timer</span>
                       </button>
                     )}
 
-                    <div className="inline-flex items-center rounded-lg border border-[#292142] bg-[#0C0914] p-0.5">
+                    <div className="inline-flex items-center rounded-lg border border-[#26211D] bg-[#080706] p-0.5">
                       {[
                         { label: "+15m", secs: 900 },
                         { label: "+30m", secs: 1800 },
@@ -713,7 +723,7 @@ export function TaskDetailDrawer({
                           type="button"
                           disabled={loggingManual}
                           onClick={() => handleManualLog(p.secs)}
-                          className="rounded-md px-2 py-1 text-[11px] font-semibold text-zinc-300 hover:bg-[#1F1835] hover:text-white cursor-pointer disabled:opacity-50"
+                          className="rounded-md px-2 py-1 text-[11px] font-semibold text-zinc-300 hover:bg-[#1A1614] hover:text-white cursor-pointer disabled:opacity-50"
                         >
                           {p.label}
                         </button>
@@ -743,7 +753,7 @@ export function TaskDetailDrawer({
                   onClick={() => setActiveTab("notes")}
                   className={`pb-2 text-xs font-bold transition-colors relative ${
                     activeTab === "notes"
-                      ? "text-[#785312]"
+                      ? "text-[#C2410C]"
                       : "text-[#334155] hover:text-[#0F172A]"
                   }`}
                 >
@@ -752,7 +762,7 @@ export function TaskDetailDrawer({
                     Notes ({notes.length})
                   </span>
                   {activeTab === "notes" && (
-                    <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#CCA038]" />
+                    <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#F97316]" />
                   )}
                 </button>
 
@@ -761,7 +771,7 @@ export function TaskDetailDrawer({
                   onClick={() => setActiveTab("attachments")}
                   className={`pb-2 text-xs font-bold transition-colors relative ${
                     activeTab === "attachments"
-                      ? "text-[#785312]"
+                      ? "text-[#C2410C]"
                       : "text-[#334155] hover:text-[#0F172A]"
                   }`}
                 >
@@ -770,7 +780,7 @@ export function TaskDetailDrawer({
                     Attachments ({attachments.length})
                   </span>
                   {activeTab === "attachments" && (
-                    <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#CCA038]" />
+                    <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#F97316]" />
                   )}
                 </button>
               </div>
@@ -823,7 +833,7 @@ export function TaskDetailDrawer({
                       onChange={(e) => setNewNoteContent(e.target.value)}
                       placeholder="Write an internal note or progress update..."
                       rows={2}
-                      className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white p-3 text-sm text-[#0F172A] focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 resize-none"
+                      className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white p-3 text-sm text-[#0F172A] focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20 resize-none"
                     />
                     <div className="flex justify-end">
                       <Button
@@ -846,7 +856,7 @@ export function TaskDetailDrawer({
                   {/* Upload Dropzone */}
                   <div
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed border-[rgba(204,160,56,0.3)] bg-[rgba(204,160,56,0.03)] hover:bg-[rgba(204,160,56,0.06)] transition-colors cursor-pointer text-center"
+                    className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed border-[rgba(249,115,22,0.3)] bg-[rgba(249,115,22,0.03)] hover:bg-[rgba(249,115,22,0.06)] transition-colors cursor-pointer text-center"
                   >
                     <input
                       ref={fileInputRef}
@@ -856,13 +866,13 @@ export function TaskDetailDrawer({
                       disabled={uploadingFile}
                     />
                     {uploadingFile ? (
-                      <div className="flex items-center gap-2 text-xs text-[#785312] font-semibold">
-                        <Loader2 size={16} className="animate-spin text-[#CCA038]" />
+                      <div className="flex items-center gap-2 text-xs text-[#C2410C] font-semibold">
+                        <Loader2 size={16} className="animate-spin text-[#F97316]" />
                         Uploading file...
                       </div>
                     ) : (
                       <>
-                        <Upload size={20} className="text-[#CCA038] mb-1.5" />
+                        <Upload size={20} className="text-[#F97316] mb-1.5" />
                         <span className="text-xs font-bold text-[#0F172A]">
                           Click to upload an attachment
                         </span>
@@ -879,7 +889,7 @@ export function TaskDetailDrawer({
                       attachments.map((att) => (
                         <div
                           key={att.id}
-                          className="flex items-center justify-between p-3 rounded-xl border border-[rgba(15,23,42,0.08)] bg-white hover:border-[#CCA038]/30 transition-colors"
+                          className="flex items-center justify-between p-3 rounded-xl border border-[rgba(15,23,42,0.08)] bg-white hover:border-[#F97316]/30 transition-colors"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="h-8 w-8 rounded-lg bg-zinc-100 grid place-items-center shrink-0">
@@ -901,7 +911,7 @@ export function TaskDetailDrawer({
                               target="_blank"
                               rel="noreferrer"
                               download={att.name}
-                              className="rounded-lg p-1.5 text-[#334155] hover:text-[#785312] hover:bg-[rgba(204,160,56,0.08)] transition-colors"
+                              className="rounded-lg p-1.5 text-[#334155] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition-colors"
                               title="Download"
                             >
                               <Download size={14} />

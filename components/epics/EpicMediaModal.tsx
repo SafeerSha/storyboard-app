@@ -52,7 +52,7 @@ export function EpicMediaModal({
       <div className="space-y-4">
         {/* Epic Info Header */}
         <div className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-3 flex items-center gap-2.5">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(204,160,56,0.12)] text-[#785312] shrink-0">
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(249,115,22,0.12)] text-[#C2410C] shrink-0">
             <Layers size={16} />
           </div>
           <div className="min-w-0 flex-1">

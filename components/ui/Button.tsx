@@ -40,19 +40,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles: Record<ButtonVariant, string> = {
       primary:
-        "relative overflow-hidden bg-[#CCA038] text-[#0C0914] hover:bg-[#D9AC43] active:bg-[#B88E2E] active:translate-y-[0.5px] border border-[#B88E2E] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(12,9,20,0.32),0_2px_6px_rgba(0,0,0,0.4)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(12,9,20,0.35),0_4px_14px_rgba(204,160,56,0.3)] active:shadow-[inset_0_2px_4px_rgba(12,9,20,0.45)] font-semibold focus-visible:outline-[#CCA038] before:pointer-events-none before:absolute before:inset-0 before:bg-gradient-to-r before:from-transparent before:via-white/40 before:to-transparent before:animate-[button-shine_3.2s_ease-in-out_infinite]",
+        "relative overflow-hidden bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white hover:brightness-110 active:translate-y-[0.5px] border border-[#FB923C]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_20px_rgba(234,88,12,0.34)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_26px_rgba(249,115,22,0.45)] font-semibold focus-visible:outline-[#F97316] before:pointer-events-none before:absolute before:inset-0 before:bg-gradient-to-r before:from-transparent before:via-white/25 before:to-transparent before:animate-[button-shine_3.2s_ease-in-out_infinite]",
       secondary:
-        "bg-gradient-to-b from-[#1F1835] to-[#151024] text-white border border-[#292142] hover:border-[#C084FC]/50 hover:bg-[#251D3D] active:scale-[0.99] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_2px_8px_rgba(6,3,15,0.5)] focus-visible:outline-[#C084FC]",
+        "bg-gradient-to-b from-[#1A1614] to-[#12100E] text-white border border-[#26211D] hover:border-[#F97316]/45 hover:bg-[#211C18] active:scale-[0.99] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_2px_8px_rgba(0,0,0,0.45)] focus-visible:outline-[#F97316]",
       outline:
-        "bg-transparent text-white border border-[#292142] hover:bg-[#1F1835]/70 hover:border-[#C084FC]/50 hover:text-white focus-visible:outline-[#C084FC]",
+        "bg-transparent text-white border border-[#26211D] hover:bg-[#1A1614]/80 hover:border-[#F97316]/45 hover:text-white focus-visible:outline-[#F97316]",
       ghost:
-        "bg-transparent text-[#F8FAFC] hover:bg-[#1F1835]/60 hover:text-white focus-visible:outline-[#C084FC]",
+        "bg-transparent text-[#E7E5E4] hover:bg-[#1A1614]/70 hover:text-white focus-visible:outline-[#F97316]",
       danger:
         "bg-rose-500/15 text-rose-300 border border-rose-400/30 hover:bg-rose-500/25 focus-visible:outline-[#E11D48]",
       "danger-solid":
         "bg-gradient-to-b from-[#E83B61] to-[#D01944] text-white hover:brightness-105 active:translate-y-[0.5px] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_1.5px_3px_rgba(200,20,50,0.25)] border border-[#BE123C] focus-visible:outline-[#E11D48]",
       brand:
-        "relative overflow-hidden bg-[#CCA038] text-[#0C0914] hover:bg-[#D9AC43] active:bg-[#B88E2E] active:translate-y-[0.5px] border border-[#B88E2E] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),inset_0_-2px_0_rgba(12,9,20,0.32),0_2px_6px_rgba(0,0,0,0.4)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-2px_0_rgba(12,9,20,0.35),0_4px_14px_rgba(204,160,56,0.3)] active:shadow-[inset_0_2px_4px_rgba(12,9,20,0.45)] font-semibold focus-visible:outline-[#CCA038] before:pointer-events-none before:absolute before:inset-0 before:bg-gradient-to-r before:from-transparent before:via-white/40 before:to-transparent before:animate-[button-shine_3.2s_ease-in-out_infinite]",
+        "relative overflow-hidden bg-gradient-to-r from-[#F97316] to-[#EA580C] text-white hover:brightness-110 active:translate-y-[0.5px] border border-[#FB923C]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_20px_rgba(234,88,12,0.34)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_26px_rgba(249,115,22,0.45)] font-semibold focus-visible:outline-[#F97316] before:pointer-events-none before:absolute before:inset-0 before:bg-gradient-to-r before:from-transparent before:via-white/25 before:to-transparent before:animate-[button-shine_3.2s_ease-in-out_infinite]",
     };
 
     const sizeStyles: Record<ButtonSize, string> = {

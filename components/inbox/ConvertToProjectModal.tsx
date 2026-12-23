@@ -84,8 +84,8 @@ export function ConvertToProjectModal({
   return (
     <Modal isOpen={open} onClose={onClose} title="Convert Idea to Project" maxWidth="md">
       <form onSubmit={handleConvert} className="space-y-4">
-        <div className="rounded-xl border border-[rgba(204,160,56,0.15)] bg-[rgba(204,160,56,0.06)] p-3.5 text-xs text-[#0F172A] flex items-start gap-3">
-          <FolderKanban size={18} className="text-[#CCA038] shrink-0 mt-0.5" />
+        <div className="rounded-xl border border-[rgba(249,115,22,0.15)] bg-[rgba(249,115,22,0.06)] p-3.5 text-xs text-[#0F172A] flex items-start gap-3">
+          <FolderKanban size={18} className="text-[#F97316] shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">Formalizing Idea</p>
             <p className="mt-0.5 text-[#334155] leading-relaxed">
@@ -109,7 +109,7 @@ export function ConvertToProjectModal({
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-10 w-full rounded-xl border border-[#E2E6EF] bg-white px-3.5 text-sm font-medium text-[#111827] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+            className="h-10 w-full rounded-xl border border-[#E2E6EF] bg-white px-3.5 text-sm font-medium text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
           />
         </div>
 
@@ -121,7 +121,7 @@ export function ConvertToProjectModal({
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded-xl border border-[#E2E6EF] bg-white p-3 text-sm text-[#111827] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] resize-none"
+            className="w-full rounded-xl border border-[#E2E6EF] bg-white p-3 text-sm text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] resize-none"
           />
         </div>
 

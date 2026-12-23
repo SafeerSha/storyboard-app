@@ -332,7 +332,7 @@ export function EpicFeedbackThread({
                           ? "bg-emerald-50/50 border-emerald-100"
                           : isClient
                             ? "bg-white border-zinc-200/80 shadow-2xs"
-                            : "bg-[rgba(204,160,56,0.06)] border-[rgba(204,160,56,0.15)]"
+                            : "bg-[rgba(249,115,22,0.06)] border-[rgba(249,115,22,0.15)]"
                           } group`}
                       >
                         <div className="flex items-center justify-between text-xs mb-1">
@@ -349,7 +349,7 @@ export function EpicFeedbackThread({
                                   ? "bg-emerald-100 text-emerald-800"
                                   : msg.author_type === "admin"
                                     ? "bg-purple-100 text-purple-800"
-                                    : "bg-[rgba(204,160,56,0.12)] text-[#785312]"
+                                    : "bg-[rgba(249,115,22,0.12)] text-[#C2410C]"
                                   }`}
                               >
                                 {isTeamUser
@@ -376,7 +376,7 @@ export function EpicFeedbackThread({
                                     setEditingMessageId(msg.id);
                                     setEditContent(msg.body);
                                   }}
-                                  className="text-zinc-400 hover:text-[#CCA038] transition"
+                                  className="text-zinc-400 hover:text-[#F97316] transition"
                                 >
                                   <Edit2 size={13} />
                                 </button>
@@ -397,7 +397,7 @@ export function EpicFeedbackThread({
                             <Textarea
                               value={editContent}
                               onChange={(e) => setEditContent(e.target.value)}
-                              className="w-full text-xs min-h-[60px] rounded-lg border border-zinc-200 bg-white p-2 outline-none focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+                              className="w-full text-xs min-h-[60px] rounded-lg border border-zinc-200 bg-white p-2 outline-none focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
                               autoFocus
                             />
                             <div className="flex items-center gap-2 mt-2 justify-end">
@@ -458,7 +458,7 @@ export function EpicFeedbackThread({
                         }}
                         placeholder="Write a reply..."
                         containerClassName="flex-1 min-w-0"
-                        className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 outline-none focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+                        className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 outline-none focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
                         disabled={loading}
                       />
                       <button
@@ -481,9 +481,9 @@ export function EpicFeedbackThread({
 
       {/* Always Visible Input for New Thread */}
       {!isReadOnly && (
-        <div className="rounded-xl border border-[rgba(204,160,56,0.2)] bg-white p-3 shadow-xs space-y-2.5">
+        <div className="rounded-xl border border-[rgba(249,115,22,0.2)] bg-white p-3 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#785312]">
+            <span className="text-xs font-semibold text-[#C2410C]">
               {pointNumber !== undefined
                 ? `${sectionType === "acceptance_criteria"
                   ? "Criterion"
@@ -505,7 +505,7 @@ export function EpicFeedbackThread({
                 ? "Describe what should be adjusted or clarified..."
                 : "Add a discussion note or feedback item..."
             }
-            className="w-full rounded-lg border border-zinc-200 p-2.5 text-xs sm:text-sm text-zinc-900 outline-none focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] resize-none"
+            className="w-full rounded-lg border border-zinc-200 p-2.5 text-xs sm:text-sm text-zinc-900 outline-none focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] resize-none"
           />
 
           <div className="flex items-center justify-end gap-2">

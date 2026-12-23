@@ -254,7 +254,7 @@ export function MediaUploadZone({
                   <Film size={14} />
                 </div>
               ) : (
-                <div className="grid h-7 w-7 place-items-center rounded-lg bg-[rgba(204,160,56,0.12)] text-[#785312] border border-[rgba(204,160,56,0.25)] shrink-0">
+                <div className="grid h-7 w-7 place-items-center rounded-lg bg-[rgba(249,115,22,0.12)] text-[#C2410C] border border-[rgba(249,115,22,0.25)] shrink-0">
                   <FileImage size={14} />
                 </div>
               )}
@@ -274,7 +274,7 @@ export function MediaUploadZone({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 title="Replace file"
-                className="rounded-lg p-1.5 text-[#334155] hover:text-[#785312] hover:bg-[rgba(204,160,56,0.08)] transition text-xs font-medium"
+                className="rounded-lg p-1.5 text-[#334155] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition text-xs font-medium"
               >
                 Replace
               </button>
@@ -317,8 +317,8 @@ export function MediaUploadZone({
           onClick={() => !uploading && fileInputRef.current?.click()}
           className={`relative rounded-2xl border-2 border-dashed p-6 text-center cursor-pointer transition-all duration-200 ${
             isDragging
-              ? "border-[#CCA038] bg-[rgba(204,160,56,0.06)] scale-[0.99]"
-              : "border-[rgba(15,23,42,0.15)] bg-white/70 hover:border-[#CCA038]/60 hover:bg-[rgba(204,160,56,0.02)]"
+              ? "border-[#F97316] bg-[rgba(249,115,22,0.06)] scale-[0.99]"
+              : "border-[rgba(15,23,42,0.15)] bg-white/70 hover:border-[#F97316]/60 hover:bg-[rgba(249,115,22,0.02)]"
           } ${uploading ? "pointer-events-none opacity-60" : ""}`}
         >
           <input
@@ -334,12 +334,12 @@ export function MediaUploadZone({
             <div
               className={`grid h-12 w-12 place-items-center rounded-2xl transition-transform ${
                 isDragging
-                  ? "bg-[#CCA038] text-white scale-110 shadow-md"
-                  : "bg-[rgba(204,160,56,0.1)] text-[#785312]"
+                  ? "bg-[#F97316] text-white scale-110 shadow-md"
+                  : "bg-[rgba(249,115,22,0.1)] text-[#C2410C]"
               }`}
             >
               {uploading ? (
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#CCA038] border-t-transparent" />
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#F97316] border-t-transparent" />
               ) : (
                 <UploadCloud size={24} />
               )}
@@ -360,7 +360,7 @@ export function MediaUploadZone({
 
             <div className="pt-1 flex items-center gap-2 text-[10px] font-semibold text-[#64748B]">
               <span className="inline-flex items-center gap-1">
-                <FileImage size={11} className="text-[#CCA038]" />
+                <FileImage size={11} className="text-[#F97316]" />
                 Images up to {maxImageMb}MB
               </span>
               <span>•</span>

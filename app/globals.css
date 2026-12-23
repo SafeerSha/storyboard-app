@@ -4,25 +4,25 @@
 
 :root {
   color-scheme: dark;
-  --background: #0C0914;
-  --surface: #151024;
-  --surface-elevated: #1F1835;
-  --lavender: #1F1835;
+  --background: #080706;
+  --surface: #12100E;
+  --surface-elevated: #1A1614;
+  --lavender: #1A1614;
   --rose: rgba(244, 63, 94, 0.14);
   --blue: rgba(56, 189, 248, 0.14);
-  --champagne: rgba(245, 158, 11, 0.14);
-  --primary: #F59E0B;
-  --primary-hover: #FBBF24;
-  --primary-light: #FDE68A;
-  --primary-dark: #D97706;
-  --primary-tint: rgba(245, 158, 11, 0.14);
-  --primary-focus: rgba(245, 158, 11, 0.24);
-  --ai-accent: #C084FC;
-  --ai-tint: rgba(192, 132, 252, 0.14);
+  --champagne: rgba(249, 115, 22, 0.14);
+  --primary: #F97316;
+  --primary-hover: #FB923C;
+  --primary-light: #FDBA74;
+  --primary-dark: #EA580C;
+  --primary-tint: rgba(249, 115, 22, 0.14);
+  --primary-focus: rgba(249, 115, 22, 0.24);
+  --ai-accent: #FB923C;
+  --ai-tint: rgba(249, 115, 22, 0.14);
   --text-primary: #FFFFFF;
-  --text-secondary: #F8FAFC;
-  --text-muted: #CBD5E1;
-  --border: #292142;
+  --text-secondary: #E7E5E4;
+  --text-muted: #A8A29E;
+  --border: #26211D;
 }
 
 * {
@@ -43,7 +43,8 @@ body {
   min-width: 320px;
   max-width: 100vw;
   overflow-x: hidden;
-  background-color: #0C0914;
+  background-color: #080706;
+  background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(234, 88, 12, 0.08), transparent 65%);
   color: #FFFFFF;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   letter-spacing: -0.011em;
@@ -56,13 +57,13 @@ button, input, textarea, select {
 }
 
 ::selection {
-  background: rgba(192, 132, 252, 0.28);
-  color: #F5F3FF;
+  background: rgba(249, 115, 22, 0.28);
+  color: #FFF7ED;
 }
 
 /* Accessible focus visible rings */
 :focus-visible {
-  outline: 2px solid #F59E0B;
+  outline: 2px solid #F97316;
   outline-offset: 2px;
 }
 
@@ -79,7 +80,7 @@ button, input, textarea, select {
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(192, 132, 252, 0.45);
+  background: rgba(249, 115, 22, 0.45);
 }
 
 @keyframes button-shine {
@@ -99,25 +100,25 @@ textarea.auto-grow-field {
   max-height: none !important;
 }
 
-/* Midnight Synth Surface & Accent Utilities */
+/* Carbon & Ember Surface & Accent Utilities */
 .gold-3d-surface {
-  background: linear-gradient(180deg, #1F1835 0%, #151024 100%);
-  border: 1px solid rgba(192, 132, 252, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 24px rgba(6, 3, 15, 0.65);
+  background: linear-gradient(180deg, #1A1614 0%, #12100E 100%);
+  border: 1px solid rgba(249, 115, 22, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.65);
 }
 
 .gold-3d-badge {
-  background: linear-gradient(180deg, rgba(192, 132, 252, 0.20) 0%, rgba(126, 34, 206, 0.14) 100%);
-  border: 1px solid rgba(192, 132, 252, 0.38);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 3px rgba(6, 3, 15, 0.4);
-  color: #E9D5FF;
+  background: linear-gradient(180deg, rgba(249, 115, 22, 0.18) 0%, rgba(234, 88, 12, 0.12) 100%);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 3px rgba(0, 0, 0, 0.4);
+  color: #FDBA74;
 }
 
 .gold-3d-button {
-  background: linear-gradient(180deg, #FBBF24 0%, #F59E0B 55%, #D97706 100%);
-  border: 1px solid #F59E0B;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1.5px 0 rgba(60, 30, 5, 0.28), 0 4px 14px rgba(245, 158, 11, 0.28);
-  color: #0C0914;
+  background: linear-gradient(180deg, #FB923C 0%, #F97316 55%, #EA580C 100%);
+  border: 1px solid #EA580C;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1.5px 0 rgba(67, 20, 7, 0.35), 0 4px 16px rgba(234, 88, 12, 0.35);
+  color: #FFFFFF;
 }
 
 /* ============================================================================
@@ -130,17 +131,17 @@ html.obsidian body {
   color-scheme: dark;
 }
 
-/* Light page/card backgrounds -> Midnight Synth Velvet Plum surfaces */
+/* Light page/card backgrounds -> Carbon & Ember surfaces */
 html.obsidian .bg-white,
 html.obsidian .bg-\[\#141417\] {
-  background-color: #151024;
+  background-color: #12100E;
 }
 
 html.obsidian [class^="bg-white/"],
 html.obsidian [class*=" bg-white/"],
 html.obsidian [class^="bg-[#141417]/"],
 html.obsidian [class*=" bg-[#141417]/"] {
-  background-color: rgba(21, 16, 36, 0.94);
+  background-color: rgba(18, 16, 14, 0.94);
 }
 
 html.obsidian .bg-\[\#09090B\],
@@ -153,7 +154,7 @@ html.obsidian .bg-\[\#F8F9FB\],
 html.obsidian .bg-\[\#F9FAFB\],
 html.obsidian .bg-\[\#FEF9EE\],
 html.obsidian .bg-\[\#FDFBF7\] {
-  background-color: #0C0914;
+  background-color: #080706;
 }
 
 html.obsidian .bg-\[\#18181B\],
@@ -168,7 +169,7 @@ html.obsidian [class*=" bg-[#E3F4ED]/"],
 html.obsidian .bg-\[\#F8E4D7\],
 html.obsidian [class^="bg-[#F8E4D7]/"],
 html.obsidian [class*=" bg-[#F8E4D7]/"] {
-  background-color: #1F1835;
+  background-color: #1A1614;
 }
 
 html.obsidian [class*="bg-\[rgba\(250,249,252"] {
@@ -193,7 +194,7 @@ html.obsidian [class*=" bg-zinc-50/"],
 html.obsidian .bg-gray-50,
 html.obsidian [class^="bg-gray-50/"],
 html.obsidian [class*=" bg-gray-50/"] {
-  background-color: #1F1835;
+  background-color: #1A1614;
 }
 
 html.obsidian .bg-slate-100,
@@ -204,7 +205,7 @@ html.obsidian [class^="bg-zinc-100/"],
 html.obsidian [class*=" bg-zinc-100/"],
 html.obsidian .bg-neutral-100,
 html.obsidian .bg-gray-100 {
-  background-color: #251D3D;
+  background-color: #211C18;
 }
 
 html.obsidian .bg-slate-200,
@@ -214,7 +215,7 @@ html.obsidian .bg-zinc-200,
 html.obsidian [class^="bg-zinc-200/"],
 html.obsidian [class*=" bg-zinc-200/"],
 html.obsidian .bg-gray-200 {
-  background-color: #292142;
+  background-color: #26211D;
 }
 
 html.obsidian .hover\:bg-white:hover,
@@ -326,7 +327,7 @@ html.obsidian .group:hover .group-hover\:text-\[\#785312\] {
   color: #F3D999;
 }
 
-/* Light borders & dividers -> Midnight Synth plum borders */
+/* Light borders & dividers -> Carbon & Ember borders */
 html.obsidian [class*="border-\[rgba\(15,23,42"],
 html.obsidian .border-slate-200,
 html.obsidian [class*="border-slate-200/"],
@@ -338,7 +339,7 @@ html.obsidian .border-zinc-300,
 html.obsidian [class*="border-zinc-300/"],
 html.obsidian .border-zinc-800,
 html.obsidian .border-gray-200 {
-  border-color: #292142;
+  border-color: #26211D;
 }
 
 html.obsidian [class*="divide-\[rgba\(15,23,42"] > :not([hidden]) ~ :not([hidden]),
@@ -478,44 +479,50 @@ html.obsidian .border-purple-200 {
 html.obsidian input:not([type="checkbox"]):not([type="radio"]),
 html.obsidian textarea,
 html.obsidian select {
-  background-color: #0C0914;
+  background-color: #080706;
   color: #FFFFFF;
-  border-color: #292142;
+  border-color: #26211D;
 }
 
 html.obsidian input::placeholder,
 html.obsidian textarea::placeholder {
-  color: #CBD5E1;
+  color: #A8A29E;
 }
 
 /* ============================================================================
    App-Wide Light Theme Adaptation
-   Maps dark Midnight Synth / Obsidian classes to crisp, high-contrast Light UI
+   Maps Carbon & Ember / Obsidian classes to crisp Warm Stone & Ember Light UI
    ============================================================================ */
 
 html.light {
   color-scheme: light;
-  --background: #F1F5F9;
+  --background: #FAF9F7;
   --surface: #FFFFFF;
-  --surface-elevated: #F8FAFC;
-  --text-primary: #000000;
-  --text-secondary: #000000;
-  --text-muted: #1F2937;
-  --border: #CBD5E1;
+  --surface-elevated: #F5F3EF;
+  --primary: #EA580C;
+  --primary-hover: #C2410C;
+  --text-primary: #18181B;
+  --text-secondary: #27272A;
+  --text-muted: #57534E;
+  --border: #E7E2DA;
 }
 
 html.light body {
-  background-color: #F1F5F9;
-  color: #000000;
+  background-color: #FAF9F7;
+  background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(234, 88, 12, 0.05), transparent 65%);
+  color: #18181B;
 }
 
+html.light .bg-\[\#080706\],
+html.light [class^="bg-[#080706]/"],
+html.light [class*=" bg-[#080706]/"],
 html.light .bg-\[\#0C0914\],
 html.light [class^="bg-[#0C0914]/"],
 html.light [class*=" bg-[#0C0914]/"],
 html.light .bg-\[\#09090B\],
 html.light [class^="bg-[#09090B]/"],
 html.light [class*=" bg-[#09090B]/"] {
-  background-color: #F1F5F9 !important;
+  background-color: #FAF9F7 !important;
 }
 
 html.light .bg-\[\#F8F9FB\],
@@ -538,6 +545,12 @@ html.light [id^="epic-folder-"]:hover {
   box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08) !important;
 }
 
+html.light .bg-\[\#12100E\],
+html.light [class^="bg-[#12100E]/"],
+html.light [class*=" bg-[#12100E]/"],
+html.light .bg-\[\#0E0C0A\],
+html.light [class^="bg-[#0E0C0A]/"],
+html.light [class*=" bg-[#0E0C0A]/"],
 html.light .bg-\[\#151024\],
 html.light [class^="bg-[#151024]/"],
 html.light [class*=" bg-[#151024]/"],
@@ -550,13 +563,16 @@ html.light [class*=" bg-[#111114]/"] {
   background-color: #FFFFFF !important;
 }
 
+html.light .bg-\[\#1A1614\],
+html.light [class^="bg-[#1A1614]/"],
+html.light [class*=" bg-[#1A1614]/"],
 html.light .bg-\[\#1F1835\],
 html.light [class^="bg-[#1F1835]/"],
 html.light [class*=" bg-[#1F1835]/"],
 html.light .bg-\[\#18181B\],
 html.light [class^="bg-[#18181B]/"],
 html.light [class*=" bg-[#18181B]/"] {
-  background-color: #F1F5F9 !important;
+  background-color: #F5F3EF !important;
 }
 
 html.light aside.bg-gradient-to-b {
@@ -571,37 +587,44 @@ html.light aside [class*="via-[#1F1835]"] {
   box-shadow: 0 1px 3px rgba(147, 51, 234, 0.08) !important;
 }
 
+html.light aside [class*="from-[#F97316]/18"],
 html.light aside [class*="from-[#F59E0B]/18"] {
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16) 0%, rgba(245, 158, 11, 0.04) 100%) !important;
-  border-color: rgba(204, 160, 56, 0.45) !important;
-  color: #785312 !important;
+  background: linear-gradient(90deg, rgba(249, 115, 22, 0.16) 0%, rgba(249, 115, 22, 0.04) 100%) !important;
+  border-color: rgba(234, 88, 12, 0.4) !important;
+  color: #C2410C !important;
 }
 
-html.light aside a:hover:not([class*="from-[#F59E0B]/18"]) {
-  background-color: #F1F5F9 !important;
-  color: #0F172A !important;
+html.light aside a:hover:not([class*="from-[#F59E0B]/18"]):not([class*="from-[#F97316]/18"]) {
+  background-color: #F5F3EF !important;
+  color: #18181B !important;
 }
 
+html.light [class*="from-[#1A1614]"],
+html.light [class*="from-[#12100E]"],
+html.light [class*="from-[#080706]"],
 html.light [class*="from-[#1F1835]"],
 html.light [class*="from-[#151024]"],
 html.light [class*="from-[#0C0914]"] {
   background-image: none !important;
   background-color: #FFFFFF !important;
-  color: #0F172A !important;
-  border-color: #CBD5E1 !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+  color: #18181B !important;
+  border-color: #E7E2DA !important;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05) !important;
 }
 
+html.light [class*="from-[#1A1614]"]:hover,
+html.light [class*="from-[#12100E]"]:hover,
 html.light [class*="from-[#1F1835]"]:hover,
 html.light [class*="from-[#151024]"]:hover {
-  background-color: #F8FAFC !important;
-  border-color: #94A3B8 !important;
+  background-color: #FAF9F7 !important;
+  border-color: #D6D0C4 !important;
 }
 
+html.light .border-\[\#26211D\],
 html.light .border-\[\#292142\],
 html.light .border-zinc-800,
 html.light .border-zinc-700 {
-  border-color: #E2E8F0 !important;
+  border-color: #E7E2DA !important;
 }
 
 html.light .text-white,
@@ -624,29 +647,36 @@ html.light .text-\[\#64748B\] {
   color: #1F2937 !important;
 }
 
+html.light .text-\[\#FDBA74\],
+html.light .text-\[\#FB923C\],
+html.light .text-\[\#FED7AA\],
 html.light .text-\[\#FDE68A\],
 html.light .text-\[\#E8C97E\],
 html.light .text-\[\#F3E8FF\],
 html.light .text-\[\#E9D5FF\] {
-  color: #785312 !important;
+  color: #C2410C !important;
 }
 
+html.light button.bg-\[\#F97316\],
+html.light .bg-\[\#F97316\],
+html.light button.bg-\[\#EA580C\],
+html.light .bg-\[\#EA580C\],
 html.light button.bg-\[\#CCA038\],
 html.light .bg-\[\#CCA038\] {
-  color: #0C0914 !important;
+  color: #FFFFFF !important;
 }
 
 html.light input:not([type="checkbox"]):not([type="radio"]),
 html.light textarea,
 html.light select {
   background-color: #FFFFFF !important;
-  color: #0F172A !important;
-  border-color: #CBD5E1 !important;
+  color: #18181B !important;
+  border-color: #E7E2DA !important;
 }
 
 html.light input::placeholder,
 html.light textarea::placeholder {
-  color: #94A3B8 !important;
+  color: #A8A29E !important;
 }
 
 /* Freeze individual CSS transitions during View Transition snapshot capture */

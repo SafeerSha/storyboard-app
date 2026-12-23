@@ -187,14 +187,14 @@ export function SearchableSelect({
         aria-label={ariaLabel}
         className={
           triggerClassName ||
-          `group flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-[#141417] hover:bg-[#18181B] px-3 py-2 text-xs font-medium text-zinc-100 transition-all hover:border-[#CCA038]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038] cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
-            isOpen ? "bg-[#18181B] border-[#CCA038] ring-2 ring-[#CCA038]/20" : ""
+          `group flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-[#12100E] hover:bg-[#1A1614] px-3 py-2 text-xs font-medium text-zinc-100 transition-all hover:border-[#F97316]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
+            isOpen ? "bg-[#1A1614] border-[#F97316] ring-2 ring-[#F97316]/20" : ""
           }`
         }
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {icon ? (
-            <span className="shrink-0 text-zinc-400 group-hover:text-[#CCA038] transition-colors">
+            <span className="shrink-0 text-zinc-400 group-hover:text-[#F97316] transition-colors">
               {icon}
             </span>
           ) : selectedOption?.icon ? (
@@ -206,7 +206,7 @@ export function SearchableSelect({
           </span>
 
           {typeof selectedOption?.count === "number" && (
-            <span className="rounded-full bg-[#CCA038]/20 px-1.5 py-0.2 text-[10px] font-bold text-[#E8C97E] tabular-nums shrink-0">
+            <span className="rounded-full bg-[#F97316]/20 px-1.5 py-0.2 text-[10px] font-bold text-[#FB923C] tabular-nums shrink-0">
               {selectedOption.count}
             </span>
           )}
@@ -215,7 +215,7 @@ export function SearchableSelect({
         <ChevronDown
           size={13}
           className={`shrink-0 text-zinc-400 transition-transform duration-200 group-hover:text-zinc-100 ${
-            isOpen ? "rotate-180 text-[#CCA038]" : ""
+            isOpen ? "rotate-180 text-[#F97316]" : ""
           }`}
         />
       </button>
@@ -227,12 +227,12 @@ export function SearchableSelect({
             align === "right" ? "right-0" : "left-0"
           } ${
             openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
-          } ${menuWidthClass} z-50 rounded-2xl border border-zinc-800 bg-[#141417]/98 backdrop-blur-xl shadow-[0_18px_40px_rgba(0,0,0,0.7)] p-1.5 animate-in fade-in-50 zoom-in-95 duration-150`}
+          } ${menuWidthClass} z-50 rounded-2xl border border-zinc-800 bg-[#12100E]/98 backdrop-blur-xl shadow-[0_18px_40px_rgba(0,0,0,0.7)] p-1.5 animate-in fade-in-50 zoom-in-95 duration-150`}
         >
           {/* Integrated Search Bar (only when searchable) */}
           {isSearchable && (
             <div className="relative mb-1">
-              <div className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 transition-all focus-within:border-[#CCA038] focus-within:ring-2 focus-within:ring-[#CCA038]/20">
+              <div className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-[#080706] px-2.5 py-1.5 transition-all focus-within:border-[#F97316] focus-within:ring-2 focus-within:ring-[#F97316]/20">
                 <Search size={12} className="text-zinc-400 shrink-0" />
                 <input
                   ref={searchInputRef}
@@ -284,7 +284,7 @@ export function SearchableSelect({
                     onMouseEnter={() => setHighlightedIndex(idx)}
                     className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs text-left transition cursor-pointer ${
                       isSelected
-                        ? "bg-[#CCA038]/18 text-[#E8C97E] font-semibold border border-[#CCA038]/35"
+                        ? "bg-[#F97316]/18 text-[#FB923C] font-semibold border border-[#F97316]/35"
                         : isHighlighted
                         ? "bg-zinc-800/80 text-zinc-100"
                         : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100"
@@ -299,7 +299,7 @@ export function SearchableSelect({
                             <span
                               className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold tabular-nums shrink-0 ${
                                 isSelected
-                                  ? "bg-[#CCA038]/25 text-[#E8C97E]"
+                                  ? "bg-[#F97316]/25 text-[#FB923C]"
                                   : "bg-zinc-800 text-zinc-400"
                               }`}
                             >
@@ -321,7 +321,7 @@ export function SearchableSelect({
                     </div>
 
                     {isSelected && (
-                      <Check size={13} className="text-[#CCA038] shrink-0 ml-1 stroke-[2.5]" />
+                      <Check size={13} className="text-[#F97316] shrink-0 ml-1 stroke-[2.5]" />
                     )}
                   </button>
                 );

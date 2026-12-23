@@ -157,7 +157,7 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
       });
       pipWindowRef.current = pipWin;
       pipWin.document.body.style.margin = "0";
-      pipWin.document.body.style.background = "#0C0914";
+      pipWin.document.body.style.background = "#080706";
       pipWin.document.body.style.color = "#FFFFFF";
       pipWin.document.body.style.fontFamily =
         '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -222,10 +222,16 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
         return;
       }
       const data = await res.json();
+      const stoppedTaskId = activeTimer.taskId;
       const secs = data?.stopped?.durationSeconds ?? elapsedSeconds;
       setActiveTimer(null);
       closePiP();
-      toast.success(`Logged ${formatDurationCompact(secs)}`);
+      window.dispatchEvent(
+        new CustomEvent("storyboard:time-log-updated", {
+          detail: { taskId: stoppedTaskId, durationSeconds: secs },
+        }),
+      );
+      toast.success(`Logged ${formatDurationHms(secs)}`);
     } catch {
       toast.error("Failed to stop timer");
     } finally {
@@ -280,14 +286,14 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
       {activeTimer && !isPiPOpen && (
         <div
           data-timer-control="true"
-          className="fixed bottom-20 right-4 sm:bottom-6 sm:right-40 z-40 flex items-center gap-2.5 rounded-2xl border border-[#CCA038]/50 bg-[#151024]/95 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md"
+          className="fixed bottom-20 right-4 sm:bottom-6 sm:right-40 z-40 flex items-center gap-2.5 rounded-2xl border border-[#F97316]/50 bg-[#12100E]/95 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md"
         >
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#CCA038]/15 border border-[#CCA038]/30 text-[#F59E0B]">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F97316]/15 border border-[#F97316]/30 text-[#F97316]">
             <Clock size={15} className="animate-[spin_6s_linear_infinite]" />
           </span>
 
           <div className="min-w-0 max-w-[160px] sm:max-w-[210px]">
-            <div className="text-xs font-bold text-[#FDE68A] tabular-nums leading-none">
+            <div className="text-xs font-bold text-[#FDBA74] tabular-nums leading-none">
               {formatDurationHms(elapsedSeconds)}
             </div>
             <div className="mt-0.5 truncate text-[11px] font-medium text-zinc-200">
@@ -301,7 +307,7 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
               onClick={popOutPiP}
               title="Pop out floating timer across screen"
               aria-label="Pop out floating timer across screen"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[#292142] bg-[#1F1835] text-zinc-200 hover:border-[#C084FC]/60 hover:text-white transition cursor-pointer"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[#26211D] bg-[#1A1614] text-zinc-200 hover:border-[#FB923C]/60 hover:text-white transition cursor-pointer"
             >
               <PictureInPicture2 size={13} />
             </button>
@@ -334,8 +340,8 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
               height: "100%",
               padding: "10px 14px",
               boxSizing: "border-box",
-              background: "linear-gradient(135deg, #151024 0%, #0C0914 100%)",
-              border: "1px solid rgba(204,160,56,0.45)",
+              background: "linear-gradient(135deg, #12100E 0%, #080706 100%)",
+              border: "1px solid rgba(249,115,22,0.45)",
             }}
           >
             <div style={{ minWidth: 0, flex: 1 }}>
@@ -346,11 +352,11 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
                   gap: "6px",
                   fontSize: "16px",
                   fontWeight: 700,
-                  color: "#FDE68A",
+                  color: "#FDBA74",
                   fontVariantNumeric: "tabular-nums",
                 }}
               >
-                <Timer size={14} color="#F59E0B" />
+                <Timer size={14} color="#F97316" />
                 <span>{formatDurationHms(elapsedSeconds)}</span>
               </div>
               <div

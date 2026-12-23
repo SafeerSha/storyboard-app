@@ -163,7 +163,7 @@ export function TeamSidebar({
       onClick: closeMobile,
       badge:
         assignedProjects.length > 1 ? (
-          <span className="rounded-full bg-[rgba(204,160,56,0.2)] px-1.5 py-0.2 text-[9px] font-bold text-[#785312]">
+          <span className="rounded-full bg-[rgba(249,115,22,0.2)] px-1.5 py-0.2 text-[9px] font-bold text-[#C2410C]">
             {assignedProjects.length}
           </span>
         ) : undefined,
@@ -185,7 +185,7 @@ export function TeamSidebar({
       onClick: closeMobile,
       badge:
         pendingReviewsCount > 0 ? (
-          <span className="rounded-full bg-[#785312] px-1.5 py-0.2 text-[9px] font-bold text-white shadow-2xs">
+          <span className="rounded-full bg-[#C2410C] px-1.5 py-0.2 text-[9px] font-bold text-white shadow-2xs">
             {pendingReviewsCount}
           </span>
         ) : undefined,
@@ -214,7 +214,7 @@ export function TeamSidebar({
       isActive: pathname === "/team/projects",
       badge:
         assignedProjects.length > 0 ? (
-          <span className="rounded-full bg-[rgba(204,160,56,0.12)] px-1.5 py-0.2 text-[10px] font-bold text-[#785312]">
+          <span className="rounded-full bg-[rgba(249,115,22,0.12)] px-1.5 py-0.2 text-[10px] font-bold text-[#C2410C]">
             {assignedProjects.length}
           </span>
         ) : undefined,
@@ -234,7 +234,7 @@ export function TeamSidebar({
       isActive: pathname === "/team/reviews",
       badge:
         pendingReviewsCount > 0 ? (
-          <span className="rounded-full bg-[#785312] px-1.5 py-0.2 text-[10px] font-bold text-white shadow-2xs">
+          <span className="rounded-full bg-[#C2410C] px-1.5 py-0.2 text-[10px] font-bold text-white shadow-2xs">
             {pendingReviewsCount}
           </span>
         ) : undefined,
@@ -305,7 +305,7 @@ export function TeamSidebar({
             <Link
               href="/team/projects"
               onClick={closeMobile}
-              className="text-[11px] font-semibold text-[#785312] hover:underline"
+              className="text-[11px] font-semibold text-[#C2410C] hover:underline"
             >
               View All →
             </Link>
@@ -323,7 +323,7 @@ export function TeamSidebar({
                   onClick={closeMobile}
                   className={`flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold transition ${
                     isCurrent
-                      ? "bg-[#785312] text-white shadow-2xs"
+                      ? "bg-[#C2410C] text-white shadow-2xs"
                       : "text-zinc-800 hover:bg-zinc-100"
                   }`}
                 >
@@ -464,7 +464,7 @@ export function TeamSidebar({
       {/* Assigned Project Scope Indicator & Switcher */}
       <div className="px-3 pt-4 pb-2 relative" ref={switcherRef}>
         {assignedProjects.length > 1 ? (
-          <div className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-white/80 p-2.5 shadow-glass backdrop-blur-md transition-all hover:border-[#CCA038]/40">
+          <div className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-white/80 p-2.5 shadow-glass backdrop-blur-md transition-all hover:border-[#F97316]/40">
             <button
               type="button"
               onClick={() => setProjectSwitcherOpen((prev) => !prev)}
@@ -472,7 +472,7 @@ export function TeamSidebar({
               title="Click to switch project"
             >
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[rgba(204,160,56,0.12)] text-[11px] font-bold text-[#785312]">
+                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[rgba(249,115,22,0.12)] text-[11px] font-bold text-[#C2410C]">
                   {projectName.slice(0, 1).toUpperCase()}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -481,12 +481,12 @@ export function TeamSidebar({
                       Project ({assignedProjects.length})
                     </p>
                   </div>
-                  <p className="truncate text-xs font-semibold text-[#0F172A] group-hover:text-[#785312] transition-colors">
+                  <p className="truncate text-xs font-semibold text-[#0F172A] group-hover:text-[#C2410C] transition-colors">
                     {projectName}
                   </p>
                 </div>
               </div>
-              <ChevronsUpDown size={14} className="text-[#64748B] group-hover:text-[#785312] shrink-0 ml-1" />
+              <ChevronsUpDown size={14} className="text-[#64748B] group-hover:text-[#C2410C] shrink-0 ml-1" />
             </button>
 
             {/* Switcher Dropdown Popover */}
@@ -501,7 +501,7 @@ export function TeamSidebar({
                         placeholder="Search projects..."
                         value={projectSearch}
                         onChange={(e) => setProjectSearch(e.target.value)}
-                        className="w-full pl-6 pr-2 py-1 text-xs rounded-md bg-zinc-100 border-none focus:outline-none focus:ring-1 focus:ring-[#CCA038]"
+                        className="w-full pl-6 pr-2 py-1 text-xs rounded-md bg-zinc-100 border-none focus:outline-none focus:ring-1 focus:ring-[#F97316]"
                       />
                     </div>
                   </div>
@@ -520,12 +520,12 @@ export function TeamSidebar({
                         onClick={() => handleSelectProject(p.id)}
                         className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-medium text-left transition cursor-pointer ${
                           isCurrent
-                            ? "bg-[rgba(204,160,56,0.12)] text-[#785312] font-semibold"
+                            ? "bg-[rgba(249,115,22,0.12)] text-[#C2410C] font-semibold"
                             : "text-[#0F172A] hover:bg-zinc-100"
                         }`}
                       >
                         <span className="truncate">{p.name}</span>
-                        {isCurrent && <Check size={12} className="text-[#785312] shrink-0 ml-1" />}
+                        {isCurrent && <Check size={12} className="text-[#C2410C] shrink-0 ml-1" />}
                       </button>
                     );
                   })}
@@ -538,7 +538,7 @@ export function TeamSidebar({
                   <Link
                     href="/team/projects"
                     onClick={() => setProjectSwitcherOpen(false)}
-                    className="flex items-center justify-between px-2 py-1 rounded-md text-[11px] font-semibold text-[#785312] hover:bg-[rgba(204,160,56,0.08)] transition"
+                    className="flex items-center justify-between px-2 py-1 rounded-md text-[11px] font-semibold text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition"
                   >
                     <span>View all projects cards</span>
                     <span>→</span>
@@ -579,19 +579,19 @@ export function TeamSidebar({
               href="/team/projects"
               className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 pathname === "/team/projects"
-                  ? "bg-[rgba(204,160,56,0.09)] text-[#785312] font-medium border border-[rgba(204,160,56,0.12)]"
-                  : "text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent"
+                  ? "bg-[rgba(249,115,22,0.09)] text-[#C2410C] font-medium border border-[rgba(249,115,22,0.12)]"
+                  : "text-[#334155] font-medium hover:bg-[rgba(249,115,22,0.04)] hover:text-[#C2410C] border border-transparent"
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <FolderKanban
                   size={16}
-                  className={pathname === "/team/projects" ? "text-[#CCA038]" : "text-[#64748B]"}
+                  className={pathname === "/team/projects" ? "text-[#F97316]" : "text-[#64748B]"}
                 />
                 <span className="truncate">All Projects</span>
               </div>
               {assignedProjects.length > 0 && (
-                <span className="rounded-full bg-[rgba(204,160,56,0.12)] px-1.5 py-0.2 text-[10px] font-bold text-[#785312]">
+                <span className="rounded-full bg-[rgba(249,115,22,0.12)] px-1.5 py-0.2 text-[10px] font-bold text-[#C2410C]">
                   {assignedProjects.length}
                 </span>
               )}
@@ -602,13 +602,13 @@ export function TeamSidebar({
               href={workspaceHref}
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 pathname === "/team" && (!activeTabParam || activeTabParam === "hierarchy")
-                  ? "bg-[rgba(204,160,56,0.09)] text-[#785312] font-medium border border-[rgba(204,160,56,0.12)]"
-                  : "text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent"
+                  ? "bg-[rgba(249,115,22,0.09)] text-[#C2410C] font-medium border border-[rgba(249,115,22,0.12)]"
+                  : "text-[#334155] font-medium hover:bg-[rgba(249,115,22,0.04)] hover:text-[#C2410C] border border-transparent"
               }`}
             >
               <Layers
                 size={16}
-                className={pathname === "/team" && (!activeTabParam || activeTabParam === "hierarchy") ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={pathname === "/team" && (!activeTabParam || activeTabParam === "hierarchy") ? "text-[#F97316]" : "text-[#64748B]"}
               />
               <span className="truncate">Workspace</span>
             </Link>
@@ -618,13 +618,13 @@ export function TeamSidebar({
               href={meetingsHref}
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 pathname === "/team" && activeTabParam === "meetings"
-                  ? "bg-[rgba(204,160,56,0.09)] text-[#785312] font-medium border border-[rgba(204,160,56,0.12)]"
-                  : "text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent"
+                  ? "bg-[rgba(249,115,22,0.09)] text-[#C2410C] font-medium border border-[rgba(249,115,22,0.12)]"
+                  : "text-[#334155] font-medium hover:bg-[rgba(249,115,22,0.04)] hover:text-[#C2410C] border border-transparent"
               }`}
             >
               <Calendar
                 size={16}
-                className={pathname === "/team" && activeTabParam === "meetings" ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={pathname === "/team" && activeTabParam === "meetings" ? "text-[#F97316]" : "text-[#64748B]"}
               />
               <span className="truncate">Meetings</span>
             </Link>
@@ -634,13 +634,13 @@ export function TeamSidebar({
               href={remunerationHref}
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 pathname === "/team" && activeTabParam === "remuneration"
-                  ? "bg-[rgba(204,160,56,0.09)] text-[#785312] font-medium border border-[rgba(204,160,56,0.12)]"
-                  : "text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent"
+                  ? "bg-[rgba(249,115,22,0.09)] text-[#C2410C] font-medium border border-[rgba(249,115,22,0.12)]"
+                  : "text-[#334155] font-medium hover:bg-[rgba(249,115,22,0.04)] hover:text-[#C2410C] border border-transparent"
               }`}
             >
               <Receipt
                 size={16}
-                className={pathname === "/team" && activeTabParam === "remuneration" ? "text-[#CCA038]" : "text-[#64748B]"}
+                className={pathname === "/team" && activeTabParam === "remuneration" ? "text-[#F97316]" : "text-[#64748B]"}
               />
               <span className="truncate">My Remuneration</span>
             </Link>
@@ -650,19 +650,19 @@ export function TeamSidebar({
               href="/team/reviews"
               className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                 pathname === "/team/reviews"
-                  ? "bg-[rgba(204,160,56,0.09)] text-[#785312] font-medium border border-[rgba(204,160,56,0.12)]"
-                  : "text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent"
+                  ? "bg-[rgba(249,115,22,0.09)] text-[#C2410C] font-medium border border-[rgba(249,115,22,0.12)]"
+                  : "text-[#334155] font-medium hover:bg-[rgba(249,115,22,0.04)] hover:text-[#C2410C] border border-transparent"
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <ClipboardCheck
                   size={16}
-                  className={pathname === "/team/reviews" ? "text-[#CCA038]" : "text-[#64748B]"}
+                  className={pathname === "/team/reviews" ? "text-[#F97316]" : "text-[#64748B]"}
                 />
                 <span className="truncate">My Reviews</span>
               </div>
               {pendingReviewsCount > 0 && (
-                <span className="rounded-full bg-[#785312] px-1.5 py-0.2 text-[10px] font-bold text-white shadow-2xs">
+                <span className="rounded-full bg-[#C2410C] px-1.5 py-0.2 text-[10px] font-bold text-white shadow-2xs">
                   {pendingReviewsCount}
                 </span>
               )}
@@ -673,13 +673,13 @@ export function TeamSidebar({
                 href="/inbox"
                 className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm transition-colors ${
                   pathname.startsWith("/inbox")
-                    ? "bg-[rgba(204,160,56,0.09)] text-[#785312] font-medium border border-[rgba(204,160,56,0.12)]"
-                    : "text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent"
+                    ? "bg-[rgba(249,115,22,0.09)] text-[#C2410C] font-medium border border-[rgba(249,115,22,0.12)]"
+                    : "text-[#334155] font-medium hover:bg-[rgba(249,115,22,0.04)] hover:text-[#C2410C] border border-transparent"
                 }`}
               >
                 <Layers
                   size={16}
-                  className={pathname.startsWith("/inbox") ? "text-[#CCA038]" : "text-[#64748B]"}
+                  className={pathname.startsWith("/inbox") ? "text-[#F97316]" : "text-[#64748B]"}
                 />
                 <span className="truncate">Idea Inbox</span>
               </Link>
@@ -699,11 +699,11 @@ export function TeamSidebar({
                 <a
                   key={epic.id}
                   href={`/team?projectId=${activeProjectId}#epic-folder-${epic.id}`}
-                  className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent transition-colors group"
+                  className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-[#334155] font-medium hover:bg-[rgba(249,115,22,0.04)] hover:text-[#C2410C] border border-transparent transition-colors group"
                   title={epic.name}
                 >
                   <span className="truncate">{epic.name}</span>
-                  <span className="rounded-full bg-zinc-100 px-1.5 py-0.2 text-[10px] font-semibold text-zinc-500 group-hover:bg-[rgba(204,160,56,0.12)] group-hover:text-[#785312]">
+                  <span className="rounded-full bg-zinc-100 px-1.5 py-0.2 text-[10px] font-semibold text-zinc-500 group-hover:bg-[rgba(249,115,22,0.12)] group-hover:text-[#C2410C]">
                     {epic.storyCount}
                   </span>
                 </a>
@@ -720,7 +720,7 @@ export function TeamSidebar({
           <nav className="space-y-0.5">
             <Link
               href="/team/reviews"
-              className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm text-[#334155] font-medium hover:bg-[rgba(204,160,56,0.04)] hover:text-[#785312] border border-transparent transition-colors"
+              className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm text-[#334155] font-medium hover:bg-[rgba(249,115,22,0.04)] hover:text-[#C2410C] border border-transparent transition-colors"
             >
               <MessageSquare size={16} className="text-[#64748B]" />
               <span>Pending Reviews</span>
@@ -737,19 +737,19 @@ export function TeamSidebar({
             onClick={onToggleLayout}
             title="Switch to macOS Bottom Dock"
             aria-label="Switch to macOS Bottom Dock"
-            className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-950 bg-white/60 hover:bg-[rgba(204,160,56,0.08)] border border-zinc-200/80 hover:border-[#CCA038]/40 transition-all cursor-pointer group shadow-2xs"
+            className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-950 bg-white/60 hover:bg-[rgba(249,115,22,0.08)] border border-zinc-200/80 hover:border-[#F97316]/40 transition-all cursor-pointer group shadow-2xs"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <PanelBottom size={15} className="text-zinc-500 group-hover:text-[#CCA038] transition-colors shrink-0" />
+              <PanelBottom size={15} className="text-zinc-500 group-hover:text-[#F97316] transition-colors shrink-0" />
               <span className="truncate">Dock Layout</span>
             </div>
-            <span className="text-[10px] font-bold text-zinc-400 group-hover:text-[#785312] uppercase tracking-wider shrink-0">Switch</span>
+            <span className="text-[10px] font-bold text-zinc-400 group-hover:text-[#C2410C] uppercase tracking-wider shrink-0">Switch</span>
           </button>
         )}
 
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#CCA038] text-[11px] font-semibold text-white">
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#F97316] text-[11px] font-semibold text-white">
               {initials}
             </div>
             <div className="min-w-0">
@@ -791,7 +791,7 @@ export function TeamSidebar({
 
       {/* Desktop Classic Sidebar Mode */}
       {desktopNavMode === "sidebar" && (
-        <aside className="hidden md:flex md:w-56 md:flex-col fixed inset-y-0 left-0 z-30 border-r border-[#292142] bg-[#151024]/95 backdrop-blur-[20px]">
+        <aside className="hidden md:flex md:w-56 md:flex-col fixed inset-y-0 left-0 z-30 border-r border-[#26211D] bg-[#12100E]/95 backdrop-blur-[20px]">
           {renderNavContent()}
         </aside>
       )}

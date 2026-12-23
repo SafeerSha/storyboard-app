@@ -388,7 +388,7 @@ export function StoryEditor({
           Story Status
         </label>
         {savingStatus && (
-          <span className="inline-flex items-center gap-1 text-[11px] text-[#CCA038] font-medium animate-pulse">
+          <span className="inline-flex items-center gap-1 text-[11px] text-[#F97316] font-medium animate-pulse">
             <Loader2 size={11} className="animate-spin" />
             Saving...
           </span>
@@ -421,11 +421,11 @@ export function StoryEditor({
             onClick={() => handleStatusChange("active")}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
               effectiveStatus === "active"
-                ? "bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] text-[#785312] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1.5px_3px_rgba(120,80,15,0.12)] border border-[#CCA038]/60"
+                ? "bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] text-[#C2410C] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1.5px_3px_rgba(120,80,15,0.12)] border border-[#F97316]/60"
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Clock size={12} className={effectiveStatus === "active" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <Clock size={12} className={effectiveStatus === "active" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span>Active</span>
           </button>
 
@@ -465,7 +465,7 @@ export function StoryEditor({
     <div className="space-y-3">
       <div>
         <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-          <GitBranch size={13} className="text-[#785312]" />
+          <GitBranch size={13} className="text-[#C2410C]" />
           Feature Branch
         </label>
         {isReadOnly ? (
@@ -486,14 +486,14 @@ export function StoryEditor({
             value={value.feature_branch || ""}
             onChange={(e) => setValue((v) => ({ ...v, feature_branch: e.target.value }))}
             placeholder="e.g. feature/requirements-hierarchy-toggle"
-            className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3.5 font-mono text-xs text-[#0F172A] placeholder-[#64748B] placeholder:font-sans outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+            className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3.5 font-mono text-xs text-[#0F172A] placeholder-[#64748B] placeholder:font-sans outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
           />
         )}
       </div>
 
       <div>
         <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-          <GitPullRequest size={13} className="text-[#785312]" />
+          <GitPullRequest size={13} className="text-[#C2410C]" />
           Pull Request
         </label>
         {isReadOnly ? (
@@ -518,7 +518,7 @@ export function StoryEditor({
             value={value.pull_request_url || ""}
             onChange={(e) => setValue((v) => ({ ...v, pull_request_url: e.target.value }))}
             placeholder="https://github.com/org/repo/pull/123"
-            className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3.5 text-xs text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+            className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white px-3.5 text-xs text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
           />
         )}
       </div>
@@ -572,7 +572,7 @@ export function StoryEditor({
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<Bot size={14} className="text-[#785312]" />}
+              leftIcon={<Bot size={14} className="text-[#C2410C]" />}
               onClick={() => setAgentPromptOpen(true)}
               title="Convert this story implementation into an AI agent prompt"
             >
@@ -624,7 +624,7 @@ export function StoryEditor({
               <button
                 type="button"
                 onClick={() => setTaskModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#785312] bg-[rgba(204,160,56,0.08)] hover:bg-[rgba(204,160,56,0.16)] border border-[rgba(204,160,56,0.20)] transition cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#C2410C] bg-[rgba(249,115,22,0.08)] hover:bg-[rgba(249,115,22,0.16)] border border-[rgba(249,115,22,0.20)] transition cursor-pointer shadow-2xs"
                 title="Create a to-do task against this story"
               >
                 <CheckSquare size={13} />
@@ -634,7 +634,7 @@ export function StoryEditor({
             <button
               type="button"
               onClick={() => setAgentPromptOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#785312] bg-[rgba(204,160,56,0.08)] hover:bg-[rgba(204,160,56,0.16)] border border-[rgba(204,160,56,0.20)] transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#C2410C] bg-[rgba(249,115,22,0.08)] hover:bg-[rgba(249,115,22,0.16)] border border-[rgba(249,115,22,0.20)] transition cursor-pointer shadow-2xs"
               title="Convert to AI Agent Prompt for Cursor, Claude Code, Copilot, Antigravity"
             >
               <Bot size={13} />
@@ -679,7 +679,7 @@ export function StoryEditor({
                 value={value.title}
                 onChange={(e) => setValue({ ...value, title: e.target.value })}
                 placeholder="e.g. Manage User Profile"
-                className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3.5 text-sm font-medium text-[#0F172A] placeholder-[#64748B] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs"
+                className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3.5 text-sm font-medium text-[#0F172A] placeholder-[#64748B] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs"
               />
             </div>
 
@@ -693,7 +693,7 @@ export function StoryEditor({
                 value={value.description}
                 onChange={(e) => setValue({ ...value, description: e.target.value })}
                 placeholder="Describe the user capability and business value..."
-                className="w-full rounded-xl border border-slate-300/90 bg-white p-3 text-sm text-[#0F172A] placeholder-[#64748B] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs"
+                className="w-full rounded-xl border border-slate-300/90 bg-white p-3 text-sm text-[#0F172A] placeholder-[#64748B] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs"
               />
             </div>
 
@@ -711,7 +711,7 @@ export function StoryEditor({
                 <button
                   type="button"
                   onClick={() => add("acceptance_criteria")}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#785312] hover:bg-[rgba(204,160,56,0.08)] transition shrink-0 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition shrink-0 whitespace-nowrap cursor-pointer"
                 >
                   <Plus size={13} />
                   <span>Add criterion</span>
@@ -724,10 +724,10 @@ export function StoryEditor({
                   return (
                     <div
                       key={i}
-                      className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-3 transition focus-within:border-[#CCA038] focus-within:bg-white"
+                      className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-3 transition focus-within:border-[#F97316] focus-within:bg-white"
                     >
                       <div className="flex items-start gap-2.5">
-                        <span className="font-mono text-[11px] font-bold text-[#785312] bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] border border-[#CCA038]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(120,80,15,0.06)] rounded px-1.5 py-0.5 shrink-0 mt-0.5">
+                        <span className="font-mono text-[11px] font-bold text-[#C2410C] bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] border border-[#F97316]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(120,80,15,0.06)] rounded px-1.5 py-0.5 shrink-0 mt-0.5">
                           {String(i + 1).padStart(2, "0")}
                         </span>
                         <Textarea
@@ -798,7 +798,7 @@ export function StoryEditor({
                 onChange={(e) =>
                   setValue({ ...value, epic_id: e.target.value || null })
                 }
-                className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs cursor-pointer"
+                className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs cursor-pointer"
               >
                 <option value="">No Module assigned (Uncategorized)</option>
                 {epics.map((epic) => (
@@ -808,14 +808,14 @@ export function StoryEditor({
                 ))}
               </select>
               {story.suggestedEpic && !suggestedEpicExists && (
-                <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[rgba(204,160,56,0.15)] bg-[rgba(204,160,56,0.06)] p-2.5 text-xs text-[#785312]">
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[rgba(249,115,22,0.15)] bg-[rgba(249,115,22,0.06)] p-2.5 text-xs text-[#C2410C]">
                   <span>
                     Suggested Epic: <strong>{story.suggestedEpic}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={() => onCreateEpic(story.suggestedEpic!)}
-                    className="font-medium text-[#785312] hover:underline shrink-0"
+                    className="font-medium text-[#C2410C] hover:underline shrink-0"
                   >
                     + Create Epic
                   </button>
@@ -866,7 +866,7 @@ export function StoryEditor({
                                 );
                               }}
                               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${isSelected
-                                  ? "bg-[#785312] text-white shadow-2xs"
+                                  ? "bg-[#C2410C] text-white shadow-2xs"
                                   : "border border-[rgba(15,23,42,0.12)] bg-white text-[#0F172A] hover:bg-[#F8F9FB]"
                                 }`}
                             >
@@ -920,18 +920,18 @@ export function StoryEditor({
               <div className="space-y-2.5 rounded-xl border border-[rgba(15,23,42,0.11)] bg-[#F8F9FB] p-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <CheckSquare size={14} className="text-[#785312]" />
+                    <CheckSquare size={14} className="text-[#C2410C]" />
                     <label className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
                       Story Tasks
                     </label>
-                    <span className="rounded-full bg-[rgba(204,160,56,0.12)] px-2 py-0.2 text-[10px] font-bold text-[#785312]">
+                    <span className="rounded-full bg-[rgba(249,115,22,0.12)] px-2 py-0.2 text-[10px] font-bold text-[#C2410C]">
                       {storyTasks.length}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setTaskModalOpen(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#785312] hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] hover:underline"
                   >
                     <Plus size={12} /> Add Task
                   </button>
@@ -945,7 +945,7 @@ export function StoryEditor({
                     <button
                       type="button"
                       onClick={() => setTaskModalOpen(true)}
-                      className="mt-1 text-xs font-semibold text-[#785312] hover:underline inline-flex items-center gap-1"
+                      className="mt-1 text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1"
                     >
                       <Plus size={11} /> Create first task
                     </button>
@@ -956,7 +956,7 @@ export function StoryEditor({
                       <div
                         key={t.id}
                         onClick={() => setSelectedTaskId(t.id)}
-                        className="rounded-lg border border-[rgba(15,23,42,0.08)] bg-white p-2.5 hover:border-[#CCA038]/40 transition cursor-pointer flex items-center justify-between gap-2"
+                        className="rounded-lg border border-[rgba(15,23,42,0.08)] bg-white p-2.5 hover:border-[#F97316]/40 transition cursor-pointer flex items-center justify-between gap-2"
                       >
                         <div className="flex flex-col min-w-0">
                           <span className={`text-xs font-semibold text-[#0F172A] truncate ${t.status === "done" ? "line-through text-zinc-400" : ""}`}>
@@ -997,7 +997,7 @@ export function StoryEditor({
                 <button
                   type="button"
                   onClick={() => add("assumptions")}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#785312] hover:bg-[rgba(204,160,56,0.08)] transition shrink-0 whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition shrink-0 whitespace-nowrap cursor-pointer"
                 >
                   <Plus size={13} />
                   <span>Add assumption</span>
@@ -1010,7 +1010,7 @@ export function StoryEditor({
                   return (
                     <div
                       key={i}
-                      className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-2.5 transition focus-within:border-[#CCA038] focus-within:bg-white"
+                      className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-2.5 transition focus-within:border-[#F97316] focus-within:bg-white"
                     >
                       <div className="flex items-start gap-2">
                         <span className="text-[#64748B] font-bold text-sm shrink-0 mt-0.5">•</span>
@@ -1212,7 +1212,7 @@ export function StoryEditor({
               onChange={(e) =>
                 setValue({ ...value, epic_id: e.target.value || null })
               }
-              className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs cursor-pointer"
+              className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs cursor-pointer"
             >
               <option value="">No Module assigned (Uncategorized)</option>
               {epics.map((epic) => (
@@ -1222,14 +1222,14 @@ export function StoryEditor({
               ))}
             </select>
             {story.suggestedEpic && !suggestedEpicExists && (
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[rgba(204,160,56,0.15)] bg-[rgba(204,160,56,0.06)] p-2.5 text-xs text-[#785312]">
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[rgba(249,115,22,0.15)] bg-[rgba(249,115,22,0.06)] p-2.5 text-xs text-[#C2410C]">
                 <span>
                   Suggested Epic: <strong>{story.suggestedEpic}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={() => onCreateEpic(story.suggestedEpic!)}
-                  className="font-medium text-[#785312] hover:underline shrink-0"
+                  className="font-medium text-[#C2410C] hover:underline shrink-0"
                 >
                   + Create Epic
                 </button>
@@ -1247,7 +1247,7 @@ export function StoryEditor({
               value={value.title}
               onChange={(e) => setValue({ ...value, title: e.target.value })}
               placeholder="e.g. Manage User Profile"
-              className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3.5 text-sm font-medium text-[#0F172A] placeholder-[#64748B] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs"
+              className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3.5 text-sm font-medium text-[#0F172A] placeholder-[#64748B] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs"
             />
           </div>
 
@@ -1261,7 +1261,7 @@ export function StoryEditor({
               value={value.description}
               onChange={(e) => setValue({ ...value, description: e.target.value })}
               placeholder="Describe the user capability and business value..."
-              className="w-full rounded-xl border border-slate-300/90 bg-white p-3 text-sm text-[#0F172A] placeholder-[#64748B] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs"
+              className="w-full rounded-xl border border-slate-300/90 bg-white p-3 text-sm text-[#0F172A] placeholder-[#64748B] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs"
             />
           </div>
 
@@ -1305,7 +1305,7 @@ export function StoryEditor({
                               );
                             }}
                             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${isSelected
-                                ? "bg-[#785312] text-white shadow-2xs"
+                                ? "bg-[#C2410C] text-white shadow-2xs"
                                 : "border border-[rgba(15,23,42,0.12)] bg-white text-[#0F172A] hover:bg-[#F8F9FB]"
                               }`}
                           >
@@ -1382,7 +1382,7 @@ export function StoryEditor({
               <button
                 type="button"
                 onClick={() => add("acceptance_criteria")}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#785312] hover:bg-[rgba(204,160,56,0.08)] transition shrink-0 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition shrink-0 whitespace-nowrap cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add criterion</span>
@@ -1395,10 +1395,10 @@ export function StoryEditor({
                 return (
                   <div
                     key={i}
-                    className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-3 transition focus-within:border-[#CCA038] focus-within:bg-white"
+                    className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-3 transition focus-within:border-[#F97316] focus-within:bg-white"
                   >
                     <div className="flex items-start gap-2.5">
-                      <span className="font-mono text-[11px] font-bold text-[#785312] bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] border border-[#CCA038]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(120,80,15,0.06)] rounded px-1.5 py-0.5 shrink-0 mt-0.5">
+                      <span className="font-mono text-[11px] font-bold text-[#C2410C] bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] border border-[#F97316]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(120,80,15,0.06)] rounded px-1.5 py-0.5 shrink-0 mt-0.5">
                         {String(i + 1).padStart(2, "0")}
                       </span>
                       <Textarea
@@ -1467,7 +1467,7 @@ export function StoryEditor({
               <button
                 type="button"
                 onClick={() => add("assumptions")}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#785312] hover:bg-[rgba(204,160,56,0.08)] transition shrink-0 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition shrink-0 whitespace-nowrap cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add assumption</span>
@@ -1480,7 +1480,7 @@ export function StoryEditor({
                 return (
                   <div
                     key={i}
-                    className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-2.5 transition focus-within:border-[#CCA038] focus-within:bg-white"
+                    className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-[#F8F9FB] p-2.5 transition focus-within:border-[#F97316] focus-within:bg-white"
                   >
                     <div className="flex items-start gap-2">
                       <span className="text-[#64748B] font-bold text-sm shrink-0 mt-0.5">•</span>

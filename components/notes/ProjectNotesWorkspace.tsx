@@ -356,7 +356,7 @@ export function ProjectNotesWorkspace({
       {/* Top Banner / Explainer */}
       <div className="border-b border-[rgba(15,23,42,0.06)] bg-[#F8F9FB]/90 px-4 py-3 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="grid h-8 w-8 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] text-[#785312] border border-[rgba(204,160,56,0.20)] shrink-0">
+          <div className="grid h-8 w-8 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] text-[#C2410C] border border-[rgba(249,115,22,0.20)] shrink-0">
             <FileText size={15} />
           </div>
           <div>
@@ -398,7 +398,7 @@ export function ProjectNotesWorkspace({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search notes or tags..."
-                className="w-full h-8 pl-8 pr-3 text-xs rounded-xl border border-[rgba(15,23,42,0.10)] bg-white text-[#0F172A] outline-none focus:border-[#CCA038]"
+                className="w-full h-8 pl-8 pr-3 text-xs rounded-xl border border-[rgba(15,23,42,0.10)] bg-white text-[#0F172A] outline-none focus:border-[#F97316]"
               />
             </div>
 
@@ -459,7 +459,7 @@ export function ProjectNotesWorkspace({
                 <select
                   value={epicFilter}
                   onChange={(e) => setEpicFilter(e.target.value)}
-                  className="w-full h-7 rounded-lg border border-[rgba(15,23,42,0.10)] bg-white px-2 text-[11px] font-medium text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                  className="w-full h-7 rounded-lg border border-[rgba(15,23,42,0.10)] bg-white px-2 text-[11px] font-medium text-[#0F172A] outline-none transition focus:border-[#F97316]"
                 >
                   <option value="all">All Epics &amp; General ({notes.length})</option>
                   <option value="none">Project-wide Only ({notes.filter((n) => !n.epic_id).length})</option>
@@ -499,7 +499,7 @@ export function ProjectNotesWorkspace({
                     onClick={() => setActiveNoteId(noteItem.id)}
                     className={`w-full text-left p-3 rounded-xl transition border cursor-pointer flex flex-col gap-1.5 ${
                       isSelected
-                        ? "border-[#CCA038] bg-white shadow-xs ring-1 ring-[#CCA038]"
+                        ? "border-[#F97316] bg-white shadow-xs ring-1 ring-[#F97316]"
                         : "border-transparent hover:border-[rgba(15,23,42,0.08)] hover:bg-white/80"
                     }`}
                   >
@@ -510,7 +510,7 @@ export function ProjectNotesWorkspace({
                       <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
                         {linkedEpic && (
                           <span
-                            className="inline-flex items-center gap-0.5 rounded-md bg-[rgba(204,160,56,0.12)] px-1.5 py-0.5 text-[9px] font-semibold text-[#785312] border border-[rgba(204,160,56,0.20)] truncate max-w-[90px]"
+                            className="inline-flex items-center gap-0.5 rounded-md bg-[rgba(249,115,22,0.12)] px-1.5 py-0.5 text-[9px] font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.20)] truncate max-w-[90px]"
                             title={`Linked Epic: ${linkedEpic.name}`}
                           >
                             <Layers size={8} />
@@ -550,7 +550,7 @@ export function ProjectNotesWorkspace({
                         </span>
                         {noteItem.images && noteItem.images.length > 0 && (
                           <span
-                            className="inline-flex items-center gap-0.5 rounded-md bg-[rgba(204,160,56,0.12)] px-1.5 py-0.2 text-[9px] font-bold text-[#785312]"
+                            className="inline-flex items-center gap-0.5 rounded-md bg-[rgba(249,115,22,0.12)] px-1.5 py-0.2 text-[9px] font-bold text-[#C2410C]"
                             title={`${noteItem.images.length} image(s) attached`}
                           >
                             <ImageIcon size={9} />
@@ -580,7 +580,7 @@ export function ProjectNotesWorkspace({
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-[#334155] font-medium">
                   {saveStatus === "saving" ? (
                     <>
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#CCA038] animate-pulse" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] animate-pulse" />
                       Saving changes...
                     </>
                   ) : saveStatus === "saved" ? (
@@ -653,9 +653,9 @@ export function ProjectNotesWorkspace({
                 <Button
                   variant="primary"
                   size="sm"
-                  leftIcon={<Sparkles size={13} className="text-[#785312]" />}
+                  leftIcon={<Sparkles size={13} className="text-[#C2410C]" />}
                   onClick={() => setConvertModalOpen(true)}
-                  className="text-xs font-semibold bg-gradient-to-r from-[rgba(204,160,56,0.18)] to-[rgba(204,160,56,0.28)] text-[#785312] border border-[rgba(204,160,56,0.35)] hover:bg-[rgba(204,160,56,0.3)] shadow-2xs"
+                  className="text-xs font-semibold bg-gradient-to-r from-[rgba(249,115,22,0.18)] to-[rgba(249,115,22,0.28)] text-[#C2410C] border border-[rgba(249,115,22,0.35)] hover:bg-[rgba(249,115,22,0.3)] shadow-2xs"
                   title="Autonomously convert notes into bugs and user stories with AI"
                 >
                   Convert to Stories (AI)
@@ -717,7 +717,7 @@ export function ProjectNotesWorkspace({
                 <button
                   type="button"
                   onClick={handleToggleClientVisible}
-                  className="text-[11px] font-semibold underline hover:opacity-80 shrink-0 cursor-pointer text-[#785312]"
+                  className="text-[11px] font-semibold underline hover:opacity-80 shrink-0 cursor-pointer text-[#C2410C]"
                 >
                   {isClientVisible ? "Make Internal" : "Share with Client"}
                 </button>
@@ -727,7 +727,7 @@ export function ProjectNotesWorkspace({
               {epics.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1 shrink-0">
-                    <Layers size={12} className="text-[#CCA038]" />
+                    <Layers size={12} className="text-[#F97316]" />
                     <span>Linked Epic:</span>
                   </span>
                   <select
@@ -742,7 +742,7 @@ export function ProjectNotesWorkspace({
                           : "Note detached to project-wide"
                       );
                     }}
-                    className="h-7 rounded-lg border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] px-2.5 text-xs font-semibold text-[#785312] outline-none transition focus:border-[#CCA038] cursor-pointer shadow-2xs"
+                    className="h-7 rounded-lg border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] px-2.5 text-xs font-semibold text-[#C2410C] outline-none transition focus:border-[#F97316] cursor-pointer shadow-2xs"
                   >
                     <option value="">Project-wide (General Note)</option>
                     {epics.map((ep) => (
@@ -811,7 +811,7 @@ Example:
 • Login should support Email + Password and Magic Link via Resend.
 • Profile page should allow changing notification preferences.
 • Stripe integration needed for monthly recurring subscriptions.`}
-                  className="w-full flex-1 rounded-xl border border-[rgba(15,23,42,0.10)] p-4 text-xs sm:text-sm text-[#0F172A] leading-relaxed outline-none focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] bg-[#F8F9FB]/30 resize-none font-sans"
+                  className="w-full flex-1 rounded-xl border border-[rgba(15,23,42,0.10)] p-4 text-xs sm:text-sm text-[#0F172A] leading-relaxed outline-none focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] bg-[#F8F9FB]/30 resize-none font-sans"
                 />
               </div>
 
@@ -838,7 +838,7 @@ Example:
         ) : (
           <div className="grid place-items-center p-12 text-center">
             <div className="space-y-3 max-w-sm">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[rgba(204,160,56,0.10)] text-[#785312] mx-auto border border-[rgba(204,160,56,0.20)]">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[rgba(249,115,22,0.10)] text-[#C2410C] mx-auto border border-[rgba(249,115,22,0.20)]">
                 <FileText size={22} />
               </div>
               <h4 className="text-sm font-bold text-[#0F172A]">No note selected</h4>

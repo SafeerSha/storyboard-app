@@ -625,9 +625,9 @@ export default function UsersPage() {
 
     // Default: Team User
     return (
-      <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.22)] text-xs font-bold text-[#785312] shadow-xs">
+      <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.22)] text-xs font-bold text-[#C2410C] shadow-xs">
         <span>{initials}</span>
-        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#CCA038] text-white shadow-xs">
+        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316] text-white shadow-xs">
           <Users size={9} />
         </span>
       </div>
@@ -661,8 +661,8 @@ export default function UsersPage() {
       case "team_user":
       default:
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(204,160,56,0.08)] px-2.5 py-0.5 text-[11px] font-semibold text-[#785312] border border-[rgba(204,160,56,0.20)]">
-            <Users size={11} className="text-[#785312]" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(249,115,22,0.08)] px-2.5 py-0.5 text-[11px] font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.20)]">
+            <Users size={11} className="text-[#C2410C]" />
             Team Member
           </span>
         );
@@ -750,8 +750,8 @@ export default function UsersPage() {
             type="button"
             onClick={() => setActiveTab("team_user")}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${activeTab === "team_user"
-                ? "bg-[#785312] text-white shadow-xs"
-                : "bg-white/80 text-[#334155] hover:bg-[rgba(204,160,56,0.06)] hover:text-[#785312] border border-[#E2E8F0]"
+                ? "bg-[#C2410C] text-white shadow-xs"
+                : "bg-white/80 text-[#334155] hover:bg-[rgba(249,115,22,0.06)] hover:text-[#C2410C] border border-[#E2E8F0]"
               }`}
           >
             <Users size={14} />
@@ -759,7 +759,7 @@ export default function UsersPage() {
             <span
               className={`rounded-full px-1.5 py-0.2 text-[11px] font-mono ${activeTab === "team_user"
                   ? "bg-white/20 text-white"
-                  : "bg-[rgba(204,160,56,0.12)] text-[#785312]"
+                  : "bg-[rgba(249,115,22,0.12)] text-[#C2410C]"
                 }`}
             >
               {counts.team_user}
@@ -821,7 +821,7 @@ export default function UsersPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, email, username, or login ID..."
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white/90 pl-9 pr-3.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] outline-none transition focus:bg-white focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] shadow-xs"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white/90 pl-9 pr-3.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] outline-none transition focus:bg-white focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] shadow-xs"
             />
           </div>
 
@@ -830,7 +830,7 @@ export default function UsersPage() {
             <select
               value={projectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
-              className="h-10 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer shadow-xs"
+              className="h-10 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer shadow-xs"
             >
               <option value="all">All Projects</option>
               {projects.map((p) => (
@@ -844,7 +844,7 @@ export default function UsersPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="h-10 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer shadow-xs"
+              className="h-10 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer shadow-xs"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active Only</option>
@@ -969,11 +969,11 @@ export default function UsersPage() {
                           userProjects.map((p) => (
                             <span
                               key={p.id}
-                              className="inline-flex items-center gap-1 rounded-md bg-[rgba(204,160,56,0.08)] px-2 py-0.5 text-[11px] font-medium text-[#785312] border border-[rgba(204,160,56,0.18)]"
+                              className="inline-flex items-center gap-1 rounded-md bg-[rgba(249,115,22,0.08)] px-2 py-0.5 text-[11px] font-medium text-[#C2410C] border border-[rgba(249,115,22,0.18)]"
                             >
                               {p.name}
                               {u.userType === "freelancer" && (
-                                <span className="text-[9px] uppercase tracking-wider text-[#CCA038] font-bold">
+                                <span className="text-[9px] uppercase tracking-wider text-[#F97316] font-bold">
                                   lead
                                 </span>
                               )}
@@ -1066,7 +1066,7 @@ export default function UsersPage() {
               type="button"
               onClick={() => setCreateType("team_user")}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${createType === "team_user"
-                  ? "bg-white text-[#785312] shadow-xs border border-[#E2E8F0]"
+                  ? "bg-white text-[#C2410C] shadow-xs border border-[#E2E8F0]"
                   : "text-[#334155] hover:text-[#0F172A]"
                 }`}
             >
@@ -1107,7 +1107,7 @@ export default function UsersPage() {
               value={createName}
               onChange={(e) => setCreateName(e.target.value)}
               placeholder="e.g. Vivek Babu"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
               required
             />
           </div>
@@ -1124,7 +1124,7 @@ export default function UsersPage() {
                   value={createEmail}
                   onChange={(e) => setCreateEmail(e.target.value)}
                   placeholder="e.g. vivek@company.com"
-                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                   required
                 />
               </div>
@@ -1136,7 +1136,7 @@ export default function UsersPage() {
                 <select
                   value={createRole}
                   onChange={(e) => setCreateRole(e.target.value as any)}
-                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                 >
                   <option value="freelancer">Freelancer (Create & manage projects)</option>
                   <option value="super_admin">Super Admin (Full platform governance)</option>
@@ -1167,7 +1167,7 @@ export default function UsersPage() {
                         <label
                           key={p.id}
                           className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium cursor-pointer transition ${checked
-                              ? "bg-[rgba(204,160,56,0.10)] text-[#785312] border border-[rgba(204,160,56,0.22)]"
+                              ? "bg-[rgba(249,115,22,0.10)] text-[#C2410C] border border-[rgba(249,115,22,0.22)]"
                               : "hover:bg-[#F8F9FB] text-[#0F172A] border border-transparent"
                             }`}
                         >
@@ -1182,12 +1182,12 @@ export default function UsersPage() {
                                   setCreateProjectIds((prev) => prev.filter((id) => id !== p.id));
                                 }
                               }}
-                              className="h-4 w-4 rounded border-gray-300 text-[#CCA038] focus:ring-[#CCA038]"
+                              className="h-4 w-4 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]"
                             />
                             <span>{p.name}</span>
                           </div>
                           {checked && (
-                            <span className="text-[10px] uppercase font-bold tracking-wider text-[#785312] bg-white/80 px-1.5 py-0.5 rounded border border-[rgba(204,160,56,0.25)]">
+                            <span className="text-[10px] uppercase font-bold tracking-wider text-[#C2410C] bg-white/80 px-1.5 py-0.5 rounded border border-[rgba(249,115,22,0.25)]">
                               Lead
                             </span>
                           )}
@@ -1216,7 +1216,7 @@ export default function UsersPage() {
                     value={createUsername}
                     onChange={(e) => setCreateUsername(e.target.value.toLowerCase())}
                     placeholder="vivek.b"
-                    className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white pl-7 pr-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                    className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white pl-7 pr-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                     required
                   />
                 </div>
@@ -1231,7 +1231,7 @@ export default function UsersPage() {
                   value={createEmail}
                   onChange={(e) => setCreateEmail(e.target.value)}
                   placeholder="e.g. member@company.com"
-                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                 />
                 <p className="text-[11px] text-[#64748B] mt-1">
                   Used for meeting invitations, task notifications & remuneration allocations.
@@ -1252,7 +1252,7 @@ export default function UsersPage() {
                       <label
                         key={p.id}
                         className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition ${checked
-                            ? "bg-[rgba(204,160,56,0.10)] text-[#785312]"
+                            ? "bg-[rgba(249,115,22,0.10)] text-[#C2410C]"
                             : "hover:bg-[#F8F9FB] text-[#0F172A]"
                           }`}
                       >
@@ -1266,7 +1266,7 @@ export default function UsersPage() {
                               setCreateProjectIds((prev) => prev.filter((id) => id !== p.id));
                             }
                           }}
-                          className="h-4 w-4 rounded border-gray-300 text-[#CCA038] focus:ring-[#CCA038]"
+                          className="h-4 w-4 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]"
                         />
                         <span>{p.name}</span>
                       </label>
@@ -1286,7 +1286,7 @@ export default function UsersPage() {
               <select
                 value={createClientId}
                 onChange={(e) => setCreateClientId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                 required
               >
                 {projects.map((p) => (
@@ -1305,7 +1305,7 @@ export default function UsersPage() {
               <button
                 type="button"
                 onClick={() => setCreatePassword(generateRandomPassword())}
-                className="text-[11px] font-medium text-[#785312] hover:underline"
+                className="text-[11px] font-medium text-[#C2410C] hover:underline"
               >
                 Generate random
               </button>
@@ -1314,7 +1314,7 @@ export default function UsersPage() {
               type="text"
               value={createPassword}
               onChange={(e) => setCreatePassword(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 font-mono text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 font-mono text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
               required
             />
           </div>
@@ -1347,14 +1347,14 @@ export default function UsersPage() {
           description="Copy and share these credentials with the user. Passwords are securely hashed."
         >
           <div className="space-y-4">
-            <div className="rounded-2xl border border-[rgba(204,160,56,0.25)] bg-[rgba(204,160,56,0.06)] p-4 text-xs sm:text-sm text-[#0F172A] space-y-2">
+            <div className="rounded-2xl border border-[rgba(249,115,22,0.25)] bg-[rgba(249,115,22,0.06)] p-4 text-xs sm:text-sm text-[#0F172A] space-y-2">
               <div className="flex justify-between">
                 <span className="font-semibold text-[#334155]">User:</span>
                 <span className="font-medium text-[#0F172A]">{createdSuccess.name}</span>
               </div>
               <div className="flex justify-between">
                 <span className="font-semibold text-[#334155]">Account Type:</span>
-                <span className="font-medium text-[#785312]">{createdSuccess.userType}</span>
+                <span className="font-medium text-[#C2410C]">{createdSuccess.userType}</span>
               </div>
               <div className="flex justify-between">
                 <span className="font-semibold text-[#334155]">Login Handle / ID:</span>
@@ -1366,9 +1366,9 @@ export default function UsersPage() {
                   {createdSuccess.projectNames.join(", ")}
                 </span>
               </div>
-              <div className="flex justify-between pt-1 border-t border-[rgba(204,160,56,0.18)]">
+              <div className="flex justify-between pt-1 border-t border-[rgba(249,115,22,0.18)]">
                 <span className="font-semibold text-[#334155]">Password:</span>
-                <span className="font-mono font-bold text-[#785312]">
+                <span className="font-mono font-bold text-[#C2410C]">
                   {createdSuccess.passwordEntered}
                 </span>
               </div>
@@ -1413,7 +1413,7 @@ export default function UsersPage() {
                 type="text"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                 required
               />
             </div>
@@ -1428,7 +1428,7 @@ export default function UsersPage() {
                   <select
                     value={editRole}
                     onChange={(e) => setEditRole(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                    className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                   >
                     <option value="freelancer">Freelancer (Platform Lead)</option>
                     <option value="super_admin">Super Admin (Full Platform Governance)</option>
@@ -1459,7 +1459,7 @@ export default function UsersPage() {
                           value={editUsername}
                           onChange={(e) => setEditUsername(e.target.value.toLowerCase())}
                           placeholder="username"
-                          className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white pl-7 pr-3 text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                          className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white pl-7 pr-3 text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                           required
                         />
                       </div>
@@ -1476,7 +1476,7 @@ export default function UsersPage() {
                             <label
                               key={p.id}
                               className={`flex items-center gap-2 rounded px-2 py-1 text-xs cursor-pointer transition ${checked
-                                  ? "bg-[rgba(204,160,56,0.10)] text-[#785312] font-semibold"
+                                  ? "bg-[rgba(249,115,22,0.10)] text-[#C2410C] font-semibold"
                                   : "hover:bg-[#F8F9FB] text-[#0F172A]"
                                 }`}
                             >
@@ -1490,7 +1490,7 @@ export default function UsersPage() {
                                     setEditProjectIds((prev) => prev.filter((id) => id !== p.id));
                                   }
                                 }}
-                                className="h-3.5 w-3.5 rounded border-gray-300 text-[#CCA038] focus:ring-[#CCA038]"
+                                className="h-3.5 w-3.5 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]"
                               />
                               <span>{p.name}</span>
                             </label>
@@ -1505,7 +1505,7 @@ export default function UsersPage() {
                         <button
                           type="button"
                           onClick={() => setEditPassword(generateRandomPassword())}
-                          className="text-[10px] font-medium text-[#785312] hover:underline"
+                          className="text-[10px] font-medium text-[#C2410C] hover:underline"
                         >
                           Generate new
                         </button>
@@ -1514,7 +1514,7 @@ export default function UsersPage() {
                         type="text"
                         value={editPassword}
                         onChange={(e) => setEditPassword(e.target.value)}
-                        className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 font-mono text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                        className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 font-mono text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                         required
                       />
                     </div>
@@ -1546,7 +1546,7 @@ export default function UsersPage() {
                             <label
                               key={p.id}
                               className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium cursor-pointer transition ${checked
-                                  ? "bg-[rgba(204,160,56,0.10)] text-[#785312] border border-[rgba(204,160,56,0.22)]"
+                                  ? "bg-[rgba(249,115,22,0.10)] text-[#C2410C] border border-[rgba(249,115,22,0.22)]"
                                   : "hover:bg-[#F8F9FB] text-[#0F172A] border border-transparent"
                                 }`}
                             >
@@ -1561,12 +1561,12 @@ export default function UsersPage() {
                                       setEditProjectIds((prev) => prev.filter((id) => id !== p.id));
                                     }
                                   }}
-                                  className="h-4 w-4 rounded border-gray-300 text-[#CCA038] focus:ring-[#CCA038]"
+                                  className="h-4 w-4 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]"
                                 />
                                 <span className="font-semibold">{p.name}</span>
                               </div>
                               {checked && (
-                                <span className="text-[10px] uppercase font-bold tracking-wider text-[#785312] bg-white/80 px-1.5 py-0.5 rounded border border-[rgba(204,160,56,0.25)]">
+                                <span className="text-[10px] uppercase font-bold tracking-wider text-[#C2410C] bg-white/80 px-1.5 py-0.5 rounded border border-[rgba(249,115,22,0.25)]">
                                   Lead
                                 </span>
                               )}
@@ -1590,7 +1590,7 @@ export default function UsersPage() {
                   <select
                     value={editRole}
                     onChange={(e) => setEditRole(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                    className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                   >
                     <option value="team_user">Team Member (Project Collaborator)</option>
                     <option value="freelancer">💼 Promote / Switch to: Freelancer</option>
@@ -1617,7 +1617,7 @@ export default function UsersPage() {
                         value={editEmail}
                         onChange={(e) => setEditEmail(e.target.value)}
                         placeholder="e.g. user@company.com"
-                        className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                        className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                         required
                       />
                     </div>
@@ -1637,7 +1637,7 @@ export default function UsersPage() {
                         type="text"
                         value={editPassword}
                         onChange={(e) => setEditPassword(e.target.value)}
-                        className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 font-mono text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                        className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-3 font-mono text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                         required
                       />
                     </div>
@@ -1658,7 +1658,7 @@ export default function UsersPage() {
                             <label
                               key={p.id}
                               className={`flex items-center justify-between rounded px-2 py-1 text-xs cursor-pointer transition ${checked
-                                  ? "bg-[rgba(204,160,56,0.10)] text-[#785312] font-semibold"
+                                  ? "bg-[rgba(249,115,22,0.10)] text-[#C2410C] font-semibold"
                                   : "hover:bg-[#F8F9FB] text-[#0F172A]"
                                 }`}
                             >
@@ -1673,12 +1673,12 @@ export default function UsersPage() {
                                       setEditProjectIds((prev) => prev.filter((id) => id !== p.id));
                                     }
                                   }}
-                                  className="h-3.5 w-3.5 rounded border-gray-300 text-[#CCA038] focus:ring-[#CCA038]"
+                                  className="h-3.5 w-3.5 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]"
                                 />
                                 <span>{p.name}</span>
                               </div>
                               {checked && (
-                                <span className="text-[9px] uppercase font-bold text-[#785312]">
+                                <span className="text-[9px] uppercase font-bold text-[#C2410C]">
                                   Lead
                                 </span>
                               )}
@@ -1699,7 +1699,7 @@ export default function UsersPage() {
                         value={editEmail}
                         onChange={(e) => setEditEmail(e.target.value)}
                         placeholder="e.g. member@company.com"
-                        className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                        className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                       />
                       <p className="text-[11px] text-[#64748B] mt-1">
                         Used for meeting invitations, task notifications & remuneration allocations.
@@ -1717,7 +1717,7 @@ export default function UsersPage() {
                           <label
                             key={p.id}
                             className={`flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer transition ${checked
-                                ? "bg-[rgba(204,160,56,0.10)] text-[#785312]"
+                                ? "bg-[rgba(249,115,22,0.10)] text-[#C2410C]"
                                 : "hover:bg-[#F8F9FB] text-[#0F172A]"
                               }`}
                           >
@@ -1731,7 +1731,7 @@ export default function UsersPage() {
                                   setEditProjectIds((prev) => prev.filter((id) => id !== p.id));
                                 }
                               }}
-                              className="h-4 w-4 rounded border-gray-300 text-[#CCA038] focus:ring-[#CCA038]"
+                              className="h-4 w-4 rounded border-gray-300 text-[#F97316] focus:ring-[#F97316]"
                             />
                             <span>{p.name}</span>
                           </label>
@@ -1753,7 +1753,7 @@ export default function UsersPage() {
                 <select
                   value={editProjectIds[0] || ""}
                   onChange={(e) => setEditProjectIds([e.target.value])}
-                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                 >
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -1770,7 +1770,7 @@ export default function UsersPage() {
               <select
                 value={editStatus}
                 onChange={(e) => setEditStatus(e.target.value as any)}
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
               >
                 <option value="active">Active (Access granted)</option>
                 <option value="disabled">Disabled (Access blocked)</option>
@@ -1842,7 +1842,7 @@ export default function UsersPage() {
                   <button
                     type="button"
                     onClick={() => setNewPassword(generateRandomPassword())}
-                    className="text-[11px] font-medium text-[#785312] hover:underline"
+                    className="text-[11px] font-medium text-[#C2410C] hover:underline"
                   >
                     Generate random
                   </button>
@@ -1851,7 +1851,7 @@ export default function UsersPage() {
                   type="text"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 font-mono text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 font-mono text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
                   required
                 />
               </div>

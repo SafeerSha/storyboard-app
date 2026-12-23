@@ -105,7 +105,7 @@ export function TeamMemberRemunerationTab({
   if (loading) {
     return (
       <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white/80 p-12 text-center shadow-xs">
-        <Loader2 size={24} className="animate-spin text-[#CCA038] mx-auto mb-3" />
+        <Loader2 size={24} className="animate-spin text-[#F97316] mx-auto mb-3" />
         <p className="text-xs font-semibold text-[#0F172A]">Loading your remuneration ledger...</p>
         <p className="text-[11px] text-[#334155] mt-0.5">Fetching your personal allocation and disbursement records</p>
       </div>
@@ -136,7 +136,7 @@ export function TeamMemberRemunerationTab({
       {/* ── Top Header Explainer ── */}
       <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white/88 p-4 sm:p-5 shadow-2xs backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[rgba(204,160,56,0.12)] text-[#785312] border border-[rgba(204,160,56,0.2)]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[rgba(249,115,22,0.12)] text-[#C2410C] border border-[rgba(249,115,22,0.2)]">
             <Wallet size={20} />
           </div>
           <div>
@@ -173,7 +173,7 @@ export function TeamMemberRemunerationTab({
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
               My Agreed Fee
             </span>
-            <div className="h-6 w-6 rounded-md bg-[rgba(204,160,56,0.10)] flex items-center justify-center text-[#785312]">
+            <div className="h-6 w-6 rounded-md bg-[rgba(249,115,22,0.10)] flex items-center justify-center text-[#C2410C]">
               <BadgeDollarSign size={14} />
             </div>
           </div>
@@ -184,9 +184,9 @@ export function TeamMemberRemunerationTab({
             <span>
               {hasSplit ? (
                 data?.allocatedPercentage ? (
-                  <span className="text-[#785312] font-semibold">{data.allocatedPercentage}% Project Split</span>
+                  <span className="text-[#C2410C] font-semibold">{data.allocatedPercentage}% Project Split</span>
                 ) : (
-                  <span className="text-[#785312] font-semibold">Fixed Fee Allocation</span>
+                  <span className="text-[#C2410C] font-semibold">Fixed Fee Allocation</span>
                 )
               ) : (
                 <span className="text-zinc-500 italic">Not set by admin</span>
@@ -280,13 +280,13 @@ export function TeamMemberRemunerationTab({
         <div className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-white/90 p-4 shadow-2xs space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-[#0F172A]">Payout Progress</span>
-            <span className="font-bold text-[#785312]">
+            <span className="font-bold text-[#C2410C]">
               {formatCurrency(totalPaid, currency)} of {formatCurrency(allocatedAmount, currency)} ({progressPercent}%)
             </span>
           </div>
           <div className="relative h-2.5 w-full rounded-full bg-[rgba(15,23,42,0.08)] overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-[#CCA038] to-emerald-500 rounded-full transition-all duration-500 ease-out"
+              className="h-full bg-gradient-to-r from-[#F97316] to-emerald-500 rounded-full transition-all duration-500 ease-out"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -315,7 +315,7 @@ export function TeamMemberRemunerationTab({
               Record of actual payouts made to your account against project milestones.
             </p>
           </div>
-          <span className="rounded-full bg-[rgba(204,160,56,0.12)] px-2.5 py-0.5 text-xs font-bold text-[#785312]">
+          <span className="rounded-full bg-[rgba(249,115,22,0.12)] px-2.5 py-0.5 text-xs font-bold text-[#C2410C]">
             {disbursements.length} {disbursements.length === 1 ? "Disbursement" : "Disbursements"}
           </span>
         </div>

@@ -989,7 +989,7 @@ export function RemunerationClient({
     return (
       <div className="flex flex-col items-center justify-center py-20 text-zinc-500 rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 backdrop-blur-xl">
         <div className="flex items-center gap-3">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#CCA038] border-t-transparent" />
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#F97316] border-t-transparent" />
           <span className="text-sm font-medium text-[#334155]">Loading projects & remuneration history...</span>
         </div>
       </div>
@@ -1014,7 +1014,7 @@ export function RemunerationClient({
                   placeholder="Search by project, phase label, or client email..."
                   value={quotationSearch}
                   onChange={(e) => setQuotationSearch(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 pl-9 pr-8 py-2 text-xs sm:text-sm text-zinc-900 focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/20"
+                  className="w-full rounded-xl border border-zinc-200 pl-9 pr-8 py-2 text-xs sm:text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
                 />
                 {quotationSearch && (
                   <button
@@ -1041,7 +1041,7 @@ export function RemunerationClient({
             {/* Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-100">
               <span className="text-xs font-semibold text-zinc-500 mr-1 flex items-center gap-1">
-                <Filter className="w-3 h-3 text-[#CCA038]" />
+                <Filter className="w-3 h-3 text-[#F97316]" />
                 Filter:
               </span>
               {[
@@ -1079,14 +1079,14 @@ export function RemunerationClient({
 
           {/* Quotations List */}
           {isLoadingSavedEstimate && (
-            <div className="p-3 bg-[#CCA038]/10 border border-[#CCA038]/20 rounded-xl text-center text-xs font-semibold text-[#785312] animate-pulse">
+            <div className="p-3 bg-[#F97316]/10 border border-[#F97316]/20 rounded-xl text-center text-xs font-semibold text-[#C2410C] animate-pulse">
               Loading quotation into editor...
             </div>
           )}
 
           {filteredEstimates.length === 0 ? (
             <div className="rounded-2xl border border-zinc-200 bg-white p-12 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.20)] text-[#785312] flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-full bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.20)] text-[#C2410C] flex items-center justify-center mx-auto">
                 <Send className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-zinc-900">
@@ -1147,7 +1147,7 @@ export function RemunerationClient({
                     key={est.id}
                     className={`rounded-2xl border bg-white p-5 sm:p-6 transition-all duration-200 shadow-sm hover:shadow-md ${
                       isSelected
-                        ? "border-[#CCA038] ring-2 ring-[#CCA038]/20"
+                        ? "border-[#F97316] ring-2 ring-[#F97316]/20"
                         : "border-zinc-200 hover:border-zinc-300"
                     }`}
                   >
@@ -1164,7 +1164,7 @@ export function RemunerationClient({
                           </span>
                         )}
                         {estScope && (
-                          <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-[#CCA038]/10 text-[#785312]">
+                          <span className="inline-flex px-2 py-0.5 rounded text-[10px] font-bold bg-[#F97316]/10 text-[#C2410C]">
                             {estScope === "frontend" ? "Frontend" : estScope === "backend" ? "Backend" : "Full Stack"}
                           </span>
                         )}
@@ -1238,7 +1238,7 @@ export function RemunerationClient({
                         <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
                           Proposal Fee
                         </span>
-                        <p className="text-lg font-extrabold text-[#785312] mt-0.5">
+                        <p className="text-lg font-extrabold text-[#C2410C] mt-0.5">
                           {estFormatter.format(est.final_amount)}
                         </p>
                       </div>
@@ -1273,13 +1273,13 @@ export function RemunerationClient({
                       {recipients.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-xs font-semibold text-zinc-500 flex items-center gap-1">
-                            <Mail className="w-3.5 h-3.5 text-[#CCA038]" />
+                            <Mail className="w-3.5 h-3.5 text-[#F97316]" />
                             {pubStatus === "recalled" ? "Previously Sent to:" : "Sent to:"}
                           </span>
                           {recipients.map((rec, i) => (
                             <span
                               key={rec.id || i}
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#CCA038]/[0.08] border border-[#CCA038]/25 text-xs text-zinc-800"
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F97316]/[0.08] border border-[#F97316]/25 text-xs text-zinc-800"
                             >
                               <span className="font-semibold text-zinc-900">{rec.name}</span>
                               {rec.email ? (
@@ -1360,7 +1360,7 @@ export function RemunerationClient({
                                 setSelectedProjectId(est.project_id);
                                 setIsPublishModalOpen(true);
                               }}
-                              className="flex items-center gap-1.5 text-xs py-1.5 px-3 border-[#CCA038]/40 text-[#785312] hover:bg-[#CCA038]/10 font-semibold"
+                              className="flex items-center gap-1.5 text-xs py-1.5 px-3 border-[#F97316]/40 text-[#C2410C] hover:bg-[#F97316]/10 font-semibold"
                             >
                               <Send className="w-3.5 h-3.5" />
                               Manage Client Access
@@ -1438,7 +1438,7 @@ export function RemunerationClient({
                 <select
                   value={selectedProjectId}
                   onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/20"
+                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
                 >
                   <option value="">Select Project</option>
                   {projects.map(p => (
@@ -1456,7 +1456,7 @@ export function RemunerationClient({
               min="0"
               value={hourlyRate}
               onChange={(e) => handleBaseRateChange(parseFloat(e.target.value) || 0)}
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/20"
+              className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
             />
           </div>
           
@@ -1465,7 +1465,7 @@ export function RemunerationClient({
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/20"
+              className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
             >
               <option value="INR">INR (₹)</option>
               <option value="USD">USD ($)</option>
@@ -1481,7 +1481,7 @@ export function RemunerationClient({
         <div className="pt-2 border-t border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
             <div className="flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-[#CCA038]" />
+              <Tag className="w-3.5 h-3.5 text-[#F97316]" />
               <label className="text-xs font-bold uppercase tracking-wider text-zinc-700">
                 Milestone / Phase Label
               </label>
@@ -1498,7 +1498,7 @@ export function RemunerationClient({
                 placeholder="e.g. Phase 1, MVP, Phase 2..."
                 value={estimateLabel}
                 onChange={(e) => setEstimateLabel(e.target.value)}
-                className="w-full rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/20"
+                className="w-full rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
               />
               {estimateLabel && (
                 <button
@@ -1519,7 +1519,7 @@ export function RemunerationClient({
                   onClick={() => setEstimateLabel(chip)}
                   className={`text-[11px] font-medium px-2 py-1 rounded-md border transition-colors ${
                     estimateLabel === chip
-                      ? "border-[#CCA038] bg-[#CCA038]/10 text-[#8c6b2d] font-semibold"
+                      ? "border-[#F97316] bg-[#F97316]/10 text-[#8c6b2d] font-semibold"
                       : "border-zinc-200 hover:border-zinc-300 bg-zinc-50 text-zinc-600"
                   }`}
                 >
@@ -1534,7 +1534,7 @@ export function RemunerationClient({
         <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="space-y-0.5 sm:max-w-[240px]">
             <div className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#CCA038]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#F97316]" />
               <label className="text-xs font-bold uppercase tracking-wider text-zinc-700">
                 Custom AI Instructions
               </label>
@@ -1549,7 +1549,7 @@ export function RemunerationClient({
               placeholder="Enter custom instructions to inject into the AI prompt..."
               value={customPrompt}
               onChange={(e) => setCustomPrompt(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-xs sm:text-sm text-zinc-900 focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/20 min-h-[64px] resize-y"
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-xs sm:text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20 min-h-[64px] resize-y"
             />
           </div>
         </div>
@@ -1572,14 +1572,14 @@ export function RemunerationClient({
               onClick={() => handleScopeChange("frontend")}
               className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
                 workScope === "frontend"
-                  ? "border-[#CCA038] bg-[#CCA038]/[0.06] ring-1 ring-[#CCA038] shadow-sm"
+                  ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316] shadow-sm"
                   : "border-zinc-200 hover:border-zinc-300 bg-white"
               }`}
             >
               <div
                 className={`p-2 rounded-lg shrink-0 ${
                   workScope === "frontend"
-                    ? "bg-[#CCA038] text-white"
+                    ? "bg-[#F97316] text-white"
                     : "bg-zinc-100 text-zinc-500"
                 }`}
               >
@@ -1589,7 +1589,7 @@ export function RemunerationClient({
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-zinc-900">Frontend Only</p>
                   {workScope === "frontend" && (
-                    <span className="h-2 w-2 rounded-full bg-[#CCA038]" />
+                    <span className="h-2 w-2 rounded-full bg-[#F97316]" />
                   )}
                 </div>
                 <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
@@ -1604,14 +1604,14 @@ export function RemunerationClient({
               onClick={() => handleScopeChange("backend")}
               className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
                 workScope === "backend"
-                  ? "border-[#CCA038] bg-[#CCA038]/[0.06] ring-1 ring-[#CCA038] shadow-sm"
+                  ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316] shadow-sm"
                   : "border-zinc-200 hover:border-zinc-300 bg-white"
               }`}
             >
               <div
                 className={`p-2 rounded-lg shrink-0 ${
                   workScope === "backend"
-                    ? "bg-[#CCA038] text-white"
+                    ? "bg-[#F97316] text-white"
                     : "bg-zinc-100 text-zinc-500"
                 }`}
               >
@@ -1621,7 +1621,7 @@ export function RemunerationClient({
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-zinc-900">Backend Only</p>
                   {workScope === "backend" && (
-                    <span className="h-2 w-2 rounded-full bg-[#CCA038]" />
+                    <span className="h-2 w-2 rounded-full bg-[#F97316]" />
                   )}
                 </div>
                 <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
@@ -1636,14 +1636,14 @@ export function RemunerationClient({
               onClick={() => handleScopeChange("both")}
               className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
                 workScope === "both"
-                  ? "border-[#CCA038] bg-[#CCA038]/[0.06] ring-1 ring-[#CCA038] shadow-sm"
+                  ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316] shadow-sm"
                   : "border-zinc-200 hover:border-zinc-300 bg-white"
               }`}
             >
               <div
                 className={`p-2 rounded-lg shrink-0 ${
                   workScope === "both"
-                    ? "bg-[#CCA038] text-white"
+                    ? "bg-[#F97316] text-white"
                     : "bg-zinc-100 text-zinc-500"
                 }`}
               >
@@ -1653,7 +1653,7 @@ export function RemunerationClient({
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-semibold text-zinc-900">Full Stack (Both)</p>
                   {workScope === "both" && (
-                    <span className="h-2 w-2 rounded-full bg-[#CCA038]" />
+                    <span className="h-2 w-2 rounded-full bg-[#F97316]" />
                   )}
                 </div>
                 <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
@@ -1676,7 +1676,7 @@ export function RemunerationClient({
               onClick={() => handleDbDesignToggle(!includeDbDesign)}
               className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                 includeDbDesign
-                  ? "border-[#CCA038] bg-[#CCA038]/[0.04] ring-1 ring-[#CCA038]/40"
+                  ? "border-[#F97316] bg-[#F97316]/[0.04] ring-1 ring-[#F97316]/40"
                   : "border-zinc-200 bg-white hover:border-zinc-300 opacity-80"
               }`}
             >
@@ -1685,11 +1685,11 @@ export function RemunerationClient({
                 checked={includeDbDesign}
                 onChange={(e) => handleDbDesignToggle(e.target.checked)}
                 onClick={(e) => e.stopPropagation()}
-                className="mt-1 rounded border-zinc-300 text-[#CCA038] focus:ring-[#CCA038]"
+                className="mt-1 rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <Database className="w-4 h-4 text-[#CCA038]" />
+                  <Database className="w-4 h-4 text-[#F97316]" />
                   <p className="text-sm font-semibold text-zinc-900">Database Design</p>
                 </div>
                 <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
@@ -1703,7 +1703,7 @@ export function RemunerationClient({
               onClick={() => handleUnitTestingToggle(!includeUnitTesting)}
               className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                 includeUnitTesting
-                  ? "border-[#CCA038] bg-[#CCA038]/[0.04] ring-1 ring-[#CCA038]/40"
+                  ? "border-[#F97316] bg-[#F97316]/[0.04] ring-1 ring-[#F97316]/40"
                   : "border-zinc-200 bg-white hover:border-zinc-300 opacity-80"
               }`}
             >
@@ -1712,12 +1712,12 @@ export function RemunerationClient({
                 checked={includeUnitTesting}
                 onChange={(e) => handleUnitTestingToggle(e.target.checked)}
                 onClick={(e) => e.stopPropagation()}
-                className="mt-1 rounded border-zinc-300 text-[#CCA038] focus:ring-[#CCA038]"
+                className="mt-1 rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <TestTubes className="w-4 h-4 text-[#CCA038]" />
+                    <TestTubes className="w-4 h-4 text-[#F97316]" />
                     <p className="text-sm font-semibold text-zinc-900">Unit Testing</p>
                   </div>
                   {includeUnitTesting && (
@@ -1728,7 +1728,7 @@ export function RemunerationClient({
                       <select
                         value={unitTestIntensity}
                         onChange={(e) => handleUnitTestIntensityChange(e.target.value as UnitTestIntensity)}
-                        className="rounded border border-zinc-200 bg-white px-2 py-0.5 text-xs font-semibold text-zinc-800 focus:border-[#CCA038] focus:outline-none cursor-pointer"
+                        className="rounded border border-zinc-200 bg-white px-2 py-0.5 text-xs font-semibold text-zinc-800 focus:border-[#F97316] focus:outline-none cursor-pointer"
                         title="Select test coverage intensity (Lean is recommended for realistic minimum hours)"
                       >
                         <option value="lean">Lean (12%)</option>
@@ -1753,7 +1753,7 @@ export function RemunerationClient({
               onClick={() => setIncludeDeployment(!includeDeployment)}
               className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                 includeDeployment
-                  ? "border-[#CCA038] bg-[#CCA038]/[0.04] ring-1 ring-[#CCA038]/40"
+                  ? "border-[#F97316] bg-[#F97316]/[0.04] ring-1 ring-[#F97316]/40"
                   : "border-zinc-200 bg-white hover:border-zinc-300 opacity-80"
               }`}
             >
@@ -1762,12 +1762,12 @@ export function RemunerationClient({
                 checked={includeDeployment}
                 onChange={(e) => setIncludeDeployment(e.target.checked)}
                 onClick={(e) => e.stopPropagation()}
-                className="mt-1 rounded border-zinc-300 text-[#CCA038] focus:ring-[#CCA038]"
+                className="mt-1 rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <Rocket className="w-4 h-4 text-[#CCA038]" />
+                    <Rocket className="w-4 h-4 text-[#F97316]" />
                     <p className="text-sm font-semibold text-zinc-900">Deployment & DevOps</p>
                   </div>
                   {includeDeployment && (
@@ -1781,7 +1781,7 @@ export function RemunerationClient({
                         max="100"
                         value={deploymentHours}
                         onChange={(e) => setDeploymentHours(parseFloat(e.target.value) || 0)}
-                        className="w-14 rounded border border-zinc-200 px-1.5 py-0.5 text-xs text-right font-semibold text-zinc-900 focus:border-[#CCA038]"
+                        className="w-14 rounded border border-zinc-200 px-1.5 py-0.5 text-xs text-right font-semibold text-zinc-900 focus:border-[#F97316]"
                       />
                       <span className="text-[11px] text-zinc-500 font-medium">hrs</span>
                     </div>
@@ -1804,16 +1804,16 @@ export function RemunerationClient({
                 id="customRates"
                 checked={customRatesEnabled}
                 onChange={(e) => handleCustomRatesToggle(e.target.checked)}
-                className="rounded border-zinc-300 text-[#CCA038] focus:ring-[#CCA038]"
+                className="rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
               />
               <label htmlFor="customRates" className="text-xs font-semibold text-zinc-700 cursor-pointer flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#CCA038]" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#F97316]" />
                 Customize hourly rates per discipline
               </label>
             </div>
 
             {customRatesEnabled && (
-              <span className="text-xs font-medium text-[#785312] bg-[#CCA038]/10 px-2.5 py-0.5 rounded-full">
+              <span className="text-xs font-medium text-[#C2410C] bg-[#F97316]/10 px-2.5 py-0.5 rounded-full">
                 Blended Effective Rate: {formatter.format(effectiveHourlyRate)}/hr
               </span>
             )}
@@ -1825,7 +1825,7 @@ export function RemunerationClient({
               {workScope !== "backend" && (
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <Code2 className="w-3 h-3 text-[#CCA038]" />
+                    <Code2 className="w-3 h-3 text-[#F97316]" />
                     Frontend Rate ({currency})
                   </label>
                   <input
@@ -1833,7 +1833,7 @@ export function RemunerationClient({
                     min="0"
                     value={frontendRate}
                     onChange={(e) => setFrontendRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#CCA038]"
+                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
                   />
                 </div>
               )}
@@ -1842,7 +1842,7 @@ export function RemunerationClient({
               {workScope !== "frontend" && (
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <Server className="w-3 h-3 text-[#CCA038]" />
+                    <Server className="w-3 h-3 text-[#F97316]" />
                     Backend Rate ({currency})
                   </label>
                   <input
@@ -1850,7 +1850,7 @@ export function RemunerationClient({
                     min="0"
                     value={backendRate}
                     onChange={(e) => setBackendRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#CCA038]"
+                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
                   />
                 </div>
               )}
@@ -1859,7 +1859,7 @@ export function RemunerationClient({
               {includeDbDesign && (
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <Database className="w-3 h-3 text-[#CCA038]" />
+                    <Database className="w-3 h-3 text-[#F97316]" />
                     DB Design Rate ({currency})
                   </label>
                   <input
@@ -1867,7 +1867,7 @@ export function RemunerationClient({
                     min="0"
                     value={dbDesignRate}
                     onChange={(e) => setDbDesignRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#CCA038]"
+                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
                   />
                 </div>
               )}
@@ -1876,7 +1876,7 @@ export function RemunerationClient({
               {includeUnitTesting && (
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <TestTubes className="w-3 h-3 text-[#CCA038]" />
+                    <TestTubes className="w-3 h-3 text-[#F97316]" />
                     Unit Testing Rate ({currency})
                   </label>
                   <input
@@ -1884,7 +1884,7 @@ export function RemunerationClient({
                     min="0"
                     value={unitTestingRate}
                     onChange={(e) => setUnitTestingRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#CCA038]"
+                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
                   />
                 </div>
               )}
@@ -1893,7 +1893,7 @@ export function RemunerationClient({
               {includeDeployment && (
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <Rocket className="w-3 h-3 text-[#CCA038]" />
+                    <Rocket className="w-3 h-3 text-[#F97316]" />
                     Deployment Rate ({currency})
                   </label>
                   <input
@@ -1901,7 +1901,7 @@ export function RemunerationClient({
                     min="0"
                     value={deploymentRate}
                     onChange={(e) => setDeploymentRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#CCA038]"
+                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
                   />
                 </div>
               )}
@@ -1917,7 +1917,7 @@ export function RemunerationClient({
               id="contingency" 
               checked={contingencyPercentage > 0}
               onChange={(e) => setContingencyPercentage(e.target.checked ? 10 : 0)}
-              className="rounded border-zinc-300 text-[#CCA038] focus:ring-[#CCA038]"
+              className="rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
             />
             <label htmlFor="contingency" className="text-sm text-zinc-700">Include contingency</label>
             {contingencyPercentage > 0 && (
@@ -1948,7 +1948,7 @@ export function RemunerationClient({
         <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
           
           {/* Summary Card */}
-          <div className="rounded-2xl border border-[rgba(204,160,56,0.25)] bg-gradient-to-br from-[#FCFBFC] to-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-[rgba(249,115,22,0.25)] bg-gradient-to-br from-[#FCFBFC] to-white p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">Project Remuneration Summary</h2>
@@ -1965,7 +1965,7 @@ export function RemunerationClient({
                     {estimateLabel}
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#CCA038]/10 text-[#785312] border border-[#CCA038]/30">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#F97316]/10 text-[#C2410C] border border-[#F97316]/30">
                   {workScope === "frontend" && <Code2 className="w-3.5 h-3.5" />}
                   {workScope === "backend" && <Server className="w-3.5 h-3.5" />}
                   {workScope === "both" && <Layers className="w-3.5 h-3.5" />}
@@ -2093,7 +2093,7 @@ export function RemunerationClient({
                 <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Effective Rate</p>
                 <p className="text-2xl font-bold text-slate-900 mt-1">{formatter.format(effectiveHourlyRate)}/h</p>
                 {customRatesEnabled && (
-                  <p className="text-[11px] text-[#785312] mt-0.5">Discipline-weighted</p>
+                  <p className="text-[11px] text-[#C2410C] mt-0.5">Discipline-weighted</p>
                 )}
               </div>
               <div>
@@ -2102,10 +2102,10 @@ export function RemunerationClient({
               </div>
             </div>
             
-            <div className="flex flex-col md:flex-row md:items-center justify-between p-4 bg-[rgba(204,160,56,0.06)] rounded-xl border border-[rgba(204,160,56,0.18)]">
+            <div className="flex flex-col md:flex-row md:items-center justify-between p-4 bg-[rgba(249,115,22,0.06)] rounded-xl border border-[rgba(249,115,22,0.18)]">
               <div>
-                <p className="text-sm font-semibold text-[#785312]">Contingency Buffer ({contingencyPercentage}%)</p>
-                <p className="text-lg font-bold text-[#785312]">{formatter.format(contingencyAmount)}</p>
+                <p className="text-sm font-semibold text-[#C2410C]">Contingency Buffer ({contingencyPercentage}%)</p>
+                <p className="text-lg font-bold text-[#C2410C]">{formatter.format(contingencyAmount)}</p>
               </div>
               <div className="mt-4 md:mt-0 text-left md:text-right">
                 <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Final Expected Remuneration</p>
@@ -2114,7 +2114,7 @@ export function RemunerationClient({
             </div>
 
             {/* Overall Package Discussion Trigger */}
-            <div className="mt-3 pt-3 border-t border-[rgba(204,160,56,0.18)] flex items-center justify-between">
+            <div className="mt-3 pt-3 border-t border-[rgba(249,115,22,0.18)] flex items-center justify-between">
               <p className="text-xs text-zinc-500">
                 {currentPublishing?.status ? `Publication Status: ${currentPublishing.status.toUpperCase()}` : "Quotation not yet published to client."}
               </p>
@@ -2126,12 +2126,12 @@ export function RemunerationClient({
                     sectionTitle: "Overall Package & Commercial Terms",
                   })
                 }
-                className="text-xs font-semibold text-[#785312] hover:underline flex items-center gap-1.5"
+                className="text-xs font-semibold text-[#C2410C] hover:underline flex items-center gap-1.5"
               >
-                <MessageSquare className="w-3.5 h-3.5 text-[#CCA038]" />
+                <MessageSquare className="w-3.5 h-3.5 text-[#F97316]" />
                 Discuss Commercial Terms
                 {Number(currentPublishing?.discussions?.["summary"]?.messages?.length || 0) > 0 && (
-                  <span className="rounded-full bg-[#CCA038] px-1.5 py-0.2 text-[9px] font-bold text-white">
+                  <span className="rounded-full bg-[#F97316] px-1.5 py-0.2 text-[9px] font-bold text-white">
                     {currentPublishing?.discussions?.["summary"]?.messages?.length}
                   </span>
                 )}
@@ -2191,7 +2191,7 @@ export function RemunerationClient({
                         step="0.5"
                         value={deploymentHours}
                         onChange={(e) => setDeploymentHours(parseFloat(e.target.value) || 0)}
-                        className="w-20 rounded border border-zinc-300 px-2 py-1 text-right focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/20 font-bold"
+                        className="w-20 rounded border border-zinc-300 px-2 py-1 text-right focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20 font-bold"
                       />
                     </div>
                     <div className="flex items-center justify-between text-sm mt-1 pt-2 border-t border-emerald-200/60">
@@ -2239,7 +2239,7 @@ export function RemunerationClient({
                                     handleUpdateStoryEffort(idx, "frontendHours", val === "" ? 0 : parseFloat(val) || 0);
                                   }}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="w-12 h-5 rounded border border-zinc-300 bg-white px-1 text-center font-bold text-zinc-900 focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/40 focus:outline-none transition"
+                                  className="w-12 h-5 rounded border border-zinc-300 bg-white px-1 text-center font-bold text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/40 focus:outline-none transition"
                                 />
                                 <span>h</span>
                               </span>
@@ -2257,7 +2257,7 @@ export function RemunerationClient({
                                     handleUpdateStoryEffort(idx, "backendHours", val === "" ? 0 : parseFloat(val) || 0);
                                   }}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="w-12 h-5 rounded border border-zinc-300 bg-white px-1 text-center font-bold text-zinc-900 focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/40 focus:outline-none transition"
+                                  className="w-12 h-5 rounded border border-zinc-300 bg-white px-1 text-center font-bold text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/40 focus:outline-none transition"
                                 />
                                 <span>h</span>
                               </span>
@@ -2308,13 +2308,13 @@ export function RemunerationClient({
                             href={`/project/${selectedProjectId}?story=${story.storyId}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group/story inline-flex items-center gap-1.5 font-semibold text-slate-900 hover:text-[#785312] transition-colors"
+                            className="group/story inline-flex items-center gap-1.5 font-semibold text-slate-900 hover:text-[#C2410C] transition-colors"
                             title="Click to open and inspect this story in Project Workspace"
                           >
                             <span className="group-hover/story:underline underline-offset-2">
                               {story.title || projectStoriesMap[story.storyId]?.title || `Story ${story.storyId.slice(0, 8)}`}
                             </span>
-                            <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover/story:text-[#785312] transition-colors shrink-0" />
+                            <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover/story:text-[#C2410C] transition-colors shrink-0" />
                           </a>
                         </div>
                         <p className="text-xs text-slate-500 mt-1">{story.reasoning}</p>
@@ -2328,12 +2328,12 @@ export function RemunerationClient({
                                 sectionTitle: story.title || projectStoriesMap[story.storyId]?.title || `Story ${story.storyId.slice(0, 8)}`,
                               })
                             }
-                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#785312] hover:text-[#5e4922] bg-[#CCA038]/[0.08] hover:bg-[#CCA038]/[0.15] px-2.5 py-1 rounded-lg border border-[#CCA038]/20 transition"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C2410C] hover:text-[#5e4922] bg-[#F97316]/[0.08] hover:bg-[#F97316]/[0.15] px-2.5 py-1 rounded-lg border border-[#F97316]/20 transition"
                           >
                             <MessageSquare className="w-3 h-3" />
                             Client Discussions
                             {Number(currentPublishing?.discussions?.[`story_${story.storyId}`]?.messages?.length || 0) > 0 && (
-                              <span className="rounded-full bg-[#CCA038] px-1.5 py-0.2 text-[9px] font-bold text-white">
+                              <span className="rounded-full bg-[#F97316] px-1.5 py-0.2 text-[9px] font-bold text-white">
                                 {currentPublishing?.discussions?.[`story_${story.storyId}`]?.messages?.length}
                               </span>
                             )}
@@ -2380,7 +2380,7 @@ export function RemunerationClient({
                             step="0.5"
                             value={story.final_hours}
                             onChange={(e) => handleUpdateStoryHours(idx, parseFloat(e.target.value) || 0)}
-                            className="w-20 rounded border border-zinc-300 px-2 py-1 text-right focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]/20 font-bold"
+                            className="w-20 rounded border border-zinc-300 px-2 py-1 text-right focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20 font-bold"
                           />
                         </div>
                         <div className="flex items-center justify-between text-sm mt-1 pt-2 border-t border-zinc-100">
@@ -2401,7 +2401,7 @@ export function RemunerationClient({
               <Button
                 variant="outline"
                 onClick={() => setIsPublishModalOpen(true)}
-                className="flex items-center gap-1.5 border-[#CCA038]/40 text-[#785312] hover:bg-[#CCA038]/10 font-semibold"
+                className="flex items-center gap-1.5 border-[#F97316]/40 text-[#C2410C] hover:bg-[#F97316]/10 font-semibold"
               >
                 <Send className="w-3.5 h-3.5" />
                 {currentPublishing?.status === "published" || currentPublishing?.status === "negotiating" || currentPublishing?.status === "approved"
@@ -2449,9 +2449,9 @@ export function RemunerationClient({
 
           {/* Quick link to Sent Quotations tab */}
           {savedEstimates.length > 0 && (
-            <div className="rounded-2xl border border-[rgba(204,160,56,0.25)] bg-gradient-to-r from-[#FCFBFC] via-white to-[#FCFBFC] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+            <div className="rounded-2xl border border-[rgba(249,115,22,0.25)] bg-gradient-to-r from-[#FCFBFC] via-white to-[#FCFBFC] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-[#CCA038]/10 border border-[#CCA038]/20 flex items-center justify-center text-[#785312] shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#F97316]/10 border border-[#F97316]/20 flex items-center justify-center text-[#C2410C] shrink-0">
                   <Send className="w-4 h-4" />
                 </div>
                 <div>
@@ -2466,7 +2466,7 @@ export function RemunerationClient({
               <Button
                 variant="outline"
                 onClick={() => handleSwitchView("quotations")}
-                className="text-xs font-semibold text-[#785312] border-[#CCA038]/40 hover:bg-[#CCA038]/10 shrink-0"
+                className="text-xs font-semibold text-[#C2410C] border-[#F97316]/40 hover:bg-[#F97316]/10 shrink-0"
               >
                 View Sent Quotations Tab →
               </Button>

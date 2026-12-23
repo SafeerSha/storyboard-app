@@ -173,7 +173,7 @@ export function AiAgentPromptModal({
       footer={
         <div className="flex w-full flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs text-[#334155]">
-            <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#785312] bg-[rgba(204,160,56,0.10)] px-2 py-0.5 rounded border border-[rgba(204,160,56,0.18)]">
+            <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#C2410C] bg-[rgba(249,115,22,0.10)] px-2 py-0.5 rounded border border-[rgba(249,115,22,0.18)]">
               {normalizedCriteria.length} {normalizedCriteria.length === 1 ? "criterion" : "criteria"}
             </span>
             <span>•</span>
@@ -226,7 +226,7 @@ export function AiAgentPromptModal({
                 onClick={() => setPreset(p.id)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg transition cursor-pointer ${
                   preset === p.id
-                    ? "bg-[#785312] text-white shadow-2xs font-semibold"
+                    ? "bg-[#C2410C] text-white shadow-2xs font-semibold"
                     : "bg-white text-[#0F172A] hover:bg-slate-100 border border-[rgba(15,23,42,0.12)]"
                 }`}
               >
@@ -241,10 +241,10 @@ export function AiAgentPromptModal({
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<Sparkles size={13} className={isEnhancing ? "animate-spin text-[#785312]" : "text-[#785312]"} />}
+              leftIcon={<Sparkles size={13} className={isEnhancing ? "animate-spin text-[#C2410C]" : "text-[#C2410C]"} />}
               isLoading={isEnhancing}
               onClick={handleEnhanceWithAi}
-              className="text-xs text-[#785312] hover:bg-[rgba(204,160,56,0.08)]"
+              className="text-xs text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)]"
               title="Enrich with Gemini AI to generate tailored file structures, code patterns, and edge cases"
             >
               {enhancedPrompt ? "Regenerate with AI" : "Deepen with Gemini AI"}
@@ -257,7 +257,7 @@ export function AiAgentPromptModal({
                 onClick={() => setViewMode("preview")}
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
                   viewMode === "preview"
-                    ? "bg-[#785312] text-white shadow-2xs"
+                    ? "bg-[#C2410C] text-white shadow-2xs"
                     : "text-[#334155] hover:text-[#0F172A]"
                 }`}
                 title="Structured view"
@@ -270,7 +270,7 @@ export function AiAgentPromptModal({
                 onClick={() => setViewMode("raw")}
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
                   viewMode === "raw"
-                    ? "bg-[#785312] text-white shadow-2xs"
+                    ? "bg-[#C2410C] text-white shadow-2xs"
                     : "text-[#334155] hover:text-[#0F172A]"
                 }`}
                 title="Raw markdown code"
@@ -286,7 +286,7 @@ export function AiAgentPromptModal({
               onClick={() => setShowTechSettings((prev) => !prev)}
               className={`grid h-7 w-7 place-items-center rounded-lg border transition cursor-pointer ${
                 showTechSettings
-                  ? "bg-[#785312]/10 border-[#785312] text-[#785312]"
+                  ? "bg-[#C2410C]/10 border-[#C2410C] text-[#C2410C]"
                   : "bg-white border-[rgba(15,23,42,0.12)] text-[#334155] hover:text-[#0F172A]"
               }`}
               title="Customize tech stack"
@@ -308,7 +308,7 @@ export function AiAgentPromptModal({
               value={techStackHint}
               onChange={(e) => setTechStackHint(e.target.value)}
               placeholder="e.g. Next.js 15, TypeScript, Tailwind CSS, Supabase, Prisma"
-              className="w-full rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs text-amber-950 outline-none focus:border-[#785312] focus:ring-1 focus:ring-[#785312]"
+              className="w-full rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs text-amber-950 outline-none focus:border-[#C2410C] focus:ring-1 focus:ring-[#C2410C]"
             />
           </div>
         )}
@@ -362,7 +362,7 @@ export function AiAgentPromptModal({
             {/* Criteria Box */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="font-semibold text-slate-900 uppercase text-[11px] tracking-wider text-[#785312]">
+                <h4 className="font-semibold text-slate-900 uppercase text-[11px] tracking-wider text-[#C2410C]">
                   Acceptance Criteria ({normalizedCriteria.length})
                 </h4>
                 <span className="text-[11px] text-slate-400">Strict verification requirements</span>
@@ -373,7 +373,7 @@ export function AiAgentPromptModal({
                     key={idx}
                     className="flex items-start gap-2.5 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80"
                   >
-                    <span className="font-mono text-[10px] font-bold text-[#785312] bg-[rgba(204,160,56,0.12)] px-1.5 py-0.5 rounded shrink-0">
+                    <span className="font-mono text-[10px] font-bold text-[#C2410C] bg-[rgba(249,115,22,0.12)] px-1.5 py-0.5 rounded shrink-0">
                       AC-{idx + 1}
                     </span>
                     <span className="text-slate-800 leading-relaxed">{ac}</span>

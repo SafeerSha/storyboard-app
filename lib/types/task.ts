@@ -88,6 +88,7 @@ export interface Task {
   } | null;
   notes_count?: number;
   attachments_count?: number;
+  total_logged_seconds?: number;
   notes?: TaskNote[];
   attachments?: TaskAttachment[];
 }

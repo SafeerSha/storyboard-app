@@ -117,7 +117,7 @@ export function AdminMeetingsWorkspace({
         value: p.id,
         label: p.name,
         description: p.description || undefined,
-        icon: <FolderKanban size={13} className="text-[#CCA038]" />,
+        icon: <FolderKanban size={13} className="text-[#F97316]" />,
       })),
     ],
     [projects]
@@ -378,7 +378,7 @@ export function AdminMeetingsWorkspace({
             Projects with Calls
           </span>
           <p className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">{uniqueProjectsCount}</p>
-          <p className="text-[11px] text-[#785312] font-medium">Across active clients</p>
+          <p className="text-[11px] text-[#C2410C] font-medium">Across active clients</p>
         </div>
       </div>
 
@@ -455,7 +455,7 @@ export function AdminMeetingsWorkspace({
               placeholder="Search by title, agenda, project..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] pl-8 pr-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#CCA038]"
+              className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] pl-8 pr-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#F97316]"
             />
           </div>
 
@@ -474,7 +474,7 @@ export function AdminMeetingsWorkspace({
       {/* 4. Meetings Cards Grid */}
       {loading ? (
         <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-12 text-center space-y-3">
-          <Loader2 size={24} className="animate-spin text-[#CCA038] mx-auto" />
+          <Loader2 size={24} className="animate-spin text-[#F97316] mx-auto" />
           <p className="text-xs text-[#334155]">Loading meetings across projects...</p>
         </div>
       ) : filteredMeetings.length === 0 ? (
@@ -519,14 +519,14 @@ export function AdminMeetingsWorkspace({
             return (
               <div
                 key={m.id}
-                className="group relative rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-4 shadow-2xs hover:shadow-md hover:border-[#CCA038]/30 transition-all flex flex-col justify-between"
+                className="group relative rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-4 shadow-2xs hover:shadow-md hover:border-[#F97316]/30 transition-all flex flex-col justify-between"
               >
                 {/* Header: Project Badge + Status & Menu */}
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2.5">
                     <Link
                       href={`/project/${m.project_id}?tab=meetings`}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[rgba(204,160,56,0.08)] text-[11px] font-bold text-[#785312] hover:bg-[rgba(204,160,56,0.16)] transition truncate max-w-[200px]"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[rgba(249,115,22,0.08)] text-[11px] font-bold text-[#C2410C] hover:bg-[rgba(249,115,22,0.16)] transition truncate max-w-[200px]"
                       title={`Go to ${m.projectName || "Project"}`}
                     >
                       <FolderKanban size={11} className="shrink-0" />
@@ -579,7 +579,7 @@ export function AdminMeetingsWorkspace({
                               }}
                               className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-zinc-100 text-zinc-700 font-medium text-left cursor-pointer"
                             >
-                              <Share2 size={13} className="text-[#785312]" />
+                              <Share2 size={13} className="text-[#C2410C]" />
                               Share Invitation
                             </button>
 
@@ -659,7 +659,7 @@ export function AdminMeetingsWorkspace({
                         setSelectedMeeting(m);
                         setDetailsModalOpen(true);
                       }}
-                      className="text-sm font-bold text-[#0F172A] group-hover:text-[#785312] transition-colors cursor-pointer line-clamp-1"
+                      className="text-sm font-bold text-[#0F172A] group-hover:text-[#C2410C] transition-colors cursor-pointer line-clamp-1"
                       title={m.title}
                     >
                       {m.title}
@@ -670,7 +670,7 @@ export function AdminMeetingsWorkspace({
                   <div className="rounded-xl bg-[#F8F9FB] p-2.5 border border-[rgba(15,23,42,0.06)] space-y-1 text-xs mb-3">
                     <div className="flex items-center justify-between text-zinc-700 font-semibold">
                       <span>{dateStr}</span>
-                      <span className="text-[11px] font-mono text-[#785312]">{durationStr}</span>
+                      <span className="text-[11px] font-mono text-[#C2410C]">{durationStr}</span>
                     </div>
                     <div className="text-[11px] text-zinc-500 font-mono">
                       {timeRangeStr}
@@ -720,7 +720,7 @@ export function AdminMeetingsWorkspace({
                       href={m.meeting_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#CCA038] hover:bg-[#A3803C] text-white text-xs font-bold shadow-2xs transition"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F97316] hover:bg-[#A3803C] text-white text-xs font-bold shadow-2xs transition"
                     >
                       <span>Join</span>
                       <ExternalLink size={11} />
@@ -756,10 +756,10 @@ export function AdminMeetingsWorkspace({
                   setMeetingToEdit(null);
                   setScheduleModalOpen(true);
                 }}
-                className="w-full flex items-center justify-between p-3 rounded-xl border border-zinc-200 hover:border-[#CCA038] hover:bg-[rgba(204,160,56,0.04)] text-left transition group cursor-pointer"
+                className="w-full flex items-center justify-between p-3 rounded-xl border border-zinc-200 hover:border-[#F97316] hover:bg-[rgba(249,115,22,0.04)] text-left transition group cursor-pointer"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-zinc-900 group-hover:text-[#785312] truncate">
+                  <p className="text-xs font-bold text-zinc-900 group-hover:text-[#C2410C] truncate">
                     {p.name}
                   </p>
                   {p.description && (
@@ -768,7 +768,7 @@ export function AdminMeetingsWorkspace({
                     </p>
                   )}
                 </div>
-                <span className="text-xs font-semibold text-[#785312] opacity-0 group-hover:opacity-100 transition shrink-0 ml-2">
+                <span className="text-xs font-semibold text-[#C2410C] opacity-0 group-hover:opacity-100 transition shrink-0 ml-2">
                   Select →
                 </span>
               </button>

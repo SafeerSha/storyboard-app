@@ -137,7 +137,7 @@ export function ReviewClient({ initialStory, epics, teamUser, isReviewer }: Revi
   }
 
   return (
-    <div className="min-h-screen bg-[#09090B] p-4 sm:p-6 md:p-8 flex justify-center items-start overflow-y-auto">
+    <div className="min-h-screen bg-[#080706] p-4 sm:p-6 md:p-8 flex justify-center items-start overflow-y-auto">
       <div className="w-full max-w-[1720px] mb-12">
         <StoryEditor
           layout="standalone"
@@ -196,7 +196,7 @@ export function ReviewClient({ initialStory, epics, teamUser, isReviewer }: Revi
             </Button>
             <Button
               variant="primary"
-              className="bg-[#CCA038] hover:bg-[#B58422] text-white border-none shadow-[0_4px_14px_rgba(204,160,56,0.22)]"
+              className="bg-[#F97316] hover:bg-[#B58422] text-white border-none shadow-[0_4px_14px_rgba(249,115,22,0.22)]"
               isLoading={approvingStoryId === story.id && !!confirmUnresolved}
               onClick={() => confirmUnresolved && handleApproveStory(confirmUnresolved.storyId, true)}
             >

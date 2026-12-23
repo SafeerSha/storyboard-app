@@ -109,12 +109,12 @@ export function NotificationCenter() {
           setIsOpen(!isOpen);
           if (!isOpen) fetchNotifications();
         }}
-        className="relative grid h-9 w-9 place-items-center rounded-lg border border-[rgba(15,23,42,0.12)] bg-white/70 text-[#334155] hover:bg-[#F1F5F9]/20 hover:text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038]"
+        className="relative grid h-9 w-9 place-items-center rounded-lg border border-[rgba(15,23,42,0.12)] bg-white/70 text-[#334155] hover:bg-[#F1F5F9]/20 hover:text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]"
         aria-label="View notifications"
       >
         <Bell size={17} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#CCA038] px-1 text-[10px] font-bold text-white shadow-sm ring-2 ring-white animate-in zoom-in-50">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#F97316] px-1 text-[10px] font-bold text-white shadow-sm ring-2 ring-white animate-in zoom-in-50">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -126,7 +126,7 @@ export function NotificationCenter() {
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-[#0F172A]">Notifications</span>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-[rgba(204,160,56,0.14)] px-2 py-0.5 text-[11px] font-bold text-[#785312]">
+                <span className="rounded-full bg-[rgba(249,115,22,0.14)] px-2 py-0.5 text-[11px] font-bold text-[#C2410C]">
                   {unreadCount} new
                 </span>
               )}
@@ -136,7 +136,7 @@ export function NotificationCenter() {
                 type="button"
                 onClick={markAllAsRead}
                 disabled={loading}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#785312] hover:text-[#5f4921] transition-colors"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#C2410C] hover:text-[#5f4921] transition-colors"
               >
                 <Check size={13} />
                 <span>Mark all read</span>
@@ -153,8 +153,8 @@ export function NotificationCenter() {
               notifications.map((n) => (
                 <div
                   key={n.id}
-                  className={`p-3.5 transition-colors hover:bg-[rgba(204,160,56,0.03)] ${
-                    !n.is_read ? "bg-[rgba(204,160,56,0.04)]" : ""
+                  className={`p-3.5 transition-colors hover:bg-[rgba(249,115,22,0.03)] ${
+                    !n.is_read ? "bg-[rgba(249,115,22,0.04)]" : ""
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -164,7 +164,7 @@ export function NotificationCenter() {
                           {n.title}
                         </span>
                         {!n.is_read && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#CCA038]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#F97316]" />
                         )}
                       </div>
                       <p className="mt-0.5 text-xs text-[#334155] leading-relaxed">
@@ -179,7 +179,7 @@ export function NotificationCenter() {
                               markAsRead(n.id);
                               setIsOpen(false);
                             }}
-                            className="inline-flex items-center gap-1 font-medium text-[#785312] hover:underline"
+                            className="inline-flex items-center gap-1 font-medium text-[#C2410C] hover:underline"
                           >
                             <span>View</span>
                             <ExternalLink size={11} />

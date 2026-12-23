@@ -85,7 +85,7 @@ interface OverviewWorkspaceProps {
 type ProjectFilter = "all" | "review" | "draft";
 
 const AVATAR_TONES = [
-  "bg-[#CCA038]/18 text-[#E8C97E] border border-[#CCA038]/35",
+  "bg-[#F97316]/18 text-[#FB923C] border border-[#F97316]/35",
   "bg-sky-500/15 text-sky-300 border border-sky-400/30",
   "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30",
   "bg-amber-500/15 text-amber-300 border border-amber-400/30",
@@ -131,7 +131,7 @@ function getActivityDotClass(status: string): string {
     return "bg-emerald-400";
   }
   if (status === "review" || status === "active" || status === "in_development") {
-    return "bg-[#CCA038]";
+    return "bg-[#F97316]";
   }
   if (status === "changes_requested") {
     return "bg-rose-400";
@@ -366,9 +366,9 @@ export function OverviewWorkspace({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search projects..."
                 aria-label="Search projects"
-                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] pl-8 pr-11 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCA038] focus:outline-none"
+                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] pl-8 pr-11 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
               />
-              <span className="pointer-events-none hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-zinc-800 bg-[#141417] px-1.5 py-0.5 text-[10px] font-medium text-zinc-400">
+              <span className="pointer-events-none hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-zinc-800 bg-[#12100E] px-1.5 py-0.5 text-[10px] font-medium text-zinc-400">
                 ⌘K
               </span>
             </div>
@@ -394,17 +394,17 @@ export function OverviewWorkspace({
         {/* Top Row: Sign-off Pipeline + 3 Compact Stat Cards */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Hero Pipeline Card */}
-          <div className="lg:col-span-7 rounded-[18px] border border-zinc-800 bg-[#141417] p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col justify-between gap-4">
+          <div className="lg:col-span-7 rounded-[18px] border border-[#26211D] bg-[#12100E] p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col justify-between gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
                   Story Sign-off Pipeline
                 </span>
                 <div className="flex items-baseline gap-2.5 mt-1 flex-wrap">
-                  <span className="text-2xl font-bold tracking-tight text-zinc-50">
+                  <span className="text-2xl font-bold tracking-tight text-white">
                     {approvedPct}% Approved
                   </span>
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-xs text-stone-400">
                     {totals.approved} of {totals.stories} stories completed or signed off
                   </span>
                 </div>
@@ -412,19 +412,19 @@ export function OverviewWorkspace({
 
               <Link
                 href="/projects"
-                className="text-xs font-medium text-[#CCA038] hover:text-[#E8C97E] transition"
+                className="text-xs font-medium text-[#FB923C] hover:text-[#F97316] transition"
               >
                 All workspaces →
               </Link>
             </div>
 
             <div className="space-y-2.5">
-              <div className="h-3 w-full rounded-full bg-[#09090B] border border-zinc-800 overflow-hidden flex">
+              <div className="h-3 w-full rounded-full bg-[#080706] border border-[#26211D] overflow-hidden flex">
                 {totalStories > 0 ? (
                   <>
                     {approvedPct > 0 && (
                       <div
-                        className="h-full bg-[#CCA038] transition-all duration-300"
+                        className="h-full bg-gradient-to-r from-[#F97316] to-[#EA580C] transition-all duration-300"
                         style={{ width: `${approvedPct}%` }}
                         title={`Approved / Done: ${totals.approved}`}
                       />
@@ -458,9 +458,9 @@ export function OverviewWorkspace({
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#CCA038]" />
-                  <span className="text-zinc-300">Approved / Done</span>
-                  <span className="font-semibold tabular-nums text-zinc-50">{totals.approved}</span>
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#F97316]" />
+                  <span className="text-stone-300">Approved / Done</span>
+                  <span className="font-semibold tabular-nums text-white">{totals.approved}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
@@ -515,13 +515,13 @@ export function OverviewWorkspace({
                 <Link
                   key={stat.label}
                   href={stat.href}
-                  className="rounded-[18px] border border-zinc-800 bg-[#141417] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col justify-between transition hover:border-[#CCA038]/55"
+                  className="rounded-[18px] border border-zinc-800 bg-[#12100E] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col justify-between transition hover:border-[#F97316]/55"
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 truncate">
                       {stat.label}
                     </span>
-                    <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#CCA038]/15 border border-[#CCA038]/30 text-[#CCA038]">
+                    <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F97316]/15 border border-[#F97316]/30 text-[#F97316]">
                       <Icon size={14} />
                     </div>
                   </div>
@@ -540,7 +540,7 @@ export function OverviewWorkspace({
         {/* Main Workspace Split */}
         <section className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-5 items-start">
           {/* Left Column: Active Workspaces */}
-          <div className="rounded-[18px] border border-zinc-800 bg-[#141417] shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
+          <div className="rounded-[18px] border border-zinc-800 bg-[#12100E] shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-5 py-4">
               <div>
                 <h2 className="text-sm sm:text-base font-semibold text-zinc-50 tracking-tight">
@@ -567,7 +567,7 @@ export function OverviewWorkspace({
                       onClick={() => setFilter(tab.key)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
                         active
-                          ? "bg-[#CCA038]/15 text-[#CCA038] border border-[#CCA038]/35"
+                          ? "bg-[#F97316]/15 text-[#F97316] border border-[#F97316]/35"
                           : "text-zinc-400 hover:text-zinc-100 border border-transparent"
                       }`}
                     >
@@ -638,7 +638,7 @@ export function OverviewWorkspace({
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-sm font-semibold text-zinc-100 group-hover:text-[#CCA038] transition truncate">
+                            <h3 className="text-sm font-semibold text-zinc-100 group-hover:text-[#F97316] transition truncate">
                               {project.name}
                             </h3>
                             <Badge variant={badge.variant} size="sm">
@@ -658,9 +658,9 @@ export function OverviewWorkspace({
                             {project.approved}/{project.total}{" "}
                             <span className="text-zinc-400">({progress}%)</span>
                           </div>
-                          <div className="h-1.5 w-full bg-[#09090B] border border-zinc-800 rounded-full overflow-hidden flex">
+                          <div className="h-1.5 w-full bg-[#080706] border border-zinc-800 rounded-full overflow-hidden flex">
                             <div
-                              className="h-full bg-[#CCA038] transition-all duration-300"
+                              className="h-full bg-[#F97316] transition-all duration-300"
                               style={{ width: `${progress}%` }}
                             />
                             <div
@@ -671,7 +671,7 @@ export function OverviewWorkspace({
                         </div>
                         <ArrowRight
                           size={15}
-                          className="text-zinc-500 transition group-hover:text-[#CCA038] group-hover:translate-x-0.5"
+                          className="text-zinc-500 transition group-hover:text-[#F97316] group-hover:translate-x-0.5"
                         />
                       </div>
                     </Link>
@@ -687,7 +687,7 @@ export function OverviewWorkspace({
                 </span>
                 <Link
                   href="/projects"
-                  className="font-medium text-[#CCA038] hover:text-[#E8C97E] transition"
+                  className="font-medium text-[#F97316] hover:text-[#FB923C] transition"
                 >
                   Manage all projects →
                 </Link>
@@ -698,15 +698,15 @@ export function OverviewWorkspace({
           {/* Right Column: Action Center */}
           <div className="space-y-4">
             {/* 1. Quick AI Scope Launchpad */}
-            <div className="rounded-[18px] border border-[#CCA038]/35 bg-[#141417] p-4 sm:p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-3 relative overflow-hidden">
-              <div className="pointer-events-none absolute inset-0 bg-[#CCA038]/[0.04]" />
+            <div className="rounded-[18px] border border-[#F97316]/35 bg-[#12100E] p-4 sm:p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-3 relative overflow-hidden">
+              <div className="pointer-events-none absolute inset-0 bg-[#F97316]/[0.04]" />
               <div className="relative space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="grid h-7 w-7 place-items-center rounded-lg bg-[#CCA038] text-white shadow-xs">
+                    <div className="grid h-7 w-7 place-items-center rounded-lg bg-[#F97316] text-white shadow-xs">
                       <Sparkles size={14} />
                     </div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[#CCA038]">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#F97316]">
                       Quick AI Scope
                     </span>
                   </div>
@@ -730,7 +730,7 @@ export function OverviewWorkspace({
                           const nextProj = projects.find((p) => p.id === nextId);
                           setSelectedEpicId(nextProj?.epicList[0]?.id ?? "");
                         }}
-                        className="h-9 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-xs text-zinc-100 focus:border-[#CCA038] focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none"
                       >
                         {projects.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -744,7 +744,7 @@ export function OverviewWorkspace({
                         value={selectedEpicId}
                         onChange={(e) => setSelectedEpicId(e.target.value)}
                         disabled={!selectedProject || selectedProject.epicList.length === 0}
-                        className="h-9 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-xs text-zinc-100 focus:border-[#CCA038] focus:outline-none disabled:opacity-70"
+                        className="h-9 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none disabled:opacity-70"
                       >
                         {selectedProject && selectedProject.epicList.length > 0 ? (
                           selectedProject.epicList.map((epic) => (
@@ -763,7 +763,7 @@ export function OverviewWorkspace({
                       value={requirementText}
                       onChange={(e) => setRequirementText(e.target.value)}
                       placeholder="Paste rough client notes or a meeting snippet to draft stories..."
-                      className="min-h-[64px] rounded-xl border border-zinc-800 bg-[#09090B] px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+                      className="min-h-[64px] rounded-xl border border-zinc-800 bg-[#080706] px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
                     />
 
                     <div className="flex items-center justify-between gap-2">
@@ -785,14 +785,14 @@ export function OverviewWorkspace({
                 )}
 
                 {generatedPreview && (
-                  <div className="rounded-xl border border-[#CCA038]/35 bg-[#09090B] p-3 space-y-1.5 text-xs">
+                  <div className="rounded-xl border border-[#F97316]/35 bg-[#080706] p-3 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#CCA038]">
+                      <span className="font-semibold text-[#F97316]">
                         Drafted for {generatedPreview.projectName}:
                       </span>
                       <Link
                         href={`/project/${generatedPreview.projectId}`}
-                        className="font-medium text-[#CCA038] hover:underline"
+                        className="font-medium text-[#F97316] hover:underline"
                       >
                         Open →
                       </Link>
@@ -810,7 +810,7 @@ export function OverviewWorkspace({
             </div>
 
             {/* 2. Needs Attention */}
-            <div className="rounded-[18px] border border-zinc-800 bg-[#141417] shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
+            <div className="rounded-[18px] border border-zinc-800 bg-[#12100E] shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
               <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-3">
                 <h3 className="text-sm font-semibold text-zinc-50">Needs Attention</h3>
                 <Badge variant={attentionItems.length > 0 ? "warning" : "success"} size="sm">
@@ -840,7 +840,7 @@ export function OverviewWorkspace({
                         className="flex items-center justify-between gap-3 px-5 py-3 text-xs transition hover:bg-zinc-900/80"
                       >
                         <div className="flex items-start gap-2.5 min-w-0">
-                          <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#CCA038]/15 border border-[#CCA038]/30 text-[#CCA038]">
+                          <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#F97316]/15 border border-[#F97316]/30 text-[#F97316]">
                             <Icon size={13} />
                           </div>
                           <div className="min-w-0">
@@ -848,7 +848,7 @@ export function OverviewWorkspace({
                             <p className="text-zinc-400 truncate mt-0.5">{item.subtitle}</p>
                           </div>
                         </div>
-                        <span className="font-medium text-[#CCA038] shrink-0">{item.ctaLabel}</span>
+                        <span className="font-medium text-[#F97316] shrink-0">{item.ctaLabel}</span>
                       </Link>
                     );
                   })}
@@ -857,7 +857,7 @@ export function OverviewWorkspace({
             </div>
 
             {/* 3. Recent Activity */}
-            <div className="rounded-[18px] border border-zinc-800 bg-[#141417] p-4 sm:p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-2.5">
+            <div className="rounded-[18px] border border-zinc-800 bg-[#12100E] p-4 sm:p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-zinc-50">Recent Activity</h3>
                 <span className="text-xs text-zinc-400">Latest story updates</span>
@@ -921,7 +921,7 @@ export function OverviewWorkspace({
               value={newProjectName}
               onChange={(e) => setNewProjectName(e.target.value)}
               placeholder="e.g. Client Portal v2"
-              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCA038] focus:outline-none"
+              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
             />
           </div>
 

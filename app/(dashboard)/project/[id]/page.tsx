@@ -99,13 +99,13 @@ export default function ProjectPage() {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-[1720px] px-4 py-5 sm:px-6 lg:px-8 space-y-5 animate-pulse">
-        <div className="h-12 w-full rounded-xl bg-[#151024] border border-[#292142]" />
-        <div className="h-11 w-full rounded-xl bg-[#151024] border border-[#292142]" />
+        <div className="h-12 w-full rounded-xl bg-[#12100E] border border-[#26211D]" />
+        <div className="h-11 w-full rounded-xl bg-[#12100E] border border-[#26211D]" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="h-40 rounded-2xl bg-[#151024] border border-[#292142]" />
-          <div className="h-40 rounded-2xl bg-[#151024] border border-[#292142]" />
-          <div className="h-40 rounded-2xl bg-[#151024] border border-[#292142]" />
-          <div className="h-40 rounded-2xl bg-[#151024] border border-[#292142]" />
+          <div className="h-40 rounded-2xl bg-[#12100E] border border-[#26211D]" />
+          <div className="h-40 rounded-2xl bg-[#12100E] border border-[#26211D]" />
+          <div className="h-40 rounded-2xl bg-[#12100E] border border-[#26211D]" />
+          <div className="h-40 rounded-2xl bg-[#12100E] border border-[#26211D]" />
         </div>
       </div>
     );

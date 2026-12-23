@@ -130,7 +130,7 @@ export function AppDock({
     >
       <nav
         aria-label="macOS Desktop Dock Navigation"
-        className="pointer-events-auto flex items-center h-[62px] sm:h-[68px] rounded-2xl sm:rounded-full border border-zinc-800 bg-[#141417]/95 backdrop-blur-3xl px-3.5 sm:px-6 py-2 shadow-[0_24px_60px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] gap-1 sm:gap-2 transition-all duration-200 max-w-[calc(100vw-2rem)] overflow-visible"
+        className="pointer-events-auto flex items-center h-[62px] sm:h-[68px] rounded-2xl sm:rounded-full border border-zinc-800 bg-[#12100E]/95 backdrop-blur-3xl px-3.5 sm:px-6 py-2 shadow-[0_24px_60px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] gap-1 sm:gap-2 transition-all duration-200 max-w-[calc(100vw-2rem)] overflow-visible"
         style={{
           WebkitBackdropFilter: "blur(32px) saturate(190%)",
           backdropFilter: "blur(32px) saturate(190%)",
@@ -160,7 +160,7 @@ export function AppDock({
                 <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-2xl whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
                   {brand.label}
                   {brand.badge && (
-                    <span className="ml-1.5 rounded-md bg-[#CCA038]/30 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FEF3C7] border border-[#CCA038]/40">
+                    <span className="ml-1.5 rounded-md bg-[#F97316]/30 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FEF3C7] border border-[#F97316]/40">
                       {brand.badge}
                     </span>
                   )}
@@ -201,16 +201,16 @@ export function AppDock({
                       }}
                       aria-label={item.label}
                       aria-current={item.isActive ? "page" : undefined}
-                      className={`relative grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038] cursor-pointer ${
+                      className={`relative grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] cursor-pointer ${
                         item.isActive
-                          ? "bg-[#CCA038]/18 border border-[#CCA038]/55 text-[#CCA038] shadow-[0_4px_14px_rgba(204,160,56,0.18)] backdrop-blur-md"
-                          : "text-zinc-400 hover:bg-white/8 hover:text-zinc-100 border border-transparent"
+                          ? "bg-gradient-to-b from-[#F97316]/25 to-[#EA580C]/15 border border-[#F97316]/60 text-[#FB923C] shadow-[0_4px_16px_rgba(249,115,22,0.28)] backdrop-blur-md"
+                          : "text-stone-400 hover:bg-white/8 hover:text-white border border-transparent"
                       }`}
                     >
                       {/* Active Indicator Dot Underneath */}
                       {item.isActive && (
                         <span
-                          className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-[#E2BE68] to-[#996D14] shadow-[0_1px_2px_rgba(0,0,0,0.25)]"
+                          className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-[#FB923C] to-[#EA580C] shadow-[0_0_8px_#F97316]"
                           aria-hidden="true"
                         />
                       )}
@@ -218,14 +218,14 @@ export function AppDock({
                       <Icon
                         size={20}
                         className={`transition-colors duration-150 ${
-                          item.isActive ? "text-[#CCA038]" : "text-zinc-400 hover:text-zinc-100"
+                          item.isActive ? "text-[#FB923C]" : "text-stone-400 hover:text-white"
                         }`}
                       />
 
                       {/* Notification count badge */}
                       {item.badge !== undefined && item.badge !== null && (
                         <span
-                          className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-gradient-to-b from-[#D4A73B] to-[#AB7E20] text-white text-[10px] font-extrabold flex items-center justify-center shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.5),0_2px_4px_rgba(0,0,0,0.45)] border-2 border-[#141417] pointer-events-none"
+                          className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-gradient-to-b from-[#FB923C] to-[#EA580C] text-white text-[10px] font-extrabold flex items-center justify-center shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.45),0_2px_4px_rgba(0,0,0,0.45)] border-2 border-[#12100E] pointer-events-none"
                           aria-label={`${item.badge} notifications`}
                         >
                           {item.badge}
@@ -265,7 +265,7 @@ export function AppDock({
             aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
             className="grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl text-zinc-400 hover:bg-white/8 hover:text-zinc-100 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none cursor-pointer border border-transparent"
           >
-            {theme === "dark" ? <Sun size={19} className="text-[#F59E0B]" /> : <Moon size={19} className="text-[#7C3AED]" />}
+            {theme === "dark" ? <Sun size={19} className="text-[#F97316]" /> : <Moon size={19} className="text-[#7C3AED]" />}
           </button>
 
           {hoveredId === "theme-switcher" && (
@@ -332,7 +332,7 @@ export function AppDock({
                 aria-expanded={showAccountMenu}
                 aria-haspopup="menu"
                 aria-label={`Account menu for ${user.name}`}
-                className="grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#CCA038] to-[#7A5B20] text-white font-bold text-xs tracking-wider border border-[#E8C97E]/60 shadow-[0_3px_12px_rgba(204,160,56,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.4)] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none cursor-pointer"
+                className="grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#F97316] to-[#7A5B20] text-white font-bold text-xs tracking-wider border border-[#FB923C]/60 shadow-[0_3px_12px_rgba(249,115,22,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.4)] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none cursor-pointer"
               >
                 {user.initials}
               </button>
@@ -364,7 +364,7 @@ export function AppDock({
                     right: `${menuCoords.right}px`,
                     zIndex: 99999,
                   }}
-                  className="w-64 rounded-2xl border border-zinc-800 bg-[#141417]/98 backdrop-blur-2xl p-2.5 shadow-[0_24px_50px_rgba(0,0,0,0.75)] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto text-left select-none"
+                  className="w-64 rounded-2xl border border-zinc-800 bg-[#12100E]/98 backdrop-blur-2xl p-2.5 shadow-[0_24px_50px_rgba(0,0,0,0.75)] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto text-left select-none"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="px-3 py-2 border-b border-zinc-100">

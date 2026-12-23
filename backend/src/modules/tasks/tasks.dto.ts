@@ -2,6 +2,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsEmail,
   IsIn,
   IsInt,
   IsOptional,
@@ -10,6 +11,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateTaskDto {
@@ -83,21 +85,85 @@ export class UpdateTaskDto {
   status?: 'todo' | 'in_progress' | 'blocked' | 'in_review' | 'done';
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null)
   @IsString()
   @MaxLength(1000)
   blockerReason?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @MaxLength(1000)
+  blocker_reason?: string | null;
 
   @IsOptional()
   @IsIn(['low', 'medium', 'high', 'urgent'])
   priority?: 'low' | 'medium' | 'high' | 'urgent';
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
   @IsIn(['frontend', 'backend', 'fullstack', 'test'])
-  category?: 'frontend' | 'backend' | 'fullstack' | 'test';
+  category?: 'frontend' | 'backend' | 'fullstack' | 'test' | null;
 
   @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUUID()
+  storyId?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUUID()
+  story_id?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
   @IsDateString()
   dueDate?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsDateString()
+  due_date?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUUID()
+  assigneeId?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUUID()
+  assignee_id?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsIn(['freelancer', 'team_user', 'client'])
+  assigneeType?: 'freelancer' | 'team_user' | 'client' | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsIn(['freelancer', 'team_user', 'client'])
+  assignee_type?: 'freelancer' | 'team_user' | 'client' | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  assigneeName?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  assignee_name?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsEmail()
+  assigneeEmail?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsEmail()
+  assignee_email?: string | null;
 
   @IsOptional()
   @IsArray()

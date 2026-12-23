@@ -210,7 +210,7 @@ export default function ClientApprovedPage() {
                     updateQueryParams({ search: searchInput });
                   }
                 }}
-                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white/80 pl-10 pr-4 text-sm text-[#0F172A] placeholder-[#A09CAB] backdrop-blur-[12px] transition focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 shadow-sm"
+                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white/80 pl-10 pr-4 text-sm text-[#0F172A] placeholder-[#A09CAB] backdrop-blur-[12px] transition focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20 shadow-sm"
               />
               {searchInput && (
                 <button
@@ -261,7 +261,7 @@ export default function ClientApprovedPage() {
 
         {/* Error State */}
         {!loading && error && (
-          <div className="mt-8 rounded-3xl border border-rose-500/30 bg-[#141417] p-8 sm:p-12 text-center shadow-xs">
+          <div className="mt-8 rounded-3xl border border-rose-500/30 bg-[#12100E] p-8 sm:p-12 text-center shadow-xs">
             <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-500/15 text-rose-400">
               <AlertCircle size={28} />
             </div>
@@ -281,7 +281,7 @@ export default function ClientApprovedPage() {
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="h-24 animate-pulse rounded-2xl border border-zinc-800 bg-[#141417]/80"
+                className="h-24 animate-pulse rounded-2xl border border-zinc-800 bg-[#12100E]/80"
               />
             ))}
           </div>
@@ -301,7 +301,7 @@ export default function ClientApprovedPage() {
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <Link href="/client/reviews">
-                <Button variant="primary" className="bg-[#CCA038] hover:bg-[#B58422] text-white border-none shadow-sm">
+                <Button variant="primary" className="bg-[#F97316] hover:bg-[#B58422] text-white border-none shadow-sm">
                   Go to Review Queue
                 </Button>
               </Link>
@@ -347,7 +347,7 @@ export default function ClientApprovedPage() {
                 type="button"
                 disabled={pagination.page <= 1}
                 onClick={() => updateQueryParams({ page: pagination.page - 1 })}
-                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(204,160,56,0.08)] hover:border-[#CCA038] transition"
+                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(249,115,22,0.08)] hover:border-[#F97316] transition"
               >
                 <ChevronLeft size={14} />
                 <span>Previous</span>
@@ -361,7 +361,7 @@ export default function ClientApprovedPage() {
                 type="button"
                 disabled={pagination.page >= pagination.totalPages}
                 onClick={() => updateQueryParams({ page: pagination.page + 1 })}
-                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(204,160,56,0.08)] hover:border-[#CCA038] transition"
+                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(249,115,22,0.08)] hover:border-[#F97316] transition"
               >
                 <span>Next</span>
                 <ChevronRight size={14} />

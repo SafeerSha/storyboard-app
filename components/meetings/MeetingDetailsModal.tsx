@@ -190,7 +190,7 @@ export function MeetingDetailsModal({
               {meeting.platform === "whatsapp_call" ? (
                 <PhoneCall size={12} className="text-emerald-600" />
               ) : (
-                <Video size={12} className="text-[#785312]" />
+                <Video size={12} className="text-[#C2410C]" />
               )}
               {platformConfig.label}
             </span>
@@ -202,7 +202,7 @@ export function MeetingDetailsModal({
               href={meeting.meeting_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#CCA038] hover:bg-[#B58422] text-white text-xs sm:text-sm font-semibold px-4 py-2 transition-all shadow-xs shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#F97316] hover:bg-[#B58422] text-white text-xs sm:text-sm font-semibold px-4 py-2 transition-all shadow-xs shrink-0"
             >
               <ExternalLink size={14} />
               <span>Join Meeting</span>
@@ -244,7 +244,7 @@ export function MeetingDetailsModal({
                     href={meeting.meeting_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-semibold text-[#785312] hover:underline truncate max-w-[220px]"
+                    className="font-semibold text-[#C2410C] hover:underline truncate max-w-[220px]"
                   >
                     {meeting.meeting_url}
                   </a>
@@ -259,14 +259,14 @@ export function MeetingDetailsModal({
 
             {/* Agenda */}
             <div className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-white p-4 space-y-2">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#785312]">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C]">
                 Agenda Items
               </h4>
               <ul className="space-y-1.5 text-xs text-[#0F172A] pl-1">
                 {agendaItems.length > 0 ? (
                   agendaItems.map((item, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <span className="font-bold text-[#785312] shrink-0">{idx + 1}.</span>
+                      <span className="font-bold text-[#C2410C] shrink-0">{idx + 1}.</span>
                       <span className="leading-relaxed">{item}</span>
                     </li>
                   ))
@@ -298,7 +298,7 @@ export function MeetingDetailsModal({
                   <button
                     type="button"
                     onClick={() => setEditingNote(true)}
-                    className="text-[10px] font-semibold text-[#785312] hover:underline cursor-pointer"
+                    className="text-[10px] font-semibold text-[#C2410C] hover:underline cursor-pointer"
                   >
                     Edit Note
                   </button>
@@ -329,7 +329,7 @@ export function MeetingDetailsModal({
                     rows={3}
                     value={noteValue}
                     onChange={(e) => setNoteValue(e.target.value)}
-                    className="w-full rounded-lg border border-amber-300 bg-white p-2 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038]"
+                    className="w-full rounded-lg border border-amber-300 bg-white p-2 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316]"
                     placeholder="Add internal notes..."
                   />
                   <div className="flex justify-end">
@@ -365,7 +365,7 @@ export function MeetingDetailsModal({
               ) : (
                 <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1">
                   {events.map((ev) => (
-                    <div key={ev.id} className="text-[11px] border-l-2 border-[rgba(204,160,56,0.4)] pl-2 space-y-0.5">
+                    <div key={ev.id} className="text-[11px] border-l-2 border-[rgba(249,115,22,0.4)] pl-2 space-y-0.5">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-[#0F172A]">{ev.title}</span>
                         <span className="text-[10px] text-[#64748B]">

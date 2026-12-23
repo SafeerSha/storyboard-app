@@ -73,7 +73,7 @@ export function SetPasswordForm({ clientName }: SetPasswordFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-zinc-800 bg-[#141417] p-6 sm:p-8 shadow-2xl space-y-4"
+      className="rounded-2xl border border-zinc-800 bg-[#12100E] p-6 sm:p-8 shadow-2xl space-y-4"
     >
       <div className="border-b border-zinc-800 pb-3 mb-1">
         <p className="text-xs text-[#A1A1AA] font-medium">
@@ -93,7 +93,7 @@ export function SetPasswordForm({ clientName }: SetPasswordFormProps) {
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-xs text-[#E8C97E] hover:underline"
+            className="inline-flex items-center gap-1 text-xs text-[#FB923C] hover:underline"
           >
             {showPassword ? (
               <>
@@ -125,7 +125,7 @@ export function SetPasswordForm({ clientName }: SetPasswordFormProps) {
               if (error) setError("");
             }}
             placeholder="Minimum 8 characters"
-            className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] pl-10 pr-3.5 text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]"
+            className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] pl-10 pr-3.5 text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]"
           />
         </div>
         <p className="mt-1 text-[11px] text-zinc-500">Must be at least 8 characters.</p>
@@ -155,7 +155,7 @@ export function SetPasswordForm({ clientName }: SetPasswordFormProps) {
               if (error) setError("");
             }}
             placeholder="Re-enter your new password"
-            className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] pl-10 pr-3.5 text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[#CCA038]"
+            className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] pl-10 pr-3.5 text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]"
           />
         </div>
       </div>

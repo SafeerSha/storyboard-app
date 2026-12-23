@@ -99,14 +99,14 @@ export function ReqlyLogoMark({
           {/* Bottom-Right Champagne Gold Bracket */}
           <linearGradient id={`ap-gold-${id}`} x1="12" y1="12" x2="27" y2="27" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#FCEAB8" />
-            <stop offset="50%" stopColor="#CCA038" />
+            <stop offset="50%" stopColor="#F97316" />
             <stop offset="100%" stopColor="#8A6014" />
           </linearGradient>
 
           {/* Center Diamond Core */}
           <linearGradient id={`ap-core-${id}`} x1="12.5" y1="12.5" x2="19.5" y2="19.5" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#FFF7DF" />
-            <stop offset="45%" stopColor="#E8C97E" />
+            <stop offset="45%" stopColor="#FB923C" />
             <stop offset="100%" stopColor="#B88622" />
           </linearGradient>
 
@@ -122,14 +122,14 @@ export function ReqlyLogoMark({
               dx="0"
               dy="1.5"
               stdDeviation="1.2"
-              floodColor="#785312"
+              floodColor="#C2410C"
               floodOpacity="0.28"
             />
             <feDropShadow
               dx="0"
               dy="0.5"
               stdDeviation="0.4"
-              floodColor="#09090B"
+              floodColor="#080706"
               floodOpacity="0.25"
             />
           </filter>
@@ -212,7 +212,7 @@ export function ReqlyLogo({
               inverted ? "text-white" : "text-[#0F172A]"
             }`}
           >
-            REQ<span className="text-[#CCA038]">ly</span>
+            REQ<span className="text-[#F97316]">ly</span>
           </span>
           {badge && (
             <span
@@ -221,7 +221,7 @@ export function ReqlyLogo({
               } ${
                 inverted
                   ? "bg-white/15 text-white border-white/20"
-                  : "bg-[rgba(204,160,56,0.12)] text-[#785312] border-[rgba(204,160,56,0.16)]"
+                  : "bg-[rgba(249,115,22,0.12)] text-[#C2410C] border-[rgba(249,115,22,0.16)]"
               }`}
             >
               {badge}
@@ -242,7 +242,7 @@ export function ReqlyLogo({
             inverted ? "text-white" : "text-[#0F172A]"
           }`}
         >
-          REQ<span className="text-[#CCA038]">ly</span>
+          REQ<span className="text-[#F97316]">ly</span>
         </span>
         {badge && (
           <span
@@ -251,7 +251,7 @@ export function ReqlyLogo({
             } ${
               inverted
                 ? "bg-white/15 text-white border-white/20"
-                : "bg-[rgba(204,160,56,0.10)] text-[#785312] border-[rgba(204,160,56,0.14)]"
+                : "bg-[rgba(249,115,22,0.10)] text-[#C2410C] border-[rgba(249,115,22,0.14)]"
             }`}
           >
             {badge}

@@ -68,11 +68,11 @@ export default async function TeamEpicDiscussionPage({
       </div>
 
       {/* Header */}
-      <div className="mb-8 rounded-2xl border border-[#CCA038]/25 bg-[#141417] p-6 shadow-sm">
+      <div className="mb-8 rounded-2xl border border-[#F97316]/25 bg-[#12100E] p-6 shadow-sm">
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#E8C97E]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#FB923C]">
             <span>{project?.name || "Project"}</span>
-            <span className="text-[#CCA038]/40">/</span>
+            <span className="text-[#F97316]/40">/</span>
             <span>Epic Discussion</span>
           </div>
           <h1 className="text-2xl font-bold text-[#F4F4F5]">{epic.name}</h1>
@@ -83,7 +83,7 @@ export default async function TeamEpicDiscussionPage({
       </div>
 
       {/* Discussion Thread */}
-      <div className="rounded-2xl border border-zinc-800 bg-[#141417] p-6 shadow-sm">
+      <div className="rounded-2xl border border-zinc-800 bg-[#12100E] p-6 shadow-sm">
         <h2 className="text-lg font-bold text-[#F4F4F5] mb-6">Discussion</h2>
         <EpicFeedbackThread
           epicId={epic.id}

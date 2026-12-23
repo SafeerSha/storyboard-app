@@ -246,7 +246,7 @@ export function ChangePasswordModal({
         {step === "CURRENT_PASSWORD" && (
           <form onSubmit={handleVerifyCurrentPassword} className="space-y-4">
             <div className="rounded-xl border border-[#E2E8F0] bg-[#F8F9FB] p-3.5 flex items-center gap-3">
-              <div className="grid h-9 w-9 place-items-center rounded-lg bg-[rgba(204,160,56,0.12)] text-[#785312] shrink-0">
+              <div className="grid h-9 w-9 place-items-center rounded-lg bg-[rgba(249,115,22,0.12)] text-[#C2410C] shrink-0">
                 <Mail size={16} />
               </div>
               <div className="min-w-0 flex-1">
@@ -276,7 +276,7 @@ export function ChangePasswordModal({
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Enter your current password"
-                  className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-10 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] disabled:opacity-60"
+                  className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-10 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] disabled:opacity-60"
                 />
                 <button
                   type="button"
@@ -290,7 +290,7 @@ export function ChangePasswordModal({
             </div>
 
             <div className="rounded-xl bg-[#F8F6FA] border border-[rgba(15,23,42,0.06)] p-3 text-xs text-[#334155] flex items-start gap-2">
-              <ShieldCheck size={16} className="text-[#CCA038] shrink-0 mt-0.5" />
+              <ShieldCheck size={16} className="text-[#F97316] shrink-0 mt-0.5" />
               <span>
                 After verifying your current password, REQly will send a 6-digit confirmation code to your email.
               </span>
@@ -338,7 +338,7 @@ export function ChangePasswordModal({
                     setOtp(val);
                   }}
                   placeholder="123456"
-                  className="h-11 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-3.5 text-center font-mono text-lg tracking-[6px] text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] disabled:opacity-60"
+                  className="h-11 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-3.5 text-center font-mono text-lg tracking-[6px] text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] disabled:opacity-60"
                 />
               </div>
             </div>
@@ -352,7 +352,7 @@ export function ChangePasswordModal({
                   type="button"
                   disabled={loading}
                   onClick={handleResendCode}
-                  className="inline-flex items-center gap-1 font-medium text-[#CCA038] hover:underline disabled:opacity-50"
+                  className="inline-flex items-center gap-1 font-medium text-[#F97316] hover:underline disabled:opacity-50"
                 >
                   <RefreshCw size={12} />
                   Resend code
@@ -395,7 +395,7 @@ export function ChangePasswordModal({
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="At least 6 characters"
-                  className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-10 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] disabled:opacity-60"
+                  className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-10 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] disabled:opacity-60"
                 />
                 <button
                   type="button"
@@ -425,7 +425,7 @@ export function ChangePasswordModal({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"
-                  className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-3.5 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] disabled:opacity-60"
+                  className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-3.5 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] disabled:opacity-60"
                 />
               </div>
             </div>

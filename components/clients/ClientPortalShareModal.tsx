@@ -168,7 +168,7 @@ export function ClientPortalShareModal({
           {/* Client Information Compact Header */}
           <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3.5">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.15)] text-xs font-bold text-[#785312] shadow-xs">
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-xs font-bold text-[#C2410C] shadow-xs">
                 {initials}
               </div>
               <div className="min-w-0">
@@ -198,13 +198,13 @@ export function ClientPortalShareModal({
                 <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mb-0.5">
                   Client portal
                 </span>
-                <div className="flex items-center gap-1.5 font-mono text-xs text-[#785312] font-medium truncate">
+                <div className="flex items-center gap-1.5 font-mono text-xs text-[#C2410C] font-medium truncate">
                   <span className="truncate">{portalUrl}</span>
                   <a
                     href={portalUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[#64748B] hover:text-[#785312] p-0.5 transition shrink-0"
+                    className="text-[#64748B] hover:text-[#C2410C] p-0.5 transition shrink-0"
                     title="Open portal in new tab"
                   >
                     <ExternalLink size={12} />
@@ -215,7 +215,7 @@ export function ClientPortalShareModal({
               <button
                 type="button"
                 onClick={handleCopyPortalUrl}
-                className="inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#785312] transition shrink-0 self-end sm:self-center shadow-xs"
+                className="inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#C2410C] transition shrink-0 self-end sm:self-center shadow-xs"
               >
                 {copiedSection === "portal" ? (
                   <>
@@ -245,7 +245,7 @@ export function ClientPortalShareModal({
               <button
                 type="button"
                 onClick={handleCopyLoginPin}
-                className="inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#785312] transition shrink-0 shadow-xs"
+                className="inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#C2410C] transition shrink-0 shadow-xs"
               >
                 {copiedSection === "pin" ? (
                   <>
@@ -275,7 +275,7 @@ export function ClientPortalShareModal({
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#785312] hover:underline p-0.5"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C2410C] hover:underline p-0.5"
                     >
                       {showPassword ? (
                         <>
@@ -302,7 +302,7 @@ export function ClientPortalShareModal({
                           onClose();
                           onResetPassword();
                         }}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#785312] hover:text-[#B58422] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] hover:text-[#B58422] hover:underline"
                       >
                         <RotateCw size={11} />
                         <span>Reset password & share</span>
@@ -316,7 +316,7 @@ export function ClientPortalShareModal({
                 <button
                   type="button"
                   onClick={handleCopyPassword}
-                  className="inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#785312] transition shrink-0 self-end sm:self-center shadow-xs"
+                  className="inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-[11px] font-semibold text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#C2410C] transition shrink-0 self-end sm:self-center shadow-xs"
                 >
                   {copiedSection === "password" ? (
                     <>
@@ -336,7 +336,7 @@ export function ClientPortalShareModal({
 
           {/* First-login Notice */}
           <div className="flex items-start gap-2.5 rounded-xl border border-[#E4DDF7] bg-[#EDE7F8]/50 p-3 text-xs leading-relaxed text-[#0F172A]">
-            <Info size={15} className="text-[#CCA038] shrink-0 mt-0.5" />
+            <Info size={15} className="text-[#F97316] shrink-0 mt-0.5" />
             <div>
               <strong className="font-semibold text-[#0F172A] block mb-0.5">
                 Important

@@ -309,14 +309,14 @@ export default function Home() {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 space-y-5 animate-pulse">
-        <div className="h-12 w-64 rounded-xl bg-[#151024] border border-[#292142]" />
+        <div className="h-12 w-64 rounded-xl bg-[#12100E] border border-[#26211D]" />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="h-24 rounded-2xl bg-[#151024] border border-[#292142]" />
-          <div className="h-24 rounded-2xl bg-[#151024] border border-[#292142]" />
-          <div className="h-24 rounded-2xl bg-[#151024] border border-[#292142]" />
-          <div className="h-24 rounded-2xl bg-[#151024] border border-[#292142]" />
+          <div className="h-24 rounded-2xl bg-[#12100E] border border-[#26211D]" />
+          <div className="h-24 rounded-2xl bg-[#12100E] border border-[#26211D]" />
+          <div className="h-24 rounded-2xl bg-[#12100E] border border-[#26211D]" />
+          <div className="h-24 rounded-2xl bg-[#12100E] border border-[#26211D]" />
         </div>
-        <div className="h-64 rounded-2xl bg-[#151024] border border-[#292142]" />
+        <div className="h-64 rounded-2xl bg-[#12100E] border border-[#26211D]" />
       </div>
     );
   }

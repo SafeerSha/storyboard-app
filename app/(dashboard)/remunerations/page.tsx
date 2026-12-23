@@ -108,28 +108,28 @@ export default function RemunerationsPage() {
       value: formatCurrency(stats?.totalRemuneration || 0),
       icon: BadgeDollarSign,
       color: "text-violet-400",
-      bg: "bg-[#141417] border-violet-500/25",
+      bg: "bg-[#12100E] border-violet-500/25",
     },
     {
       label: "Total Received",
       value: formatCurrency(stats?.totalReceived || 0),
       icon: CheckCircle2,
       color: "text-emerald-400",
-      bg: "bg-[#141417] border-emerald-500/25",
+      bg: "bg-[#12100E] border-emerald-500/25",
     },
     {
       label: "Pending",
       value: formatCurrency(stats?.totalPending || 0),
       icon: Clock,
-      color: "text-[#E8C97E]",
-      bg: "bg-[#141417] border-[#CCA038]/30",
+      color: "text-[#FB923C]",
+      bg: "bg-[#12100E] border-[#F97316]/30",
     },
     {
       label: "Overdue",
       value: formatCurrency(stats?.totalOverdue || 0),
       icon: TrendingDown,
       color: "text-rose-400",
-      bg: "bg-[#141417] border-rose-500/25",
+      bg: "bg-[#12100E] border-rose-500/25",
     },
   ];
 
@@ -141,7 +141,7 @@ export default function RemunerationsPage() {
   ] as const;
 
   return (
-    <div className="min-h-screen bg-[#09090B]">
+    <div className="min-h-screen bg-[#080706]">
       <DashboardHeader
         category="Finance"
         title="Remunerations"
@@ -189,10 +189,10 @@ export default function RemunerationsPage() {
               placeholder="Search by project or client…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-zinc-800 bg-[#141417] pl-9 pr-4 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCA038] focus:outline-none"
+              className="w-full rounded-xl border border-zinc-800 bg-[#12100E] pl-9 pr-4 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
             />
           </div>
-          <div className="flex rounded-xl border border-zinc-800 bg-[#141417] overflow-hidden shrink-0">
+          <div className="flex rounded-xl border border-zinc-800 bg-[#12100E] overflow-hidden shrink-0">
             {statusFilters.map((f) => (
               <button
                 key={f.value}
@@ -200,7 +200,7 @@ export default function RemunerationsPage() {
                 onClick={() => setStatusFilter(f.value)}
                 className={`px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
                   statusFilter === f.value
-                    ? "bg-[#CCA038]/20 text-[#E8C97E]"
+                    ? "bg-[#F97316]/20 text-[#FB923C]"
                     : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
@@ -211,7 +211,7 @@ export default function RemunerationsPage() {
         </div>
 
         {/* Remunerations Table */}
-        <div className="rounded-2xl border border-zinc-800 bg-[#141417] overflow-hidden">
+        <div className="rounded-2xl border border-zinc-800 bg-[#12100E] overflow-hidden">
           {loading ? (
             <div className="p-4 space-y-3">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -242,7 +242,7 @@ export default function RemunerationsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-zinc-800 bg-[#09090B]/60">
+                  <tr className="border-b border-zinc-800 bg-[#080706]/60">
                     {["Project", "Client", "Total", "Received", "Remaining", "Type", "Next Due", "Status", ""].map((h) => (
                       <th key={h} className="px-3.5 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-400 whitespace-nowrap">
                         {h}
@@ -301,7 +301,7 @@ export default function RemunerationsPage() {
                             <Link
                               href={`/remunerations/${r.id}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#E8C97E] hover:underline"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#FB923C] hover:underline"
                             >
                               View <ArrowUpRight size={12} />
                             </Link>
@@ -331,7 +331,7 @@ export default function RemunerationsPage() {
       {/* Delete Confirmation Modal */}
       {deletingRem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-          <div className="rounded-2xl border border-zinc-800 bg-[#141417] shadow-2xl w-full max-w-md p-6 space-y-4">
+          <div className="rounded-2xl border border-zinc-800 bg-[#12100E] shadow-2xl w-full max-w-md p-6 space-y-4">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400 shrink-0">
                 <Trash2 size={20} />

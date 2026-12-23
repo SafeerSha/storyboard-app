@@ -109,7 +109,7 @@ export function EpicKanbanBoard({
   if (epics.length === 0) {
     return (
       <div className="rounded-[20px] border border-dashed border-[rgba(15,23,42,0.14)] bg-white/80 backdrop-blur-md p-10 sm:p-14 text-center shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
-        <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[rgba(204,160,56,0.10)] text-[#CCA038] mb-4 shadow-sm border border-[rgba(204,160,56,0.18)]">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[rgba(249,115,22,0.10)] text-[#F97316] mb-4 shadow-sm border border-[rgba(249,115,22,0.18)]">
           <Layers size={22} />
         </div>
         <h3 className="text-base font-bold text-[#0F172A]">No Epics in this project yet</h3>
@@ -179,8 +179,8 @@ export function EpicKanbanBoard({
               onDrop={(e) => handleDrop(e, col.id)}
               className={`w-[85vw] max-w-[340px] lg:max-w-none lg:w-auto shrink-0 lg:shrink flex flex-col rounded-[20px] border transition-all duration-200 p-2 sm:p-2.5 h-[480px] sm:h-[500px] snap-center ${
                 isOver
-                  ? "border-[#CCA038] bg-[rgba(204,160,56,0.06)] ring-2 ring-[#CCA038]/30"
-                  : "border-[#292142] bg-[#151024]/70"
+                  ? "border-[#F97316] bg-[rgba(249,115,22,0.06)] ring-2 ring-[#F97316]/30"
+                  : "border-[#26211D] bg-[#12100E]/70"
               }`}
             >
               {/* Column Header */}
@@ -205,7 +205,7 @@ export function EpicKanbanBoard({
                   type="button"
                   onClick={() => onCreateEpicInStatus(col.id)}
                   title={`Add Epic to ${col.label}`}
-                  className="rounded-lg p-1 text-[#334155] hover:text-[#785312] hover:bg-[rgba(204,160,56,0.1)] transition-colors cursor-pointer"
+                  className="rounded-lg p-1 text-[#334155] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.1)] transition-colors cursor-pointer"
                 >
                   <Plus size={15} />
                 </button>
@@ -235,12 +235,12 @@ export function EpicKanbanBoard({
                 ) : (
                   <div
                     onClick={() => onCreateEpicInStatus(col.id)}
-                    className="h-36 flex flex-col items-center justify-center text-center px-4 rounded-xl border border-dashed border-[rgba(15,23,42,0.1)] bg-white/40 hover:bg-white/70 hover:border-[#CCA038]/40 transition cursor-pointer group"
+                    className="h-36 flex flex-col items-center justify-center text-center px-4 rounded-xl border border-dashed border-[rgba(15,23,42,0.1)] bg-white/40 hover:bg-white/70 hover:border-[#F97316]/40 transition cursor-pointer group"
                   >
                     <p className="text-xs text-[#64748B] font-medium group-hover:text-[#334155]">
                       No epics in {col.badgeLabel}
                     </p>
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#785312] group-hover:underline">
+                    <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#C2410C] group-hover:underline">
                       <Plus size={12} /> Add Epic
                     </span>
                   </div>

@@ -225,7 +225,7 @@ export default function SettingsPage() {
             type="button"
             onClick={() => handleTabChange("general")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "general"
-              ? "bg-[#CCA038] text-white shadow-sm"
+              ? "bg-[#F97316] text-white shadow-sm"
               : "bg-white/80 border border-[#E2E8F0] text-[#334155] hover:bg-white hover:text-[#0F172A]"
               }`}
           >
@@ -237,19 +237,19 @@ export default function SettingsPage() {
             type="button"
             onClick={() => handleTabChange("remuneration")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "remuneration"
-              ? "bg-[#CCA038] text-white shadow-sm"
+              ? "bg-[#F97316] text-white shadow-sm"
               : "bg-white/80 border border-[#E2E8F0] text-[#334155] hover:bg-white hover:text-[#0F172A]"
               }`}
           >
             <Calculator
               size={15}
-              className={activeTab === "remuneration" ? "text-white" : "text-[#CCA038]"}
+              className={activeTab === "remuneration" ? "text-white" : "text-[#F97316]"}
             />
             <span>Invoice Generator</span>
             <span
               className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${activeTab === "remuneration"
-                ? "bg-[#785312] text-white"
-                : "bg-[rgba(204,160,56,0.10)] text-[#785312] border border-[rgba(204,160,56,0.18)]"
+                ? "bg-[#C2410C] text-white"
+                : "bg-[rgba(249,115,22,0.10)] text-[#C2410C] border border-[rgba(249,115,22,0.18)]"
                 }`}
             >
               Estimator
@@ -260,19 +260,19 @@ export default function SettingsPage() {
             type="button"
             onClick={() => handleTabChange("quotations")}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "quotations"
-              ? "bg-[#CCA038] text-white shadow-sm"
+              ? "bg-[#F97316] text-white shadow-sm"
               : "bg-white/80 border border-[#E2E8F0] text-[#334155] hover:bg-white hover:text-[#0F172A]"
               }`}
           >
             <Send
               size={14}
-              className={activeTab === "quotations" ? "text-white" : "text-[#CCA038]"}
+              className={activeTab === "quotations" ? "text-white" : "text-[#F97316]"}
             />
             <span>Sent Quotations</span>
             <span
               className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${activeTab === "quotations"
-                ? "bg-[#785312] text-white"
-                : "bg-[rgba(204,160,56,0.10)] text-[#785312] border border-[rgba(204,160,56,0.18)]"
+                ? "bg-[#C2410C] text-white"
+                : "bg-[rgba(249,115,22,0.10)] text-[#C2410C] border border-[rgba(249,115,22,0.18)]"
                 }`}
             >
               Proposals
@@ -286,7 +286,7 @@ export default function SettingsPage() {
             <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-5">
                 <div className="flex items-start sm:items-center gap-3.5">
-                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.18)] text-[#785312] shrink-0 shadow-xs">
+                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.18)] text-[#C2410C] shrink-0 shadow-xs">
                     {activeTab === "quotations" ? <Send size={20} /> : <Calculator size={20} />}
                   </div>
                   <div>
@@ -315,7 +315,7 @@ export default function SettingsPage() {
             {/* Account Profile Card */}
             <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
               <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.15)] text-[#785312] shrink-0 shadow-xs">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0 shadow-xs">
                   <User size={17} />
                 </div>
                 <div>
@@ -362,7 +362,7 @@ export default function SettingsPage() {
             {/* Security & Password Card */}
             <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
               <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.15)] text-[#785312] shrink-0 shadow-xs">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0 shadow-xs">
                   <KeyRound size={17} />
                 </div>
                 <div>
@@ -382,7 +382,7 @@ export default function SettingsPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    leftIcon={<KeyRound size={14} className="text-[#CCA038]" />}
+                    leftIcon={<KeyRound size={14} className="text-[#F97316]" />}
                     onClick={() => setShowChangePassword(true)}
                     disabled={loading || !email}
                   >
@@ -395,7 +395,7 @@ export default function SettingsPage() {
             {/* Email & Notifications Card */}
             <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
               <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.15)] text-[#785312] shrink-0 shadow-xs">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0 shadow-xs">
                   <Mail size={17} />
                 </div>
                 <div>
@@ -417,7 +417,7 @@ export default function SettingsPage() {
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Your Name"
                     disabled={settingsLoading}
-                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder-[#B8B4C2] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/30 focus:border-[#CCA038] transition-all disabled:opacity-50"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder-[#B8B4C2] focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-all disabled:opacity-50"
                   />
                   <p className="mt-1 text-[11px] text-[#64748B]">
                     Your name as it appears in sent emails
@@ -434,7 +434,7 @@ export default function SettingsPage() {
                     onChange={(e) => setEmailFrom(e.target.value)}
                     placeholder='e.g. Your Name <your-email@reqly.in>'
                     disabled={settingsLoading}
-                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder-[#B8B4C2] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/30 focus:border-[#CCA038] transition-all disabled:opacity-50 font-mono text-xs"
+                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder-[#B8B4C2] focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-all disabled:opacity-50 font-mono text-xs"
                   />
                   <p className="mt-1 text-[11px] text-[#64748B]">
                     The &quot;From&quot; header on quotation emails, discussion notifications, and recall notices. Format: <code className="bg-[#F4F1F9] px-1 py-0.5 rounded text-[10px]">Name &lt;email@domain.com&gt;</code>
@@ -464,7 +464,7 @@ export default function SettingsPage() {
             {role === "super_admin" && (
               <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
                 <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.15)] text-[#785312] shrink-0">
+                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0">
                     <Bot size={18} />
                   </div>
                   <div>
@@ -490,7 +490,7 @@ export default function SettingsPage() {
                   <div className="rounded-xl border border-[#E2E8F0] bg-white/70 p-4 shadow-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-[#64748B] font-medium">Features</span>
-                      <Sparkles size={14} className="text-[#CCA038]" />
+                      <Sparkles size={14} className="text-[#F97316]" />
                     </div>
                     <p className="mt-2 text-sm font-semibold text-[#0F172A]">Story Decomposition</p>
                     <p className="mt-1 text-xs text-[#334155]">Criteria, assumptions & Epic correction</p>
@@ -523,7 +523,7 @@ export default function SettingsPage() {
             {/* Media & Asset Uploads Card (Story 2) */}
             <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
               <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.15)] text-[#785312] shrink-0 shadow-xs">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0 shadow-xs">
                   <UploadCloud size={17} />
                 </div>
                 <div>
@@ -551,13 +551,13 @@ export default function SettingsPage() {
               <section className="rounded-2xl border border-[#D4B896] bg-[#FBF8F3]/90 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
                 <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
                   <div className="flex items-center gap-3">
-                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.12)] border border-[rgba(204,160,56,0.25)] text-[#785312] shrink-0 shadow-xs">
+                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.12)] border border-[rgba(249,115,22,0.25)] text-[#C2410C] shrink-0 shadow-xs">
                       <Users size={17} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">User Management</h3>
-                        <span className="inline-flex items-center rounded-md bg-[rgba(204,160,56,0.12)] border border-[rgba(204,160,56,0.25)] px-2 py-0.5 text-[10px] font-semibold text-[#785312]">
+                        <span className="inline-flex items-center rounded-md bg-[rgba(249,115,22,0.12)] border border-[rgba(249,115,22,0.25)] px-2 py-0.5 text-[10px] font-semibold text-[#C2410C]">
                           Super Admin Only
                         </span>
                       </div>
@@ -580,7 +580,7 @@ export default function SettingsPage() {
                   </Button>
                 </div>
 
-                <div className="rounded-xl border border-dashed border-[#D4B896] bg-[rgba(204,160,56,0.04)] p-4">
+                <div className="rounded-xl border border-dashed border-[#D4B896] bg-[rgba(249,115,22,0.04)] p-4">
                   <p className="text-xs text-[#334155] leading-relaxed">
                     Freelancer accounts have access to their own projects, clients, inbox, and settings — but cannot access team member management or other users' data. Only Super Admins can create new freelancer accounts.
                   </p>
@@ -626,7 +626,7 @@ export default function SettingsPage() {
               value={newFreelancerName}
               onChange={(e) => setNewFreelancerName(e.target.value)}
               placeholder="e.g. Vivek Babu"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
           </div>
 
@@ -642,7 +642,7 @@ export default function SettingsPage() {
               value={newFreelancerEmail}
               onChange={(e) => setNewFreelancerEmail(e.target.value.toLowerCase())}
               placeholder="e.g. vivek@example.com"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
           </div>
 
@@ -654,7 +654,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setNewFreelancerPassword(generatePassword())}
-                className="text-xs text-[#785312] hover:underline"
+                className="text-xs text-[#C2410C] hover:underline"
               >
                 Regenerate
               </button>
@@ -664,7 +664,7 @@ export default function SettingsPage() {
               required
               value={newFreelancerPassword}
               onChange={(e) => setNewFreelancerPassword(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
             <p className="mt-1 text-[11px] text-[#64748B]">Share this with the freelancer — they should change it after first login.</p>
           </div>

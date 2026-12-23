@@ -211,7 +211,7 @@ export function NoteImageGallery({
       {/* Header bar for Discussion Images */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="grid h-6 w-6 place-items-center rounded-lg bg-[rgba(204,160,56,0.12)] text-[#785312]">
+          <div className="grid h-6 w-6 place-items-center rounded-lg bg-[rgba(249,115,22,0.12)] text-[#C2410C]">
             <ImageIcon size={13} />
           </div>
           <span className="text-xs font-bold text-[#0F172A]">
@@ -230,7 +230,7 @@ export function NoteImageGallery({
             size="sm"
             leftIcon={
               isUploading ? (
-                <Loader2 size={12} className="animate-spin text-[#CCA038]" />
+                <Loader2 size={12} className="animate-spin text-[#F97316]" />
               ) : (
                 <Upload size={12} />
               )
@@ -247,8 +247,8 @@ export function NoteImageGallery({
 
       {/* Uploading indicator alert if active */}
       {isUploading && (
-        <div className="rounded-xl border border-[rgba(204,160,56,0.3)] bg-[rgba(204,160,56,0.06)] px-3 py-2 flex items-center gap-2.5 text-xs text-[#785312] animate-pulse">
-          <Sparkles size={14} className="shrink-0 text-[#CCA038]" />
+        <div className="rounded-xl border border-[rgba(249,115,22,0.3)] bg-[rgba(249,115,22,0.06)] px-3 py-2 flex items-center gap-2.5 text-xs text-[#C2410C] animate-pulse">
+          <Sparkles size={14} className="shrink-0 text-[#F97316]" />
           <span className="font-medium">{uploadStatusText}</span>
         </div>
       )}
@@ -264,11 +264,11 @@ export function NoteImageGallery({
           }}
           className={`cursor-pointer rounded-xl border border-dashed transition p-4 sm:p-5 text-center flex flex-col items-center justify-center gap-2 group ${
             isDragging
-              ? "border-[#CCA038] bg-[rgba(204,160,56,0.08)] ring-2 ring-[rgba(204,160,56,0.2)]"
+              ? "border-[#F97316] bg-[rgba(249,115,22,0.08)] ring-2 ring-[rgba(249,115,22,0.2)]"
               : "border-[rgba(15,23,42,0.15)] bg-[#F8F9FB]/60 hover:bg-[#F8F9FB] hover:border-[rgba(15,23,42,0.25)]"
           }`}
         >
-          <div className="grid h-9 w-9 place-items-center rounded-xl bg-white text-[#64748B] group-hover:text-[#785312] group-hover:bg-[rgba(204,160,56,0.12)] border border-[rgba(15,23,42,0.10)] transition">
+          <div className="grid h-9 w-9 place-items-center rounded-xl bg-white text-[#64748B] group-hover:text-[#C2410C] group-hover:bg-[rgba(249,115,22,0.12)] border border-[rgba(15,23,42,0.10)] transition">
             <Upload size={16} />
           </div>
           <div>
@@ -289,7 +289,7 @@ export function NoteImageGallery({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-2 rounded-xl transition ${
-            isDragging ? "bg-[rgba(204,160,56,0.06)] border border-dashed border-[#CCA038]" : ""
+            isDragging ? "bg-[rgba(249,115,22,0.06)] border border-dashed border-[#F97316]" : ""
           }`}
         >
           {images.map((img) => {
@@ -301,7 +301,7 @@ export function NoteImageGallery({
             return (
               <div
                 key={img.id}
-                className="group relative rounded-xl border border-[rgba(15,23,42,0.10)] bg-white shadow-2xs overflow-hidden flex flex-col transition hover:shadow-xs hover:border-[rgba(204,160,56,0.35)]"
+                className="group relative rounded-xl border border-[rgba(15,23,42,0.10)] bg-white shadow-2xs overflow-hidden flex flex-col transition hover:shadow-xs hover:border-[rgba(249,115,22,0.35)]"
               >
                 {/* Thumbnail Image */}
                 <div
@@ -371,7 +371,7 @@ export function NoteImageGallery({
                       <button
                         type="button"
                         onClick={() => handleInsertIntoNote(img)}
-                        className="text-[10px] text-[#334155] hover:text-[#CCA038] px-1 py-0.5 rounded hover:bg-[#F8F9FB] transition cursor-pointer"
+                        className="text-[10px] text-[#334155] hover:text-[#F97316] px-1 py-0.5 rounded hover:bg-[#F8F9FB] transition cursor-pointer"
                         title="Insert markdown into note body"
                       >
                         Insert
@@ -410,9 +410,9 @@ export function NoteImageGallery({
             onClick={() => {
               if (!disabled && !isUploading) fileInputRef.current?.click();
             }}
-            className="cursor-pointer rounded-xl border border-dashed border-[rgba(15,23,42,0.15)] bg-[#F8F9FB]/50 hover:bg-[#F8F9FB] hover:border-[rgba(204,160,56,0.3)] transition p-3 flex flex-col items-center justify-center gap-1.5 text-center aspect-[4/3] group"
+            className="cursor-pointer rounded-xl border border-dashed border-[rgba(15,23,42,0.15)] bg-[#F8F9FB]/50 hover:bg-[#F8F9FB] hover:border-[rgba(249,115,22,0.3)] transition p-3 flex flex-col items-center justify-center gap-1.5 text-center aspect-[4/3] group"
           >
-            <div className="grid h-7 w-7 place-items-center rounded-lg bg-white text-[#64748B] group-hover:text-[#785312] group-hover:bg-[rgba(204,160,56,0.12)] border border-[rgba(15,23,42,0.08)] transition">
+            <div className="grid h-7 w-7 place-items-center rounded-lg bg-white text-[#64748B] group-hover:text-[#C2410C] group-hover:bg-[rgba(249,115,22,0.12)] border border-[rgba(15,23,42,0.08)] transition">
               <Upload size={13} />
             </div>
             <span className="text-[10px] font-semibold text-[#334155] group-hover:text-[#0F172A]">

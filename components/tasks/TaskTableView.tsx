@@ -39,7 +39,7 @@ export function TaskTableView({
 }: TaskTableViewProps) {
   const statusOptions: { value: TaskStatus; label: string; color: string }[] = [
     { value: "todo", label: "To Do", color: "bg-slate-100 text-slate-700 border-slate-200" },
-    { value: "in_progress", label: "In Progress", color: "bg-[rgba(204,160,56,0.12)] text-[#785312] border-[rgba(204,160,56,0.25)]" },
+    { value: "in_progress", label: "In Progress", color: "bg-[rgba(249,115,22,0.12)] text-[#C2410C] border-[rgba(249,115,22,0.25)]" },
     { value: "in_review", label: "In Review", color: "bg-purple-100 text-purple-700 border-purple-200" },
     { value: "done", label: "Completed", color: "bg-emerald-100 text-emerald-700 border-emerald-200" },
   ];
@@ -47,7 +47,7 @@ export function TaskTableView({
   const priorityBadge: Record<TaskPriority, { bg: string; text: string; label: string }> = {
     urgent: { bg: "bg-rose-50 border-rose-200", text: "text-rose-700", label: "Urgent" },
     high: { bg: "bg-orange-50 border-orange-200", text: "text-orange-700", label: "High" },
-    medium: { bg: "bg-[rgba(204,160,56,0.08)] border-[rgba(204,160,56,0.2)]", text: "text-[#785312]", label: "Medium" },
+    medium: { bg: "bg-[rgba(249,115,22,0.08)] border-[rgba(249,115,22,0.2)]", text: "text-[#C2410C]", label: "Medium" },
     low: { bg: "bg-slate-50 border-slate-200", text: "text-slate-600", label: "Low" },
   };
 
@@ -111,7 +111,7 @@ export function TaskTableView({
                   className={`mt-0.5 grid place-items-center h-6 w-6 rounded-md border shrink-0 transition-all ${
                     task.status === "done"
                       ? "bg-emerald-600 border-emerald-600 text-white"
-                      : "border-zinc-300 text-transparent hover:border-[#CCA038]"
+                      : "border-zinc-300 text-transparent hover:border-[#F97316]"
                   }`}
                 >
                   <CheckCircle2 size={14} className={task.status === "done" ? "opacity-100" : "opacity-0"} />
@@ -151,8 +151,8 @@ export function TaskTableView({
                   </h4>
 
                   {task.story && (
-                    <div className="mt-1 flex items-center gap-1 text-[11px] text-[#785312]">
-                      <BookOpen size={10} className="shrink-0 text-[#CCA038]" />
+                    <div className="mt-1 flex items-center gap-1 text-[11px] text-[#C2410C]">
+                      <BookOpen size={10} className="shrink-0 text-[#F97316]" />
                       <span className="truncate">Story: {task.story.title}</span>
                     </div>
                   )}
@@ -169,7 +169,7 @@ export function TaskTableView({
                         {assigneesList.slice(0, 2).map((a, i) => (
                           <div
                             key={a.id || i}
-                            className="h-5 w-5 rounded-full ring-1 ring-white bg-[rgba(204,160,56,0.15)] text-[#785312] text-[9px] font-bold grid place-items-center shrink-0"
+                            className="h-5 w-5 rounded-full ring-1 ring-white bg-[rgba(249,115,22,0.15)] text-[#C2410C] text-[9px] font-bold grid place-items-center shrink-0"
                           >
                             {a.name?.[0]?.toUpperCase() || "U"}
                           </div>
@@ -294,7 +294,7 @@ export function TaskTableView({
                       className={`grid place-items-center h-6 w-6 rounded-md border transition-all ${
                         task.status === "done"
                           ? "bg-emerald-600 border-emerald-600 text-white"
-                          : "border-zinc-300 text-transparent hover:border-[#CCA038]"
+                          : "border-zinc-300 text-transparent hover:border-[#F97316]"
                       }`}
                     >
                       <CheckCircle2 size={14} className={task.status === "done" ? "opacity-100" : "opacity-0 group-hover:opacity-40"} />
@@ -313,7 +313,7 @@ export function TaskTableView({
                           </span>
                         )}
                         <span
-                          className={`text-sm font-semibold text-[#0F172A] group-hover:text-[#785312] transition-colors truncate ${
+                          className={`text-sm font-semibold text-[#0F172A] group-hover:text-[#C2410C] transition-colors truncate ${
                             task.status === "done" ? "line-through text-zinc-400" : ""
                           }`}
                         >
@@ -321,8 +321,8 @@ export function TaskTableView({
                         </span>
                       </div>
                       {task.story && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#785312] truncate">
-                          <BookOpen size={11} className="shrink-0 text-[#CCA038]" />
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C2410C] truncate">
+                          <BookOpen size={11} className="shrink-0 text-[#F97316]" />
                           <span>Story: {task.story.title}</span>
                         </span>
                       )}
@@ -349,7 +349,7 @@ export function TaskTableView({
                           {assigneesList.slice(0, 2).map((a, i) => (
                             <div
                               key={a.id || i}
-                              className="h-6 w-6 rounded-full ring-2 ring-white bg-[rgba(204,160,56,0.12)] text-[#785312] font-bold text-[10px] grid place-items-center shrink-0"
+                              className="h-6 w-6 rounded-full ring-2 ring-white bg-[rgba(249,115,22,0.12)] text-[#C2410C] font-bold text-[10px] grid place-items-center shrink-0"
                             >
                               {a.name?.[0]?.toUpperCase() || <User size={12} />}
                             </div>
@@ -430,7 +430,7 @@ export function TaskTableView({
                           type="button"
                           onClick={() => onEdit(task)}
                           title="Edit Task"
-                          className="p-1 text-[#64748B] hover:text-[#785312] hover:bg-[rgba(204,160,56,0.08)] rounded transition-colors"
+                          className="p-1 text-[#64748B] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] rounded transition-colors"
                         >
                           <Edit2 size={13} />
                         </button>

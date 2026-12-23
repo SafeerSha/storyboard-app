@@ -47,8 +47,8 @@ export function PWAReloadButton() {
         border border-[rgba(15,23,42,0.10)]
         shadow-[0_2px_8px_rgba(15,23,42,0.08)]
         text-[#64748B]
-        hover:text-[#CCA038] hover:bg-white/90 hover:border-[rgba(204,160,56,0.25)]
-        hover:shadow-[0_4px_14px_rgba(204,160,56,0.12)]
+        hover:text-[#F97316] hover:bg-white/90 hover:border-[rgba(249,115,22,0.25)]
+        hover:shadow-[0_4px_14px_rgba(249,115,22,0.12)]
         active:scale-90
         transition-all duration-200 ease-out
         cursor-pointer

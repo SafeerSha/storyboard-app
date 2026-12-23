@@ -16,8 +16,8 @@ export default function DashboardError({
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-6">
-      <div className="w-full max-w-[480px] rounded-2xl border border-zinc-800 bg-[#141417] p-8 text-center shadow-2xl">
-        <div className="mx-auto mb-4 flex h-13 w-13 items-center justify-center rounded-full border border-[#CCA038]/30 bg-[#CCA038]/15 text-2xl">
+      <div className="w-full max-w-[480px] rounded-2xl border border-zinc-800 bg-[#12100E] p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-13 w-13 items-center justify-center rounded-full border border-[#F97316]/30 bg-[#F97316]/15 text-2xl">
           ⚡
         </div>
 

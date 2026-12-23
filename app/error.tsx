@@ -18,14 +18,14 @@ export default function GlobalError({
 
   return (
     <div
-      className="flex min-h-screen items-center justify-center bg-[#09090B] p-6 text-[#F4F4F5]"
+      className="flex min-h-screen items-center justify-center bg-[#080706] p-6 text-[#F4F4F5]"
       style={{
         backgroundImage:
-          "radial-gradient(circle at 15% 10%, rgba(204,160,56,0.12), transparent 35%), radial-gradient(circle at 85% 85%, rgba(204,160,56,0.06), transparent 35%)",
+          "radial-gradient(circle at 15% 10%, rgba(249,115,22,0.12), transparent 35%), radial-gradient(circle at 85% 85%, rgba(249,115,22,0.06), transparent 35%)",
       }}
     >
-      <div className="w-full max-w-[480px] rounded-2xl border border-zinc-800 bg-[#141417] p-8 text-center shadow-2xl">
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[#CCA038]/30 bg-[#CCA038]/15 text-2xl">
+      <div className="w-full max-w-[480px] rounded-2xl border border-zinc-800 bg-[#12100E] p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[#F97316]/30 bg-[#F97316]/15 text-2xl">
           ⚡
         </div>
 

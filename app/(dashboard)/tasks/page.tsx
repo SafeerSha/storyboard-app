@@ -30,6 +30,7 @@ function normalizeTask(raw: Record<string, any>): Task {
     story: raw.story ?? raw.stories ?? null,
     notes_count: Number(raw.notes_count ?? raw.notesCount ?? raw._count?.notes ?? 0),
     attachments_count: Number(raw.attachments_count ?? raw.attachmentsCount ?? raw._count?.attachments ?? 0),
+    total_logged_seconds: Number(raw.total_logged_seconds ?? raw.totalLoggedSeconds ?? 0),
   };
 }
 
@@ -75,7 +76,7 @@ export default function TasksPage() {
         title="To-Do Tasks"
         description="Manage and assign project tasks across teams, clients, and user stories."
         badge={
-          <span className="rounded-full bg-[rgba(204,160,56,0.1)] px-2.5 py-0.5 text-xs font-semibold text-[#785312] border border-[rgba(204,160,56,0.18)]">
+          <span className="rounded-full bg-[rgba(249,115,22,0.1)] px-2.5 py-0.5 text-xs font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.18)]">
             Workspace Tasks
           </span>
         }
@@ -84,8 +85,8 @@ export default function TasksPage() {
       <main className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {loading ? (
           <div className="space-y-4 animate-pulse">
-            <div className="h-12 w-full rounded-xl bg-[#151024] border border-[#292142]" />
-            <div className="h-64 w-full rounded-2xl bg-[#151024] border border-[#292142]" />
+            <div className="h-12 w-full rounded-xl bg-[#12100E] border border-[#26211D]" />
+            <div className="h-64 w-full rounded-2xl bg-[#12100E] border border-[#26211D]" />
           </div>
         ) : (
           <TasksWorkspace initialTasks={tasks} initialProjects={projects} />

@@ -20,7 +20,7 @@ export default async function SetPasswordPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-[#09090B] px-4 py-8 sm:px-6">
+    <main className="grid min-h-screen place-items-center bg-[#080706] px-4 py-8 sm:px-6">
       <div className="w-full max-w-md">
         <div className="mb-6 sm:mb-8 text-center">
           <div className="flex justify-center mb-4">

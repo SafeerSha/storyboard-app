@@ -70,7 +70,7 @@ export function ClientLayoutClient({
             <span className="text-sm font-semibold tracking-tight text-[#0F172A] truncate">
               {projectName}
             </span>
-            <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-2 py-0.5 text-[10px] font-semibold text-[#785312] border border-[rgba(204,160,56,0.18)] shrink-0">
+            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-2 py-0.5 text-[10px] font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.18)] shrink-0">
               Client
             </span>
           </div>

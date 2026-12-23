@@ -126,7 +126,7 @@ export function EpicFolder({
           onChange={(e) => handlePrioritySelect(e.target.value as EpicPriority, e)}
           aria-label={`Change priority for ${name}`}
           title={`Priority: ${priorityConfig.label} (Click to change)`}
-          className={`appearance-none cursor-pointer rounded-md pl-3.5 pr-2 sm:pl-4 sm:pr-3 py-0.5 text-[8.5px] sm:text-[10px] font-bold uppercase tracking-wider border transition-colors outline-none focus:ring-1 focus:ring-[#CCA038] ${priorityConfig.badgeBg} ${priorityConfig.badgeText} ${priorityConfig.borderColor}`}
+          className={`appearance-none cursor-pointer rounded-md pl-3.5 pr-2 sm:pl-4 sm:pr-3 py-0.5 text-[8.5px] sm:text-[10px] font-bold uppercase tracking-wider border transition-colors outline-none focus:ring-1 focus:ring-[#F97316] ${priorityConfig.badgeBg} ${priorityConfig.badgeText} ${priorityConfig.borderColor}`}
         >
           <option value="low">Low Priority</option>
           <option value="medium">Medium Priority</option>
@@ -152,7 +152,7 @@ export function EpicFolder({
       case "todo":
         return <CircleDot size={12} className="sm:w-3.5 sm:h-3.5 text-amber-600" />;
       case "in_progress":
-        return <PlayCircle size={12} className="sm:w-3.5 sm:h-3.5 text-[#785312]" />;
+        return <PlayCircle size={12} className="sm:w-3.5 sm:h-3.5 text-[#C2410C]" />;
       case "qa_review":
         return <Eye size={12} className="sm:w-3.5 sm:h-3.5 text-purple-600" />;
       case "done":
@@ -191,12 +191,12 @@ export function EpicFolder({
             aria-expanded={isExpanded}
             aria-controls={contentId}
             aria-label={`${isExpanded ? "Collapse" : "Expand"} ${name} folder`}
-            className="flex items-center gap-1.5 sm:gap-3 text-left min-w-0 flex-1 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#CCA038] rounded-xl py-0.5 sm:py-1 px-1 -ml-1 transition cursor-pointer overflow-hidden"
+            className="flex items-center gap-1.5 sm:gap-3 text-left min-w-0 flex-1 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-xl py-0.5 sm:py-1 px-1 -ml-1 transition cursor-pointer overflow-hidden"
           >
             {/* Folder Title + Count + Priority */}
             <span className="block min-w-0 flex-1">
               <span
-                className="block text-sm sm:text-base font-semibold text-[#0F172A] tracking-tight leading-snug group-hover:text-[#785312] transition-colors"
+                className="block text-sm sm:text-base font-semibold text-[#0F172A] tracking-tight leading-snug group-hover:text-[#C2410C] transition-colors"
                 title={name}
               >
                 {name}
@@ -209,7 +209,7 @@ export function EpicFolder({
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-[#64748B] shrink-0">
-                    <Layers size={10} className="text-[#CCA038]" />
+                    <Layers size={10} className="text-[#F97316]" />
                     Epic
                   </span>
                 )}
@@ -219,7 +219,7 @@ export function EpicFolder({
                   className={`rounded-full px-1.5 sm:px-2 py-0.2 text-[10px] sm:text-xs font-semibold tabular-nums border shrink-0 ${
                     isUncategorized
                       ? "bg-amber-100 text-amber-900 border-amber-200"
-                      : "bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] text-[#785312] border border-[#CCA038]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(120,80,15,0.06)]"
+                      : "bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] text-[#C2410C] border border-[#F97316]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(120,80,15,0.06)]"
                   }`}
                   title={`${storyCount} ${storyCount === 1 ? "story" : "stories"}`}
                 >
@@ -259,7 +259,7 @@ export function EpicFolder({
                 onClick={() => setShowMediaModal(true)}
                 title={`Attach media for ${name}`}
                 aria-label={`Attach images and videos to ${name}`}
-                className="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] transition-all hover:text-[#CCA038] hover:border-[rgba(204,160,56,0.3)] shadow-2xs cursor-pointer"
+                className="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] transition-all hover:text-[#F97316] hover:border-[rgba(249,115,22,0.3)] shadow-2xs cursor-pointer"
               >
                 <Paperclip size={12} className="sm:w-3.5 sm:h-3.5" />
               </button>
@@ -272,7 +272,7 @@ export function EpicFolder({
                 onClick={handleCycleStatus}
                 title={`Status: ${getEpicStatusLabel(optimisticStatus)} • Click to advance status`}
                 aria-label={`Current status: ${getEpicStatusLabel(optimisticStatus)}. Click to cycle.`}
-                className={`group/icon relative grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs ${columnConfig.badgeBg} ${columnConfig.borderColor} border-[rgba(15,23,42,0.12)] hover:border-[#CCA038]`}
+                className={`group/icon relative grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs ${columnConfig.badgeBg} ${columnConfig.borderColor} border-[rgba(15,23,42,0.12)] hover:border-[#F97316]`}
               >
                 {renderStatusIcon()}
                 <span className="sr-only">

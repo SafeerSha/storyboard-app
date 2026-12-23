@@ -192,7 +192,7 @@ export function GlobalLoader() {
         style={{ opacity: visible ? 1 : 0 }}
       >
         <div
-          className="h-full bg-gradient-to-r from-[#CCA038] via-[#F59E0B] to-[#C084FC] shadow-[0_0_8px_rgba(245,158,11,0.45)] transition-all duration-200 ease-out"
+          className="h-full bg-gradient-to-r from-[#F97316] via-[#F97316] to-[#FB923C] shadow-[0_0_8px_rgba(249,115,22,0.45)] transition-all duration-200 ease-out"
           style={{ width: `${progress}%` }}
         />
       </div>

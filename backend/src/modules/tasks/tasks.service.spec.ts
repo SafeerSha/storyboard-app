@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from 'vitest';
+import { TasksService } from './tasks.service.js';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import type { AuthActor } from '../../common/auth/auth.types.js';
+
+describe('TasksService.update', () => {
+  const actor: AuthActor = {
+    id: 'a58e7a00-f74a-4e8e-a9ba-b27d0c972b64',
+    actorType: 'super_admin',
+    role: 'super_admin',
+    name: 'Safeer',
+    email: 'pksafeer8@gmail.com',
+    projectId: null,
+  };
+
+  const taskId = '573d28e8-c466-40fa-b7af-a7ed3ccf5680';
+  const projectId = '22222222-2222-2222-2222-222222222222';
+
+  it('updates single assignee using snake_case fields and syncs assignees array', async () => {
+    const updateMock = vi.fn().mockResolvedValue({
+      id: taskId,
+      projectId,
+      storyId: null,
+      title: 'Test task',
+      description: '',
+      status: 'todo',
+      blockerReason: null,
+      priority: 'medium',
+      category: null,
+      dueDate: null,
+      assigneeId: actor.id,
+      assigneeType: 'freelancer',
+      assigneeName: 'Safeer',
+      assigneeEmail: 'pksafeer8@gmail.com',
+      assignees: [
+        {
+          id: actor.id,
+          name: 'Safeer',
+          type: 'freelancer',
+          email: 'pksafeer8@gmail.com',
+        },
+      ],
+      createdById: actor.id,
+      createdByType: 'freelancer',
+      createdByName: 'Safeer',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const mockPrisma = {
+      task: {
+        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId }),
+        update: updateMock,
+      },
+    } as unknown as PrismaService;
+
+    const mockProjectAccess = {
+      assertProjectAccess: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ProjectAccessService;
+
+    const service = new TasksService(mockPrisma, mockProjectAccess);
+    const result = await service.update(
+      taskId,
+      {
+        assignee_id: actor.id,
+        assignee_type: 'freelancer',
+        assignee_name: 'Safeer',
+        assignee_email: 'pksafeer8@gmail.com',
+      },
+      actor,
+    );
+
+    expect(updateMock).toHaveBeenCalledWith({
+      where: { id: taskId },
+      data: expect.objectContaining({
+        assigneeId: actor.id,
+        assigneeType: 'freelancer',
+        assigneeName: 'Safeer',
+        assigneeEmail: 'pksafeer8@gmail.com',
+        assignees: [
+          {
+            id: actor.id,
+            name: 'Safeer',
+            type: 'freelancer',
+            email: 'pksafeer8@gmail.com',
+          },
+        ],
+      }),
+    });
+    expect(result.assignee_id).toBe(actor.id);
+    expect(result.task.assignee_email).toBe('pksafeer8@gmail.com');
+  });
+
+  it('clears assignee fields when assignee_id is null', async () => {
+    const updateMock = vi.fn().mockResolvedValue({
+      id: taskId,
+      projectId,
+      storyId: null,
+      title: 'Test task',
+      description: '',
+      status: 'todo',
+      blockerReason: null,
+      priority: 'medium',
+      category: null,
+      dueDate: null,
+      assigneeId: null,
+      assigneeType: null,
+      assigneeName: null,
+      assigneeEmail: null,
+      assignees: [],
+      createdById: actor.id,
+      createdByType: 'freelancer',
+      createdByName: 'Safeer',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const mockPrisma = {
+      task: {
+        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId }),
+        update: updateMock,
+      },
+    } as unknown as PrismaService;
+
+    const mockProjectAccess = {
+      assertProjectAccess: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ProjectAccessService;
+
+    const service = new TasksService(mockPrisma, mockProjectAccess);
+    await service.update(taskId, { assignee_id: null }, actor);
+
+    expect(updateMock).toHaveBeenCalledWith({
+      where: { id: taskId },
+      data: expect.objectContaining({
+        assigneeId: null,
+        assigneeType: null,
+        assigneeName: null,
+        assigneeEmail: null,
+        assignees: [],
+      }),
+    });
+  });
+});

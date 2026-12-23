@@ -15,7 +15,10 @@ import {
   Play,
   Square,
 } from "lucide-react";
-import { useTimeTracker } from "@/components/time-tracker/TimeTrackerProvider";
+import {
+  formatDurationHms,
+  useTimeTracker,
+} from "@/components/time-tracker/TimeTrackerProvider";
 import type { Task, TaskPriority, TaskStatus } from "@/lib/types/task";
 import {
   getTaskPriorityLabel,
@@ -48,7 +51,13 @@ export function TaskCard({
   onPointerDown,
   className = "",
 }: TaskCardProps) {
-  const { activeTimer, busy: timerBusy, startTimer, stopTimer } = useTimeTracker();
+  const {
+    activeTimer,
+    elapsedSeconds,
+    busy: timerBusy,
+    startTimer,
+    stopTimer,
+  } = useTimeTracker();
   const priorityConfig: Record<
     TaskPriority,
     { label: string; bg: string; text: string; border: string; dot: string }
@@ -69,10 +78,10 @@ export function TaskCard({
     },
     medium: {
       label: "Medium",
-      bg: "bg-[rgba(204,160,56,0.08)]",
-      text: "text-[#785312]",
-      border: "border-[rgba(204,160,56,0.2)]",
-      dot: "bg-[#CCA038]",
+      bg: "bg-[rgba(249,115,22,0.08)]",
+      text: "text-[#C2410C]",
+      border: "border-[rgba(249,115,22,0.2)]",
+      dot: "bg-[#F97316]",
     },
     low: {
       label: "Low",
@@ -143,9 +152,9 @@ export function TaskCard({
     <div
       onPointerDown={onPointerDown}
       onClick={onClick}
-      className={`group relative rounded-xl border border-[rgba(15,23,42,0.08)] bg-white p-3.5 shadow-xs hover:border-[#CCA038]/30 hover:shadow-[0_4px_20px_rgba(15,23,42,0.06)] transition-all duration-150 ${
+      className={`group relative rounded-xl border border-[rgba(15,23,42,0.08)] bg-white p-3.5 shadow-xs hover:border-[#F97316]/30 hover:shadow-[0_4px_20px_rgba(15,23,42,0.06)] transition-all duration-150 ${
         draggable ? "cursor-grab active:cursor-grabbing select-none touch-none" : "cursor-pointer"
-      } ${isDragging ? "opacity-30 border-dashed border-[#CCA038]/60" : ""} ${
+      } ${isDragging ? "opacity-30 border-dashed border-[#F97316]/60" : ""} ${
         task.status === "done" ? "opacity-75 bg-[#F8F9FB]" : ""
       } ${className}`}
     >
@@ -194,7 +203,7 @@ export function TaskCard({
             className={`rounded-full p-1 transition-colors ${
               task.status === "done"
                 ? "text-emerald-600 bg-emerald-50 hover:bg-emerald-100"
-                : "text-zinc-400 hover:text-[#CCA038] hover:bg-[rgba(204,160,56,0.08)]"
+                : "text-zinc-400 hover:text-[#F97316] hover:bg-[rgba(249,115,22,0.08)]"
             }`}
           >
             <CheckCircle2 size={16} className={task.status === "done" ? "fill-emerald-100" : ""} />
@@ -204,7 +213,7 @@ export function TaskCard({
 
       {/* Task Title */}
       <h4
-        className={`text-sm font-semibold tracking-tight text-[#0F172A] group-hover:text-[#785312] transition-colors leading-snug line-clamp-2 ${
+        className={`text-sm font-semibold tracking-tight text-[#0F172A] group-hover:text-[#C2410C] transition-colors leading-snug line-clamp-2 ${
           task.status === "done" ? "line-through text-zinc-400" : ""
         }`}
       >
@@ -221,8 +230,8 @@ export function TaskCard({
       {/* Linked Story Badge */}
       {task.story && (
         <div className="mt-2.5 flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-md bg-[rgba(204,160,56,0.06)] px-2 py-0.5 text-[11px] font-medium text-[#785312] border border-[rgba(204,160,56,0.15)] truncate max-w-full">
-            <BookOpen size={11} className="shrink-0 text-[#CCA038]" />
+          <span className="inline-flex items-center gap-1 rounded-md bg-[rgba(249,115,22,0.06)] px-2 py-0.5 text-[11px] font-medium text-[#C2410C] border border-[rgba(249,115,22,0.15)] truncate max-w-full">
+            <BookOpen size={11} className="shrink-0 text-[#F97316]" />
             <span className="truncate">Story: {task.story.title}</span>
           </span>
         </div>
@@ -251,7 +260,7 @@ export function TaskCard({
                   return (
                     <div
                       key={a.id || i}
-                      className="inline-flex h-5 w-5 rounded-full ring-2 ring-white bg-[rgba(204,160,56,0.15)] text-[#785312] text-[9px] font-bold items-center justify-center"
+                      className="inline-flex h-5 w-5 rounded-full ring-2 ring-white bg-[rgba(249,115,22,0.15)] text-[#C2410C] text-[9px] font-bold items-center justify-center"
                       title={a.name}
                     >
                       {inits}
@@ -281,6 +290,18 @@ export function TaskCard({
 
         {/* Counts & Due Date */}
         <div className="flex items-center gap-2.5 shrink-0 text-[#334155]">
+          {activeTimer?.taskId !== task.id &&
+            Number(task.total_logged_seconds ?? 0) > 0 && (
+              <span
+                className="inline-flex h-6 items-center gap-1 rounded-md border border-[#26211D] bg-[#080706] px-1.5 text-[10px] font-medium text-stone-300 tabular-nums"
+                title={`Total logged time: ${formatDurationHms(
+                  Number(task.total_logged_seconds ?? 0)
+                )}`}
+              >
+                <Clock size={10} className="text-[#FB923C]" />
+                {formatDurationHms(Number(task.total_logged_seconds ?? 0))}
+              </span>
+            )}
           {(task.status === "todo" ||
             task.status === "in_progress" ||
             activeTimer?.taskId === task.id) && (
@@ -302,13 +323,17 @@ export function TaskCard({
               className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-[10px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
                 activeTimer?.taskId === task.id
                   ? "bg-rose-500/20 border-rose-400/40 text-rose-300"
-                  : "bg-[#CCA038]/18 border-[#CCA038]/45 text-[#FDE68A] hover:bg-[#CCA038]/30"
+                  : "bg-[#F97316]/18 border-[#F97316]/45 text-[#FDBA74] hover:bg-[#F97316]/30"
               }`}
             >
               {activeTimer?.taskId === task.id ? (
                 <>
-                  <Square size={9} className="fill-current" />
-                  <span>Stop</span>
+                  <Square size={9} className="fill-current shrink-0" />
+                  <span className="tabular-nums">
+                    {formatDurationHms(
+                      Number(task.total_logged_seconds ?? 0) + elapsedSeconds
+                    )}
+                  </span>
                 </>
               ) : (
                 <>

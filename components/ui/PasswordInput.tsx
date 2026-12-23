@@ -77,7 +77,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           name={name}
           required={required}
           minLength={minLength}
-          className={`h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white/85 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] disabled:opacity-60 disabled:cursor-not-allowed ${
+          className={`h-11 w-full rounded-xl border border-[#26211D] bg-[#080706] text-sm text-white placeholder-[#78716C] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/25 disabled:opacity-60 disabled:cursor-not-allowed ${
             showLeftIcon ? "pl-10" : "pl-3.5"
           } pr-10 ${className}`}
           {...props}
@@ -90,7 +90,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           disabled={disabled}
           aria-label={showPassword ? "Hide password" : "Show password"}
           title={showPassword ? "Hide password" : "Show password"}
-          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#64748B] hover:text-[#0F172A] transition rounded-md focus:outline-none focus:ring-1 focus:ring-[#CCA038] disabled:opacity-40"
+          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#A8A29E] hover:text-white transition rounded-md focus:outline-none focus:ring-1 focus:ring-[#F97316] disabled:opacity-40"
         >
           {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
         </button>

@@ -134,11 +134,11 @@ function ResetPasswordInner() {
     <main
       className="grid min-h-screen place-items-center px-4 py-8 sm:px-6"
       style={{
-        backgroundColor: "#09090B",
+        backgroundColor: "#080706",
         backgroundImage: `
-          radial-gradient(circle at 20% 15%, rgba(204, 160, 56, 0.12), transparent 42%),
+          radial-gradient(circle at 20% 15%, rgba(249, 115, 22, 0.12), transparent 42%),
           radial-gradient(circle at 80% 20%, rgba(232, 201, 126, 0.07), transparent 38%),
-          radial-gradient(circle at 50% 85%, rgba(204, 160, 56, 0.08), transparent 45%)
+          radial-gradient(circle at 50% 85%, rgba(249, 115, 22, 0.08), transparent 45%)
         `,
       }}
     >
@@ -157,7 +157,7 @@ function ResetPasswordInner() {
                 color: "#F4F4F5",
               }}
             >
-              REQ<span style={{ color: "#CCA038" }}>ly</span>
+              REQ<span style={{ color: "#F97316" }}>ly</span>
             </span>
 
             {/* Thin gold divider */}
@@ -167,7 +167,7 @@ function ResetPasswordInner() {
                 width: "28px",
                 height: "1px",
                 background:
-                  "linear-gradient(90deg, transparent, rgba(204,160,56,0.5), transparent)",
+                  "linear-gradient(90deg, transparent, rgba(249,115,22,0.5), transparent)",
               }}
             />
 
@@ -180,8 +180,8 @@ function ResetPasswordInner() {
                 color: "#A1A1AA",
               }}
             >
-              From <span style={{ color: "#CCA038" }}>requirements</span> to{" "}
-              <span style={{ color: "#CCA038" }}>delivery</span>
+              From <span style={{ color: "#F97316" }}>requirements</span> to{" "}
+              <span style={{ color: "#F97316" }}>delivery</span>
             </span>
           </div>
         </div>
@@ -191,7 +191,7 @@ function ResetPasswordInner() {
           {/* STATE 1: VERIFYING TOKEN */}
           {isVerifying && (
             <div className="flex flex-col items-center text-center py-6 space-y-3">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#CCA038] border-t-transparent" />
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#F97316] border-t-transparent" />
               <p className="text-sm font-medium text-[#0F172A]">
                 Verifying your reset link...
               </p>
@@ -380,9 +380,9 @@ export default function ResetPasswordPage() {
       fallback={
         <main
           className="grid min-h-screen place-items-center px-4 py-8"
-          style={{ backgroundColor: "#09090B" }}
+          style={{ backgroundColor: "#080706" }}
         >
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#CCA038] border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#F97316] border-t-transparent" />
         </main>
       }
     >

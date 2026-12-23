@@ -215,17 +215,17 @@ export default function EditRemunerationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#09090B] flex items-center justify-center">
-        <Loader2 size={28} className="animate-spin text-[#CCA038]" />
+      <div className="min-h-screen bg-[#080706] flex items-center justify-center">
+        <Loader2 size={28} className="animate-spin text-[#F97316]" />
       </div>
     );
   }
 
-  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[rgba(204,160,56,0.25)] focus:border-[rgba(204,160,56,0.4)] transition-colors";
+  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[rgba(249,115,22,0.25)] focus:border-[rgba(249,115,22,0.4)] transition-colors";
   const labelClass = "block text-xs font-semibold text-[#334155] uppercase tracking-wider mb-1.5";
 
   return (
-    <div className="min-h-screen bg-[#09090B] pb-16">
+    <div className="min-h-screen bg-[#080706] pb-16">
       <DashboardHeader
         title="Edit Agreement"
         backHref={`/remunerations/${remId}`}
@@ -296,7 +296,7 @@ export default function EditRemunerationPage() {
             <div className="rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] p-4 flex items-start justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <Mail size={15} className={sendReceiptEmail ? "text-[#CCA038]" : "text-[#64748B]"} />
+                  <Mail size={15} className={sendReceiptEmail ? "text-[#F97316]" : "text-[#64748B]"} />
                   <span className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">Send Receipt Confirmation Email</span>
                 </div>
                 <p className="text-xs text-[#334155] leading-relaxed">
@@ -305,7 +305,7 @@ export default function EditRemunerationPage() {
               </div>
               <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
                 <input type="checkbox" checked={sendReceiptEmail} onChange={(e) => setSendReceiptEmail(e.target.checked)} className="sr-only peer" />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#CCA038]" />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#F97316]" />
               </label>
             </div>
 
@@ -329,7 +329,7 @@ export default function EditRemunerationPage() {
                   }}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#CCA038]" />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#F97316]" />
               </label>
             </div>
 
@@ -338,7 +338,7 @@ export default function EditRemunerationPage() {
                 {projectTeamMembers.length > 0 && (
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs text-[#334155]">{splits.length} {splits.length === 1 ? "member split" : "member splits"} configured</span>
-                    <button type="button" onClick={handleAutoSplitEqually} className="text-xs font-semibold text-[#785312] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={handleAutoSplitEqually} className="text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1 cursor-pointer">
                       <Percent size={12} /> Auto Split Equally
                     </button>
                   </div>
@@ -349,7 +349,7 @@ export default function EditRemunerationPage() {
                     <div key={idx} className="rounded-xl border border-[rgba(15,23,42,0.10)] bg-[#F8F9FB] p-3.5 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#CCA038]" /> Member Split #{idx + 1}
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#F97316]" /> Member Split #{idx + 1}
                         </span>
                         <button type="button" onClick={() => removeSplit(idx)} className="p-1 rounded text-[#64748B] hover:text-red-500 hover:bg-red-50 transition-colors cursor-pointer"><Trash2 size={13} /></button>
                       </div>

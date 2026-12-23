@@ -841,7 +841,7 @@ export function ProjectWorkspace({
                   title="Assign or remove team members"
                 >
                   <span>Team</span>
-                  <span className="ml-1 rounded-full bg-[rgba(204,160,56,0.16)] px-1.5 py-0.5 text-[10px] font-bold text-[#785312]">
+                  <span className="ml-1 rounded-full bg-[rgba(249,115,22,0.16)] px-1.5 py-0.5 text-[10px] font-bold text-[#C2410C]">
                     {projectTeamMembers.length}
                   </span>
                 </Button>
@@ -891,7 +891,7 @@ export function ProjectWorkspace({
                                 onClick={() => handleToggleProjectMember(tu.id, isAssigned)}
                                 className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer disabled:opacity-60 ${
                                   isAssigned
-                                    ? "bg-[rgba(204,160,56,0.12)] text-[#0F172A] font-semibold"
+                                    ? "bg-[rgba(249,115,22,0.12)] text-[#0F172A] font-semibold"
                                     : "hover:bg-slate-50 text-[#334155]"
                                 }`}
                               >
@@ -904,7 +904,7 @@ export function ProjectWorkspace({
                                 <span
                                   className={`h-5 w-5 rounded-md flex items-center justify-center shrink-0 border ${
                                     isAssigned
-                                      ? "bg-[#CCA038] border-[#CCA038] text-white"
+                                      ? "bg-[#F97316] border-[#F97316] text-white"
                                       : "border-slate-300 bg-white"
                                   }`}
                                 >
@@ -951,7 +951,7 @@ export function ProjectWorkspace({
               value={activeTab}
               onChange={(e) => setActiveTab(e.target.value as any)}
               aria-label="Select workspace section"
-              className="h-9 flex-1 min-w-0 rounded-xl border border-[#292142] bg-[#151024] px-3 text-xs font-semibold text-white outline-none cursor-pointer"
+              className="h-9 flex-1 min-w-0 rounded-xl border border-[#26211D] bg-[#12100E] px-3 text-xs font-semibold text-white outline-none cursor-pointer"
             >
               <option value="hierarchy">Modules ({epics.length}M &bull; {totalStoriesCount}S)</option>
               <option value="tasks">To-Do Tasks ({projectTasks.length})</option>
@@ -966,17 +966,17 @@ export function ProjectWorkspace({
                   type="button"
                   onClick={() => setMobileBarExpanded((prev) => !prev)}
                   aria-expanded={mobileBarExpanded}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#292142] bg-[#151024] px-3 text-xs font-semibold text-zinc-200 cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#26211D] bg-[#12100E] px-3 text-xs font-semibold text-zinc-200 cursor-pointer"
                 >
                   <span>Filters</span>
                   {mobileBarExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                 </button>
 
                 {mobileBarExpanded && (
-                  <div className="absolute right-0 top-full mt-2 z-30 w-64 rounded-2xl border border-[#292142] bg-[#151024] p-3 shadow-2xl space-y-2.5">
+                  <div className="absolute right-0 top-full mt-2 z-30 w-64 rounded-2xl border border-[#26211D] bg-[#12100E] p-3 shadow-2xl space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-semibold text-zinc-400">View</span>
-                      <div className="inline-flex items-center rounded-lg border border-[#292142] bg-[#0C0914] p-0.5">
+                      <div className="inline-flex items-center rounded-lg border border-[#26211D] bg-[#080706] p-0.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -984,7 +984,7 @@ export function ProjectWorkspace({
                             setMobileBarExpanded(false);
                           }}
                           className={`rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer ${
-                            requirementsView === "hierarchy" ? "bg-[#1F1835] text-[#FDE68A]" : "text-zinc-400"
+                            requirementsView === "hierarchy" ? "bg-[#1A1614] text-[#FDBA74]" : "text-zinc-400"
                           }`}
                         >
                           Hierarchy
@@ -996,7 +996,7 @@ export function ProjectWorkspace({
                             setMobileBarExpanded(false);
                           }}
                           className={`rounded-md px-2 py-1 text-[11px] font-semibold cursor-pointer ${
-                            requirementsView === "kanban" ? "bg-[#1F1835] text-[#FDE68A]" : "text-zinc-400"
+                            requirementsView === "kanban" ? "bg-[#1A1614] text-[#FDBA74]" : "text-zinc-400"
                           }`}
                         >
                           Kanban
@@ -1006,7 +1006,7 @@ export function ProjectWorkspace({
 
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold text-zinc-400">Client Sign-off</span>
-                      <span className="font-bold text-[#CCA038] tabular-nums">
+                      <span className="font-bold text-[#F97316] tabular-nums">
                         {totalStoriesCount > 0 ? Math.round((approvedStoriesCount / totalStoriesCount) * 100) : 0}%
                       </span>
                     </div>
@@ -1018,7 +1018,7 @@ export function ProjectWorkspace({
                         setMobileBarExpanded(false);
                       }}
                       aria-label="Filter by story type"
-                      className="h-8 w-full rounded-lg border border-[#292142] bg-[#0C0914] px-2.5 text-xs font-semibold text-zinc-100 outline-none"
+                      className="h-8 w-full rounded-lg border border-[#26211D] bg-[#080706] px-2.5 text-xs font-semibold text-zinc-100 outline-none"
                     >
                       <option value="all">All Types</option>
                       <option value="feature">Feature</option>
@@ -1033,7 +1033,7 @@ export function ProjectWorkspace({
                         setMobileBarExpanded(false);
                       }}
                       aria-label="Filter by story status"
-                      className="h-8 w-full rounded-lg border border-[#292142] bg-[#0C0914] px-2.5 text-xs font-semibold text-zinc-100 outline-none"
+                      className="h-8 w-full rounded-lg border border-[#26211D] bg-[#080706] px-2.5 text-xs font-semibold text-zinc-100 outline-none"
                     >
                       <option value="all">All ({totalStoriesCount})</option>
                       <option value="new">New ({newStoriesCount})</option>
@@ -1059,10 +1059,10 @@ export function ProjectWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Layers size={14} className={activeTab === "hierarchy" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <Layers size={14} className={activeTab === "hierarchy" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">Modules & Stories</span>
             <span className="sm:hidden">Modules</span>
-            <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#785312]">
+            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
               <span className="hidden sm:inline">{epics.length} Modules &bull; {totalStoriesCount} Stories</span>
               <span className="sm:hidden">{epics.length}M &bull; {totalStoriesCount}S</span>
             </span>
@@ -1077,11 +1077,11 @@ export function ProjectWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <CheckSquare size={14} className={activeTab === "tasks" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <CheckSquare size={14} className={activeTab === "tasks" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">To-Do Tasks</span>
             <span className="sm:hidden">Tasks</span>
             {projectTasks.length > 0 && (
-              <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#785312]">
+              <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
                 {projectTasks.length}
               </span>
             )}
@@ -1096,7 +1096,7 @@ export function ProjectWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <FileText size={14} className={activeTab === "notes" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <FileText size={14} className={activeTab === "notes" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">Discussion Notes</span>
             <span className="sm:hidden">Notes</span>
             <span className="rounded-full bg-[rgba(15,23,42,0.08)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#0F172A]">
@@ -1113,10 +1113,10 @@ export function ProjectWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Calendar size={14} className={activeTab === "meetings" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <Calendar size={14} className={activeTab === "meetings" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">Meetings</span>
             <span className="sm:hidden">Meetings</span>
-            <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#785312]">
+            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
               Schedule
             </span>
           </button>
@@ -1130,10 +1130,10 @@ export function ProjectWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Receipt size={14} className={activeTab === "remuneration" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <Receipt size={14} className={activeTab === "remuneration" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">Remuneration</span>
             <span className="sm:hidden">Remuneration</span>
-            <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#785312]">
+            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
               Ledger
             </span>
           </button>
@@ -1155,7 +1155,7 @@ export function ProjectWorkspace({
                       : "text-[#334155] hover:text-[#0F172A]"
                   }`}
                 >
-                  <Layers size={12} className={requirementsView === "hierarchy" ? "text-[#CCA038]" : "text-[#64748B]"} />
+                  <Layers size={12} className={requirementsView === "hierarchy" ? "text-[#F97316]" : "text-[#64748B]"} />
                   <span>Hierarchy</span>
                 </button>
                 <button
@@ -1167,18 +1167,18 @@ export function ProjectWorkspace({
                       : "text-[#334155] hover:text-[#0F172A]"
                   }`}
                 >
-                  <LayoutGrid size={12} className={requirementsView === "kanban" ? "text-[#CCA038]" : "text-[#64748B]"} />
+                  <LayoutGrid size={12} className={requirementsView === "kanban" ? "text-[#F97316]" : "text-[#64748B]"} />
                   <span>Kanban</span>
                 </button>
               </div>
 
               {/* Compact Sign-off Pill */}
               <span
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#292142] bg-[#151024] px-2.5 py-1 text-[11px] font-semibold text-zinc-200 tabular-nums"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#26211D] bg-[#12100E] px-2.5 py-1 text-[11px] font-semibold text-zinc-200 tabular-nums"
                 title="Client Sign-off"
               >
                 <span className="text-zinc-400">Sign-off</span>
-                <span className="text-[#CCA038]">
+                <span className="text-[#F97316]">
                   {totalStoriesCount > 0 ? Math.round((approvedStoriesCount / totalStoriesCount) * 100) : 0}%
                 </span>
               </span>
@@ -1308,7 +1308,7 @@ export function ProjectWorkspace({
               />
             ) : filteredStories.length === 0 && statusFilter !== "all" ? (
               <div className="rounded-[18px] border border-dashed border-[rgba(15,23,42,0.12)] bg-white/80 backdrop-blur-[16px] p-8 sm:p-12 text-center shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
-                <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] text-[#CCA038] mb-3 shadow-sm border border-[rgba(204,160,56,0.15)]">
+                <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] text-[#F97316] mb-3 shadow-sm border border-[rgba(249,115,22,0.15)]">
                   <Filter size={18} />
                 </div>
                 <h4 className="text-sm font-semibold text-[#0F172A]">
@@ -1362,7 +1362,7 @@ export function ProjectWorkspace({
                           {epicNotes.length > 0 && (
                             <>
                               <span className="text-[rgba(15,23,42,0.2)]">&bull;</span>
-                              <span className="text-[#785312] font-semibold">
+                              <span className="text-[#C2410C] font-semibold">
                                 {epicNotes.length} {epicNotes.length === 1 ? "note" : "notes"}
                               </span>
                             </>
@@ -1374,7 +1374,7 @@ export function ProjectWorkspace({
                           <Button
                             variant="secondary"
                             size="sm"
-                            leftIcon={<FileText size={12} className="text-[#785312] sm:w-3.5 sm:h-3.5" />}
+                            leftIcon={<FileText size={12} className="text-[#C2410C] sm:w-3.5 sm:h-3.5" />}
                             onClick={() => setActiveEpicForNotes(epic)}
                             className={`text-xs h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs ${
                               epicNotes.length > 0 ? "px-1.5 sm:px-2.5" : "w-6 sm:w-auto p-0 sm:px-2.5"
@@ -1383,7 +1383,7 @@ export function ProjectWorkspace({
                           >
                             <span className="hidden sm:inline">Notes</span>
                             {epicNotes.length > 0 && (
-                              <span className="sm:ml-1 rounded-full bg-[rgba(204,160,56,0.18)] px-1 py-0.2 text-[9px] sm:text-[10px] font-bold text-[#785312]">
+                              <span className="sm:ml-1 rounded-full bg-[rgba(249,115,22,0.18)] px-1 py-0.2 text-[9px] sm:text-[10px] font-bold text-[#C2410C]">
                                 {epicNotes.length}
                               </span>
                             )}
@@ -1392,7 +1392,7 @@ export function ProjectWorkspace({
                           <Button
                             variant="secondary"
                             size="sm"
-                            leftIcon={<Plus size={12} className="text-[#CCA038] sm:w-3.5 sm:h-3.5" />}
+                            leftIcon={<Plus size={12} className="text-[#F97316] sm:w-3.5 sm:h-3.5" />}
                             onClick={() => openAddStoryModal(epic.id)}
                             className="text-xs w-6 sm:w-auto p-0 sm:px-2.5 h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs"
                             title={`Add story or bug to ${epic.name}`}
@@ -1403,7 +1403,7 @@ export function ProjectWorkspace({
                           <Button
                             variant="secondary"
                             size="sm"
-                            leftIcon={<Sparkles size={12} className="text-[#CCA038] sm:w-3.5 sm:h-3.5" />}
+                            leftIcon={<Sparkles size={12} className="text-[#F97316] sm:w-3.5 sm:h-3.5" />}
                             onClick={() => setGeneratingEpicId(epic.id)}
                             className="text-xs w-6 sm:w-auto p-0 sm:px-2.5 h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs"
                             title="Generate stories with AI"
@@ -1413,7 +1413,7 @@ export function ProjectWorkspace({
 
                           <DropdownMenu
                             ariaLabel={`Actions for ${epic.name}`}
-                            triggerClassName="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center !rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:text-[#0F172A] hover:border-[rgba(204,160,56,0.3)] shadow-2xs transition-all cursor-pointer"
+                            triggerClassName="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center !rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:text-[#0F172A] hover:border-[rgba(249,115,22,0.3)] shadow-2xs transition-all cursor-pointer"
                             items={[
                               {
                                 label: "Add Story / Bug",
@@ -1454,7 +1454,7 @@ export function ProjectWorkspace({
                               href={`/project/${projectId}/epics/${epic.id}/discussion`}
                               className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-sm border border-slate-200 hover:bg-slate-50 transition"
                             >
-                              <MessageSquare size={13} className="text-[#785312]" />
+                              <MessageSquare size={13} className="text-[#C2410C]" />
                               <span>Discussion</span>
                             </Link>
                           )}
@@ -1474,7 +1474,7 @@ export function ProjectWorkspace({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-[#785312]"
+                            className="text-[#C2410C]"
                             leftIcon={<Sparkles size={13} />}
                             onClick={() => setGeneratingEpicId(epic.id)}
                           >
@@ -1556,7 +1556,7 @@ export function ProjectWorkspace({
                   <button
                     type="button"
                     onClick={() => setEditing(null)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#785312] bg-[rgba(204,160,56,0.08)] hover:bg-[rgba(204,160,56,0.14)] px-3 py-1.5 rounded-xl border border-[rgba(204,160,56,0.18)] transition active:scale-95 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] bg-[rgba(249,115,22,0.08)] hover:bg-[rgba(249,115,22,0.14)] px-3 py-1.5 rounded-xl border border-[rgba(249,115,22,0.18)] transition active:scale-95 cursor-pointer"
                   >
                     <ArrowLeft size={14} />
                     <span>Back to Stories</span>
@@ -1619,14 +1619,14 @@ export function ProjectWorkspace({
               className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
               onClick={() => setDrawerEpicId(null)}
             />
-            <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-[#292142] bg-[#0C0914] shadow-2xl animate-in slide-in-from-right duration-200">
-              <div className="flex items-start justify-between gap-3 border-b border-[#292142] bg-[#151024]/90 px-5 py-4">
+            <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-[#26211D] bg-[#080706] shadow-2xl animate-in slide-in-from-right duration-200">
+              <div className="flex items-start justify-between gap-3 border-b border-[#26211D] bg-[#12100E]/90 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#CCA038]">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#F97316]">
                       {isUncat ? "Uncategorized" : "Module"}
                     </span>
-                    <span className="rounded-full border border-[#292142] bg-[#1F1835] px-2 py-0.5 text-[11px] font-semibold text-zinc-200 tabular-nums">
+                    <span className="rounded-full border border-[#26211D] bg-[#1A1614] px-2 py-0.5 text-[11px] font-semibold text-zinc-200 tabular-nums">
                       {drawerStories.length} {drawerStories.length === 1 ? "story" : "stories"}
                     </span>
                   </div>
@@ -1670,7 +1670,7 @@ export function ProjectWorkspace({
                     type="button"
                     onClick={() => setDrawerEpicId(null)}
                     aria-label="Close module drawer"
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-[#292142] bg-[#1F1835] text-zinc-300 hover:text-white cursor-pointer"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-[#26211D] bg-[#1A1614] text-zinc-300 hover:text-white cursor-pointer"
                   >
                     <X size={15} />
                   </button>
@@ -1679,7 +1679,7 @@ export function ProjectWorkspace({
 
               <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
                 {drawerStories.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#292142] bg-[#151024]/50 p-8 text-center">
+                  <div className="rounded-xl border border-dashed border-[#26211D] bg-[#12100E]/50 p-8 text-center">
                     <p className="text-sm font-medium text-zinc-300">No stories in this module yet</p>
                     <p className="mt-1 text-xs text-zinc-500">
                       Add a story manually or generate scope with AI.
@@ -1755,7 +1755,7 @@ export function ProjectWorkspace({
                 type="button"
                 disabled={aiCorrecting || !epicForm.name.trim()}
                 onClick={handleAiCorrectEpicName}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#785312] hover:text-[#B58422] disabled:opacity-40 transition"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#C2410C] hover:text-[#B58422] disabled:opacity-40 transition"
               >
                 <Sparkles size={12} />
                 <span>{aiCorrecting ? "Enhancing..." : "Auto-format name"}</span>
@@ -1770,7 +1770,7 @@ export function ProjectWorkspace({
                 setEpicForm((prev) => ({ ...prev, name: e.target.value }))
               }
               placeholder="e.g. User Authentication & Security"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
 
             {aiSuggestions && aiSuggestions.length > 1 && (
@@ -1783,7 +1783,7 @@ export function ProjectWorkspace({
                     onClick={() =>
                       setEpicForm((prev) => ({ ...prev, name: sug }))
                     }
-                    className="text-[11px] rounded-md bg-[rgba(204,160,56,0.08)] px-2 py-0.5 text-[#785312] hover:bg-[rgba(204,160,56,0.15)] transition"
+                    className="text-[11px] rounded-md bg-[rgba(249,115,22,0.08)] px-2 py-0.5 text-[#C2410C] hover:bg-[rgba(249,115,22,0.15)] transition"
                   >
                     {sug}
                   </button>
@@ -1804,7 +1804,7 @@ export function ProjectWorkspace({
                 setEpicForm((prev) => ({ ...prev, description: e.target.value }))
               }
               placeholder="Describe the scope and purpose of this Epic..."
-              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] resize-none"
+              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] resize-none"
             />
           </div>
 
@@ -1818,7 +1818,7 @@ export function ProjectWorkspace({
                 onChange={(e) =>
                   setEpicForm((prev) => ({ ...prev, status: e.target.value as EpicStatus }))
                 }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
               >
                 <option value="backlog">Backlog / Pending</option>
                 <option value="todo">To Do</option>
@@ -1837,7 +1837,7 @@ export function ProjectWorkspace({
                 onChange={(e) =>
                   setEpicForm((prev) => ({ ...prev, priority: e.target.value as EpicPriority }))
                 }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
               >
                 <option value="low">Low Priority</option>
                 <option value="medium">Medium Priority</option>
@@ -1905,7 +1905,7 @@ export function ProjectWorkspace({
                 onChange={(e) =>
                   setAddStoryForm((prev) => ({ ...prev, epic_id: e.target.value }))
                 }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] cursor-pointer"
               >
                 <option value="">Uncategorized</option>
                 {epics.map((ep) => (
@@ -1925,7 +1925,7 @@ export function ProjectWorkspace({
                 onChange={(e) =>
                   setAddStoryForm((prev) => ({ ...prev, status: e.target.value as StoryStatus }))
                 }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] cursor-pointer"
               >
                 {STORY_QUICK_STATUSES.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -1953,7 +1953,7 @@ export function ProjectWorkspace({
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
                       active
                         ? STORY_TYPE_CONFIG[t].badgeClass
-                        : "border-[#292142] bg-[#151024] text-slate-300 hover:text-white"
+                        : "border-[#26211D] bg-[#12100E] text-slate-300 hover:text-white"
                     }`}
                   >
                     {STORY_TYPE_CONFIG[t].label}
@@ -1980,7 +1980,7 @@ export function ProjectWorkspace({
                   ? "e.g. Fix login redirect loop on expired token"
                   : "e.g. Add passwordless login with magic link"
               }
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316]"
             />
           </div>
 
@@ -1995,7 +1995,7 @@ export function ProjectWorkspace({
                 setAddStoryForm((prev) => ({ ...prev, description: e.target.value }))
               }
               placeholder="Describe the behavior or bug details..."
-              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] resize-none"
+              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
             />
           </div>
 
@@ -2013,7 +2013,7 @@ export function ProjectWorkspace({
                 }))
               }
               placeholder="User receives confirmation email&#10;Invalid token shows clear error"
-              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] resize-none"
+              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
             />
           </div>
         </form>

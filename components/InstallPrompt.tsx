@@ -68,7 +68,7 @@ export function InstallPrompt() {
           <div className="mt-3 flex items-center gap-3">
             <button
               onClick={handleInstall}
-              className="text-xs font-semibold text-white bg-[#CCA038] hover:bg-[#B58422] px-3.5 py-1.5 rounded-lg transition-colors"
+              className="text-xs font-semibold text-white bg-[#F97316] hover:bg-[#B58422] px-3.5 py-1.5 rounded-lg transition-colors"
             >
               Install
             </button>

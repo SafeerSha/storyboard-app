@@ -13,11 +13,15 @@ import {
   Layers,
   Flag,
   BookOpen,
+  Clock,
   Play,
   Square,
   X,
 } from "lucide-react";
-import { useTimeTracker } from "@/components/time-tracker/TimeTrackerProvider";
+import {
+  formatDurationHms,
+  useTimeTracker,
+} from "@/components/time-tracker/TimeTrackerProvider";
 import { Button } from "@/components/ui/Button";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { TaskKanbanBoard } from "./TaskKanbanBoard";
@@ -45,8 +49,8 @@ const STATUS_META: Record<
 > = {
   in_progress: {
     label: "In Progress",
-    dot: "bg-[#CCA038]",
-    pill: "bg-[#CCA038]/15 text-[#E8C97E] border-[#CCA038]/35",
+    dot: "bg-[#F97316]",
+    pill: "bg-[#F97316]/15 text-[#FB923C] border-[#F97316]/35",
   },
   blocked: {
     label: "Blocked",
@@ -123,7 +127,13 @@ export function TasksWorkspace({
   defaultStoryId,
 }: TasksWorkspaceProps) {
   const searchParams = useSearchParams();
-  const { activeTimer, busy: timerBusy, startTimer, stopTimer } = useTimeTracker();
+  const {
+    activeTimer,
+    elapsedSeconds,
+    busy: timerBusy,
+    startTimer,
+    stopTimer,
+  } = useTimeTracker();
 
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [projects, setProjects] = useState<ProjectOption[]>(initialProjects);
@@ -189,6 +199,26 @@ export function TasksWorkspace({
   useEffect(() => {
     fetchTasks();
   }, [selectedProjectId, fixedProjectId, defaultStoryId]);
+
+  useEffect(() => {
+    const onTimeLogUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ taskId?: string; durationSeconds?: number }>).detail;
+      if (!detail?.taskId || !detail.durationSeconds) return;
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === detail.taskId
+            ? {
+                ...t,
+                total_logged_seconds:
+                  Number(t.total_logged_seconds ?? 0) + Number(detail.durationSeconds),
+              }
+            : t
+        )
+      );
+    };
+    window.addEventListener("storyboard:time-log-updated", onTimeLogUpdated);
+    return () => window.removeEventListener("storyboard:time-log-updated", onTimeLogUpdated);
+  }, []);
 
   useEffect(() => {
     const urlTaskId = searchParams.get("taskId");
@@ -332,7 +362,7 @@ export function TasksWorkspace({
             {(
               [
                 { key: "all", label: `All (${stats.total})`, dot: null },
-                { key: "in_progress", label: `In Progress (${stats.inProgress})`, dot: "bg-[#CCA038]" },
+                { key: "in_progress", label: `In Progress (${stats.inProgress})`, dot: "bg-[#F97316]" },
                 { key: "todo", label: `To Do (${stats.todo})`, dot: "bg-zinc-400" },
                 { key: "in_review", label: `In Review (${stats.inReview})`, dot: "bg-violet-400" },
                 { key: "done", label: `Done (${stats.done})`, dot: "bg-emerald-400" },
@@ -346,8 +376,8 @@ export function TasksWorkspace({
                   onClick={() => setStatusFilter(pill.key)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition flex items-center gap-1.5 cursor-pointer ${
                     active
-                      ? "bg-[#CCA038]/18 text-[#E8C97E] border-[#CCA038]/40"
-                      : "bg-[#141417] text-zinc-300 border-zinc-800 hover:border-zinc-700"
+                      ? "bg-[#F97316]/18 text-[#FB923C] border-[#F97316]/40"
+                      : "bg-[#12100E] text-zinc-300 border-zinc-800 hover:border-zinc-700"
                   }`}
                 >
                   {pill.dot && <span className={`h-2 w-2 rounded-full ${pill.dot}`} />}
@@ -359,13 +389,13 @@ export function TasksWorkspace({
 
           {/* View Switcher + New Task CTA */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-[#141417] p-1 text-xs">
+            <div className="inline-flex rounded-xl border border-zinc-800 bg-[#12100E] p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode("list")}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
                   viewMode === "list"
-                    ? "bg-[#CCA038] text-white"
+                    ? "bg-[#F97316] text-white"
                     : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
@@ -377,7 +407,7 @@ export function TasksWorkspace({
                 onClick={() => setViewMode("board")}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
                   viewMode === "board"
-                    ? "bg-[#CCA038] text-white"
+                    ? "bg-[#F97316] text-white"
                     : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
@@ -415,7 +445,7 @@ export function TasksWorkspace({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search tasks, stories, assignees..."
-              className="h-9 w-full rounded-xl border border-zinc-800 bg-[#141417] pl-9 pr-8 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#CCA038] focus:outline-none"
+              className="h-9 w-full rounded-xl border border-zinc-800 bg-[#12100E] pl-9 pr-8 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -440,7 +470,7 @@ export function TasksWorkspace({
                 ...projects.map((p) => ({
                   value: p.id,
                   label: p.name,
-                  icon: <FolderKanban size={13} className="text-[#CCA038]" />,
+                  icon: <FolderKanban size={13} className="text-[#F97316]" />,
                 })),
               ]}
               value={selectedProjectId}
@@ -506,12 +536,12 @@ export function TasksWorkspace({
       {/* Main Content Area */}
       {loading ? (
         <div className="py-20 flex flex-col items-center justify-center text-zinc-400">
-          <div className="h-7 w-7 rounded-full border-2 border-[#CCA038] border-t-transparent animate-spin mb-3" />
+          <div className="h-7 w-7 rounded-full border-2 border-[#F97316] border-t-transparent animate-spin mb-3" />
           <p className="text-xs font-semibold">Loading tasks...</p>
         </div>
       ) : filteredTasks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-800 bg-[#141417] p-12 text-center">
-          <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-[#CCA038]/15 border border-[#CCA038]/30 text-[#E8C97E]">
+        <div className="rounded-2xl border border-dashed border-zinc-800 bg-[#12100E] p-12 text-center">
+          <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-[#F97316]/15 border border-[#F97316]/30 text-[#FB923C]">
             <CheckSquare size={22} />
           </div>
           <h3 className="text-base font-bold text-zinc-100">No tasks found</h3>
@@ -586,7 +616,7 @@ export function TasksWorkspace({
                 return (
                   <div
                     key={st}
-                    className="rounded-2xl border border-zinc-800 bg-[#141417] overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+                    className="rounded-2xl border border-zinc-800 bg-[#12100E] overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
                   >
                     <div className="px-4 py-2.5 border-b border-zinc-800 bg-[#0F0F12] flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2 font-semibold text-zinc-200">
@@ -602,7 +632,7 @@ export function TasksWorkspace({
                           setCreateDefaultStoryId(defaultStoryId);
                           setIsModalOpen(true);
                         }}
-                        className="text-[#CCA038] hover:text-[#E8C97E] font-medium cursor-pointer"
+                        className="text-[#F97316] hover:text-[#FB923C] font-medium cursor-pointer"
                       >
                         + Add
                       </button>
@@ -630,7 +660,7 @@ export function TasksWorkspace({
                             }}
                             className={`px-4 py-3.5 transition flex flex-wrap items-center justify-between gap-3 cursor-pointer ${
                               isSelected
-                                ? "bg-[#CCA038]/[0.06] border-l-2 border-l-[#CCA038]"
+                                ? "bg-[#F97316]/[0.06] border-l-2 border-l-[#F97316]"
                                 : "hover:bg-zinc-900/70"
                             }`}
                           >
@@ -648,7 +678,7 @@ export function TasksWorkspace({
                                 className={`mt-0.5 h-5 w-5 rounded-full border grid place-items-center shrink-0 transition cursor-pointer ${
                                   task.status === "done"
                                     ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
-                                    : "border-zinc-700 hover:border-[#CCA038] text-transparent hover:text-[#CCA038]"
+                                    : "border-zinc-700 hover:border-[#F97316] text-transparent hover:text-[#F97316]"
                                 }`}
                               >
                                 <Check size={11} strokeWidth={2.8} />
@@ -677,7 +707,7 @@ export function TasksWorkspace({
                                   {task.story?.title && (
                                     <>
                                       <span>·</span>
-                                      <span className="text-[#E8C97E] truncate">
+                                      <span className="text-[#FB923C] truncate">
                                         Story: {task.story.title}
                                       </span>
                                     </>
@@ -686,7 +716,19 @@ export function TasksWorkspace({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-2.5 shrink-0 text-xs">
+                            <div className="flex items-center gap-2 shrink-0 text-[11px] leading-none">
+                              {activeTimer?.taskId !== task.id &&
+                                Number(task.total_logged_seconds ?? 0) > 0 && (
+                                  <span
+                                    title={`Total logged time: ${formatDurationHms(
+                                      Number(task.total_logged_seconds ?? 0)
+                                    )}`}
+                                    className="inline-flex h-6 items-center gap-1 rounded-md border border-[#26211D] bg-[#080706] px-2 text-[11px] font-medium text-stone-300 tabular-nums leading-none"
+                                  >
+                                    <Clock size={10} className="text-[#FB923C] shrink-0" />
+                                    {formatDurationHms(Number(task.total_logged_seconds ?? 0))}
+                                  </span>
+                                )}
                               {(task.status === "todo" ||
                                 task.status === "in_progress" ||
                                 activeTimer?.taskId === task.id) && (
@@ -709,33 +751,37 @@ export function TasksWorkspace({
                                       }
                                     }
                                   }}
-                                  className={`inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                                  className={`inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 leading-none ${
                                     activeTimer?.taskId === task.id
                                       ? "bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30"
-                                      : "bg-[#CCA038]/18 border-[#CCA038]/45 text-[#FDE68A] hover:bg-[#CCA038]/30"
+                                      : "bg-[#F97316]/18 border-[#F97316]/45 text-[#FDBA74] hover:bg-[#F97316]/30"
                                   }`}
                                 >
                                   {activeTimer?.taskId === task.id ? (
                                     <>
-                                      <Square size={10} className="fill-current" />
-                                      <span>Stop</span>
+                                      <Square size={9} className="fill-current shrink-0" />
+                                      <span className="tabular-nums">
+                                        {formatDurationHms(
+                                          Number(task.total_logged_seconds ?? 0) + elapsedSeconds
+                                        )}
+                                      </span>
                                     </>
                                   ) : (
                                     <>
-                                      <Play size={10} className="fill-current" />
+                                      <Play size={9} className="fill-current shrink-0" />
                                       <span>Start</span>
                                     </>
                                   )}
                                 </button>
                               )}
                               <span
-                                className={`px-2 py-0.5 rounded-md border font-medium capitalize ${priorityClass}`}
+                                className={`inline-flex h-6 items-center px-2 rounded-md border font-medium capitalize text-[11px] leading-none ${priorityClass}`}
                               >
                                 {task.priority}
                               </span>
                               <span
                                 title={assigneeName}
-                                className="h-6 w-6 rounded-full bg-[#CCA038]/20 border border-[#CCA038]/40 text-[#E8C97E] font-bold grid place-items-center"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#F97316]/20 border border-[#F97316]/40 text-[#FB923C] text-[11px] font-bold leading-none"
                               >
                                 {assigneeName.slice(0, 1).toUpperCase()}
                               </span>
@@ -755,98 +801,228 @@ export function TasksWorkspace({
           {/* Right 4 Cols: Quick Task Inspector (Independent scroll section for the whole preview card) */}
           {activePeekTask && (
             <div className="hidden xl:block xl:col-span-4 xl:h-full xl:overflow-y-auto xl:pr-1.5 xl:pb-16 overscroll-contain">
-              <aside className="rounded-2xl border border-zinc-800 bg-[#141417] p-5 space-y-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+              <aside className="rounded-2xl border border-[#26211D] bg-[#12100E] p-4 space-y-3.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
               {(() => {
                 const meta = STATUS_META[activePeekTask.status] || STATUS_META.todo;
+                const priorityClass =
+                  PRIORITY_TONE[activePeekTask.priority] || PRIORITY_TONE.medium;
+                const assigneesList = Array.isArray(activePeekTask.assignees)
+                  ? activePeekTask.assignees
+                  : [];
                 const assigneeName =
-                  activePeekTask.assignees?.[0]?.name ||
+                  assigneesList[0]?.name ||
                   activePeekTask.assignee_name ||
                   "Unassigned";
-                const assigneeType =
-                  activePeekTask.assignees?.[0]?.type || activePeekTask.assignee_type;
+                const extraAssignees = assigneesList.length > 1 ? assigneesList.length - 1 : 0;
                 const domainLabel = activePeekTask.category
                   ? CATEGORY_LABEL[activePeekTask.category] || activePeekTask.category
                   : "General";
                 const checklist = parseChecklistItems(activePeekTask.description);
+                const isRunningHere = activeTimer?.taskId === activePeekTask.id;
+                const baseLogged = Number(activePeekTask.total_logged_seconds ?? 0);
+                const liveTotal = baseLogged + (isRunningHere ? elapsedSeconds : 0);
+                const notesCount = Number(activePeekTask.notes_count ?? 0);
+                const attachmentsCount = Number(activePeekTask.attachments_count ?? 0);
 
                 return (
                   <>
-                    <div className="pb-3 border-b border-zinc-800 space-y-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border ${meta.pill}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-                        {meta.label}
-                      </span>
-                      <h2 className="text-base font-bold text-zinc-50 leading-snug">
+                    {/* Header */}
+                    <div className="pb-3 border-b border-[#26211D] space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <label className="relative inline-flex items-center">
+                            <span
+                              className={`pointer-events-none absolute left-2 h-1.5 w-1.5 rounded-full ${meta.dot}`}
+                            />
+                            <select
+                              aria-label="Change task status"
+                              value={activePeekTask.status}
+                              onChange={(e) =>
+                                handleStatusChange(
+                                  activePeekTask.id,
+                                  e.target.value as TaskStatus
+                                )
+                              }
+                              className={`h-6 appearance-none rounded-md border pl-5 pr-5 text-[11px] font-medium leading-none outline-none transition cursor-pointer focus:border-[#F97316] ${meta.pill}`}
+                            >
+                              {(Object.keys(STATUS_META) as TaskStatus[]).map((st) => (
+                                <option
+                                  key={st}
+                                  value={st}
+                                  className="bg-[#12100E] text-white"
+                                >
+                                  {STATUS_META[st].label}
+                                </option>
+                              ))}
+                            </select>
+                            <span className="pointer-events-none absolute right-1.5 text-[9px] opacity-70">
+                              ▾
+                            </span>
+                          </label>
+                          <span
+                            className={`inline-flex h-6 items-center px-2 rounded-md border text-[11px] font-medium capitalize leading-none ${priorityClass}`}
+                          >
+                            {activePeekTask.priority}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-stone-500">
+                          {activePeekTask.created_by_name
+                            ? `By ${activePeekTask.created_by_name}`
+                            : ""}
+                        </span>
+                      </div>
+                      <h2 className="text-base font-bold text-white leading-snug">
                         {activePeekTask.title}
                       </h2>
                     </div>
 
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-2 gap-2.5 text-xs">
-                        <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-2.5">
-                          <div className="text-zinc-500">Project</div>
-                          <div className="font-medium text-zinc-200 mt-0.5 truncate">
-                            {activePeekTask.project?.name || "Workspace"}
-                          </div>
+                    {/* Compact Timer Bar */}
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#080706] px-3 py-2">
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                          Time Logged
                         </div>
-                        <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-2.5">
-                          <div className="text-zinc-500">Assignee</div>
-                          <div className="font-medium text-zinc-200 mt-0.5 truncate">
-                            {assigneeName}
-                            {assigneeType ? ` (${assigneeType.replace("_", " ")})` : ""}
-                          </div>
-                        </div>
-                        <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-2.5">
-                          <div className="text-zinc-500">Domain</div>
-                          <div className="font-medium text-zinc-200 mt-0.5">{domainLabel}</div>
-                        </div>
-                        <div className="rounded-xl border border-zinc-800 bg-[#09090B] p-2.5">
-                          <div className="text-zinc-500">Due Date</div>
-                          <div className="font-medium text-[#E8C97E] mt-0.5">
-                            {formatDueDate(activePeekTask.due_date)}
-                          </div>
+                        <div className="flex items-baseline gap-2 mt-0.5">
+                          <span className="text-sm font-bold text-white tabular-nums">
+                            {formatDurationHms(liveTotal)}
+                          </span>
+                          {isRunningHere && (
+                            <span className="text-[11px] font-medium text-[#FB923C] tabular-nums">
+                              +{formatDurationHms(elapsedSeconds)}
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                          Scope & Checklist
+                      {(activePeekTask.status === "todo" ||
+                        activePeekTask.status === "in_progress" ||
+                        isRunningHere) && (
+                        <button
+                          type="button"
+                          disabled={timerBusy}
+                          onClick={async () => {
+                            if (isRunningHere) {
+                              await stopTimer();
+                            } else {
+                              const wasTodo = activePeekTask.status === "todo";
+                              await startTimer(activePeekTask.id);
+                              if (wasTodo) {
+                                setTasks((prev) =>
+                                  prev.map((t) =>
+                                    t.id === activePeekTask.id
+                                      ? { ...t, status: "in_progress" }
+                                      : t
+                                  )
+                                );
+                              }
+                            }
+                          }}
+                          className={`inline-flex h-6 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 leading-none shrink-0 ${
+                            isRunningHere
+                              ? "bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30"
+                              : "bg-[#F97316]/18 border-[#F97316]/45 text-[#FDBA74] hover:bg-[#F97316]/30"
+                          }`}
+                        >
+                          {isRunningHere ? (
+                            <>
+                              <Square size={9} className="fill-current shrink-0" />
+                              <span>Stop</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play size={9} className="fill-current shrink-0" />
+                              <span>Start</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Compact Key-Value Metadata */}
+                    <div className="divide-y divide-[#26211D]/80 rounded-xl border border-[#26211D] bg-[#080706]/60 px-3 text-xs">
+                      <div className="flex items-center justify-between gap-2 py-2">
+                        <span className="text-stone-500">Project</span>
+                        <span className="font-medium text-stone-200 truncate">
+                          {activePeekTask.project?.name || "Workspace"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 py-2">
+                        <span className="text-stone-500">Assignee</span>
+                        <span className="font-medium text-stone-200 truncate">
+                          {assigneeName}
+                          {extraAssignees > 0 ? ` +${extraAssignees}` : ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 py-2">
+                        <span className="text-stone-500">Domain</span>
+                        <span className="font-medium text-stone-200">{domainLabel}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 py-2">
+                        <span className="text-stone-500">Due Date</span>
+                        <span
+                          className={`font-medium ${
+                            activePeekTask.due_date ? "text-[#FB923C]" : "text-stone-400"
+                          }`}
+                        >
+                          {formatDueDate(activePeekTask.due_date)}
+                        </span>
+                      </div>
+                      {activePeekTask.story?.title && (
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-stone-500 shrink-0">Story</span>
+                          <span className="font-medium text-[#FB923C] truncate max-w-[190px]">
+                            {activePeekTask.story.title}
+                          </span>
                         </div>
-                        {checklist.length > 0 ? (
-                          <div className="space-y-1.5 text-xs">
-                            {checklist.map((item, idx) => (
-                              <div
-                                key={idx}
-                                className="flex items-start gap-2 rounded-lg bg-[#09090B] border border-zinc-800 px-3 py-2"
-                              >
-                                <span
-                                  className={
-                                    item.done ? "text-emerald-400" : "text-zinc-500"
-                                  }
-                                >
-                                  {item.done ? "✓" : "○"}
-                                </span>
-                                <span
-                                  className={
-                                    item.done ? "line-through text-zinc-500" : "text-zinc-200"
-                                  }
-                                >
-                                  {item.text}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="text-xs text-zinc-500 italic">
-                            No description or checklist added yet.
-                          </p>
-                        )}
+                      )}
+                      <div className="flex items-center justify-between gap-2 py-2">
+                        <span className="text-stone-500">Activity</span>
+                        <span className="font-medium text-stone-300">
+                          {notesCount} {notesCount === 1 ? "note" : "notes"} ·{" "}
+                          {attachmentsCount}{" "}
+                          {attachmentsCount === 1 ? "file" : "files"}
+                        </span>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-zinc-800 flex items-center gap-2 text-xs">
+                    {/* Scope & Checklist */}
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                        Scope & Checklist
+                      </div>
+                      {checklist.length > 0 ? (
+                        <div className="space-y-1.5 text-xs">
+                          {checklist.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-start gap-2 rounded-lg bg-[#080706] border border-[#26211D] px-2.5 py-1.5"
+                            >
+                              <span
+                                className={
+                                  item.done ? "text-emerald-400" : "text-stone-500"
+                                }
+                              >
+                                {item.done ? "✓" : "○"}
+                              </span>
+                              <span
+                                className={
+                                  item.done ? "line-through text-stone-500" : "text-stone-200"
+                                }
+                              >
+                                {item.text}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-stone-500 italic">
+                          No description or checklist added yet.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="pt-3 border-t border-[#26211D] flex items-center gap-2 text-xs">
                       <Button
                         variant="primary"
                         size="sm"

@@ -70,10 +70,10 @@ export function Modal({
 
       {/* Dialog Surface */}
       <div
-        className={`relative z-10 flex w-full ${widthClasses} flex-col rounded-2xl border border-zinc-800 bg-[#141417] shadow-[0_25px_70px_rgba(0,0,0,0.8)] animate-in zoom-in-95 duration-150 max-h-[90vh] my-auto overflow-hidden`}
+        className={`relative z-10 flex w-full ${widthClasses} flex-col rounded-2xl border border-zinc-800 bg-[#12100E] shadow-[0_25px_70px_rgba(0,0,0,0.8)] animate-in zoom-in-95 duration-150 max-h-[90vh] my-auto overflow-hidden`}
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-zinc-800 px-5 sm:px-6 py-4 bg-[#141417]">
+        <div className="flex items-start justify-between border-b border-zinc-800 px-5 sm:px-6 py-4 bg-[#12100E]">
           <div className="min-w-0 pr-4">
             <h2 id="modal-title" className="text-base sm:text-lg font-semibold tracking-tight text-slate-50">
               {title}
@@ -95,13 +95,13 @@ export function Modal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 bg-[#141417]">
+        <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 bg-[#12100E]">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 border-t border-zinc-800 bg-[#09090B] px-5 sm:px-6 py-3.5">
+          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 border-t border-zinc-800 bg-[#080706] px-5 sm:px-6 py-3.5">
             {footer}
           </div>
         )}

@@ -78,7 +78,7 @@ export function CancelMeetingModal({
             placeholder="e.g. Rescheduling requested by client, design review postponed..."
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="w-full rounded-xl border border-[rgba(15,23,42,0.15)] bg-white px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038]"
+            className="w-full rounded-xl border border-[rgba(15,23,42,0.15)] bg-white px-3 py-2 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316]"
           />
         </div>
 

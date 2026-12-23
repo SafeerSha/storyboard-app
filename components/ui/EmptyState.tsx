@@ -18,9 +18,9 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-[#141417]/90 px-6 py-12 text-center ${className}`}
+      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-[#12100E]/90 px-6 py-12 text-center ${className}`}
     >
-      <div className="grid h-12 w-12 place-items-center rounded-xl bg-[#CCA038]/15 text-[#E8C97E] border border-[#CCA038]/30 mb-4">
+      <div className="grid h-12 w-12 place-items-center rounded-xl bg-[#F97316]/15 text-[#FB923C] border border-[#F97316]/30 mb-4">
         <Icon size={22} className="stroke-[1.75]" />
       </div>
       <h3 className="text-sm sm:text-base font-semibold text-slate-50 tracking-tight">

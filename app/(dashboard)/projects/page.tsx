@@ -45,7 +45,7 @@ type ViewMode = "cards" | "table";
 const MONOGRAM_TONES = [
   "bg-sky-500/15 text-sky-300 border-sky-400/30",
   "bg-amber-500/15 text-amber-300 border-amber-400/30",
-  "bg-[#CCA038]/18 text-[#E8C97E] border-[#CCA038]/35",
+  "bg-[#F97316]/18 text-[#FB923C] border-[#F97316]/35",
   "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
   "bg-violet-500/15 text-violet-300 border-violet-400/30",
 ];
@@ -380,21 +380,21 @@ export default function ProjectsPage() {
         title="Projects"
         badge={
           <div className="hidden lg:flex items-center gap-1.5 ml-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#292142] bg-[#1F1835]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
               <span className="font-bold text-white">{portfolioStats.totalProjects}</span>
               <span className="text-zinc-400">Projects</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#292142] bg-[#1F1835]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
               <span className="font-bold text-white">{portfolioStats.totalEpics}</span>
               <span className="text-zinc-400">Epics</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#292142] bg-[#1F1835]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
               <span className="font-bold text-white">{portfolioStats.totalStories}</span>
               <span className="text-zinc-400">Stories</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#CCA038]/35 bg-[#CCA038]/12 px-2.5 py-1 text-[11px] font-semibold text-[#FDE68A] tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F97316]/35 bg-[#F97316]/12 px-2.5 py-1 text-[11px] font-semibold text-[#FDBA74] tabular-nums">
               <span>{portfolioStats.signedOffPct}%</span>
-              <span className="text-[#E8C97E]/90">Signed Off</span>
+              <span className="text-[#FB923C]/90">Signed Off</span>
             </span>
           </div>
         }
@@ -411,9 +411,9 @@ export default function ProjectsPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search projects..."
                 aria-label="Search projects"
-                className="h-9 w-full rounded-xl border border-[#292142] bg-[#0C0914]/90 pl-9 pr-8 text-xs text-zinc-100 placeholder:text-zinc-500 transition focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/20 focus:outline-none"
+                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706]/90 pl-9 pr-8 text-xs text-zinc-100 placeholder:text-zinc-500 transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:outline-none"
               />
-              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center rounded border border-[#292142] bg-[#151024] px-1.5 py-0.5 text-[10px] font-mono text-zinc-400">
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center rounded border border-[#26211D] bg-[#12100E] px-1.5 py-0.5 text-[10px] font-mono text-zinc-400">
                 /
               </kbd>
             </div>
@@ -458,8 +458,8 @@ export default function ProjectsPage() {
                   onClick={() => setStatusFilter(chip.key)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
                     active
-                      ? "bg-[#CCA038]/18 text-[#E8C97E] border-[#CCA038]/40"
-                      : "bg-[#141417] text-zinc-400 border-zinc-800 hover:text-zinc-100"
+                      ? "bg-[#F97316]/18 text-[#FB923C] border-[#F97316]/40"
+                      : "bg-[#12100E] text-zinc-400 border-zinc-800 hover:text-zinc-100"
                   }`}
                 >
                   {chip.label}
@@ -473,20 +473,20 @@ export default function ProjectsPage() {
               aria-label="Sort projects"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortKey)}
-              className="rounded-xl border border-zinc-800 bg-[#141417] px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-[#CCA038] cursor-pointer"
+              className="rounded-xl border border-zinc-800 bg-[#12100E] px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-[#F97316] cursor-pointer"
             >
               <option value="recent">Recently Updated</option>
               <option value="stories">Most Stories</option>
               <option value="progress">Highest Approval</option>
             </select>
 
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-[#141417] p-1 text-xs">
+            <div className="inline-flex rounded-xl border border-zinc-800 bg-[#12100E] p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode("cards")}
                 className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
                   viewMode === "cards"
-                    ? "bg-[#CCA038] text-white"
+                    ? "bg-[#F97316] text-white"
                     : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
@@ -497,7 +497,7 @@ export default function ProjectsPage() {
                 onClick={() => setViewMode("table")}
                 className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
                   viewMode === "table"
-                    ? "bg-[#CCA038] text-white"
+                    ? "bg-[#F97316] text-white"
                     : "text-zinc-400 hover:text-zinc-100"
                 }`}
               >
@@ -538,7 +538,7 @@ export default function ProjectsPage() {
               }
             />
           ) : (
-            <div className="rounded-2xl border border-dashed border-zinc-800 bg-[#141417] p-10 text-center">
+            <div className="rounded-2xl border border-dashed border-zinc-800 bg-[#12100E] p-10 text-center">
               <p className="text-sm font-medium text-zinc-100">No projects found</p>
               <p className="mt-1 text-xs text-zinc-400">
                 Try searching with a different term or reset the filter.
@@ -557,7 +557,7 @@ export default function ProjectsPage() {
             </div>
           )
         ) : viewMode === "table" ? (
-          <div className="rounded-2xl border border-zinc-800 bg-[#141417] overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+          <div className="rounded-2xl border border-zinc-800 bg-[#12100E] overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
             <div className="divide-y divide-zinc-800/80">
               {filteredProjects.map((project, idx) => {
                 const total = project.total || 0;
@@ -585,7 +585,7 @@ export default function ProjectsPage() {
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-semibold text-zinc-100 hover:text-[#E8C97E] transition truncate">
+                          <span className="text-sm font-semibold text-zinc-100 hover:text-[#FB923C] transition truncate">
                             {project.name}
                           </span>
                           <span className="text-xs text-zinc-400 capitalize">· {statusRaw}</span>
@@ -604,10 +604,10 @@ export default function ProjectsPage() {
                           <span className="text-zinc-300 tabular-nums">
                             {approved}/{total}
                           </span>
-                          <span className="text-[#E8C97E] tabular-nums">{appPct}%</span>
+                          <span className="text-[#FB923C] tabular-nums">{appPct}%</span>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-[#09090B] border border-zinc-800 overflow-hidden flex">
-                          <div className="h-full bg-[#CCA038]" style={{ width: `${appPct}%` }} />
+                        <div className="h-1.5 w-full rounded-full bg-[#080706] border border-zinc-800 overflow-hidden flex">
+                          <div className="h-full bg-[#F97316]" style={{ width: `${appPct}%` }} />
                           <div className="h-full bg-sky-400" style={{ width: `${revPct}%` }} />
                         </div>
                       </div>
@@ -631,7 +631,7 @@ export default function ProjectsPage() {
 
                       <Link
                         href={`/project/${project.id}`}
-                        className="text-xs font-semibold text-[#CCA038] hover:text-[#E8C97E] transition"
+                        className="text-xs font-semibold text-[#F97316] hover:text-[#FB923C] transition"
                       >
                         Open →
                       </Link>
@@ -663,7 +663,7 @@ export default function ProjectsPage() {
               return (
                 <div
                   key={project.id}
-                  className="group rounded-2xl border border-zinc-800 bg-[#141417] p-5 hover:border-[#CCA038]/55 transition flex flex-col justify-between gap-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
+                  className="group rounded-2xl border border-zinc-800 bg-[#12100E] p-5 hover:border-[#F97316]/55 transition flex flex-col justify-between gap-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
@@ -678,7 +678,7 @@ export default function ProjectsPage() {
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2.5 flex-wrap">
-                            <h3 className="text-base font-semibold text-zinc-50 group-hover:text-[#E8C97E] transition truncate">
+                            <h3 className="text-base font-semibold text-zinc-50 group-hover:text-[#FB923C] transition truncate">
                               {project.name}
                             </h3>
                             <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400 capitalize">
@@ -725,15 +725,15 @@ export default function ProjectsPage() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-zinc-400">
-                          <strong className="text-[#E8C97E]">{approved}</strong> approved ·{" "}
+                          <strong className="text-[#FB923C]">{approved}</strong> approved ·{" "}
                           <strong className="text-sky-300">{review}</strong> review ·{" "}
                           <strong className="text-zinc-300">{draft}</strong> draft
                         </span>
                         <span className="font-semibold text-zinc-200 tabular-nums">{appPct}%</span>
                       </div>
-                      <div className="h-2 w-full rounded-full bg-[#09090B] border border-zinc-800 overflow-hidden flex">
+                      <div className="h-2 w-full rounded-full bg-[#080706] border border-zinc-800 overflow-hidden flex">
                         <div
-                          className="h-full bg-[#CCA038] transition-all duration-300"
+                          className="h-full bg-[#F97316] transition-all duration-300"
                           style={{ width: `${appPct}%` }}
                         />
                         <div
@@ -745,16 +745,16 @@ export default function ProjectsPage() {
 
                     <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#09090B] border border-zinc-800 text-zinc-300">
+                        <span className="px-2.5 py-1 rounded-lg bg-[#080706] border border-zinc-800 text-zinc-300">
                           {epics} {epics === 1 ? "Epic" : "Epics"}
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-[#09090B] border border-zinc-800 text-zinc-300">
+                        <span className="px-2.5 py-1 rounded-lg bg-[#080706] border border-zinc-800 text-zinc-300">
                           {total} {total === 1 ? "Story" : "Stories"}
                         </span>
                       </div>
                       <Link
                         href={`/project/${project.id}`}
-                        className="font-semibold text-[#CCA038] group-hover:text-[#E8C97E] group-hover:translate-x-0.5 transition shrink-0"
+                        className="font-semibold text-[#F97316] group-hover:text-[#FB923C] group-hover:translate-x-0.5 transition shrink-0"
                       >
                         Open Workspace →
                       </Link>
@@ -806,7 +806,7 @@ export default function ProjectsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. OfferNearU, Customer Portal"
-              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038]"
+              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3.5 text-sm text-zinc-100 outline-none transition focus:border-[#F97316]"
             />
           </div>
 
@@ -819,7 +819,7 @@ export default function ProjectsPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Brief description of the product or initiative..."
-              className="w-full rounded-xl border border-zinc-800 bg-[#09090B] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] resize-none"
+              className="w-full rounded-xl border border-zinc-800 bg-[#080706] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#F97316] resize-none"
             />
           </div>
 
@@ -831,7 +831,7 @@ export default function ProjectsPage() {
               <select
                 value={createOwnerId}
                 onChange={(e) => setCreateOwnerId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#F97316] cursor-pointer"
               >
                 <option value="">Default (Super Admin)</option>
                 {freelancers.map((f) => (
@@ -854,7 +854,7 @@ export default function ProjectsPage() {
                 Assign Team Members (Optional)
               </label>
               {selectedTeamUserIds.length > 0 && (
-                <span className="text-[11px] font-medium text-[#E8C97E]">
+                <span className="text-[11px] font-medium text-[#FB923C]">
                   {selectedTeamUserIds.length} selected
                 </span>
               )}
@@ -862,11 +862,11 @@ export default function ProjectsPage() {
             {loadingTeamUsers ? (
               <div className="text-xs text-zinc-500 py-2">Loading team members...</div>
             ) : availableTeamUsers.length === 0 ? (
-              <div className="text-xs text-zinc-500 rounded-xl border border-zinc-800 bg-[#09090B] px-3 py-2.5">
+              <div className="text-xs text-zinc-500 rounded-xl border border-zinc-800 bg-[#080706] px-3 py-2.5">
                 No active team members found. You can add them anytime inside the project.
               </div>
             ) : (
-              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto rounded-xl border border-zinc-800 bg-[#09090B] p-2.5">
+              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto rounded-xl border border-zinc-800 bg-[#080706] p-2.5">
                 {availableTeamUsers.map((tu) => {
                   const selected = selectedTeamUserIds.includes(tu.id);
                   return (
@@ -876,8 +876,8 @@ export default function ProjectsPage() {
                       onClick={() => toggleTeamUserSelection(tu.id)}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium border transition cursor-pointer ${
                         selected
-                          ? "bg-[#CCA038]/20 border-[#CCA038]/60 text-[#E8C97E]"
-                          : "bg-[#141417] border-zinc-800 text-zinc-300 hover:border-zinc-700"
+                          ? "bg-[#F97316]/20 border-[#F97316]/60 text-[#FB923C]"
+                          : "bg-[#12100E] border-zinc-800 text-zinc-300 hover:border-zinc-700"
                       }`}
                     >
                       {selected && <Check size={12} className="shrink-0" />}
@@ -894,7 +894,7 @@ export default function ProjectsPage() {
 
           <div>
             <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-              <Sparkles size={12} className="text-[#CCA038]" />
+              <Sparkles size={12} className="text-[#F97316]" />
               Kickstart Scope with AI (Optional)
             </label>
             <Textarea
@@ -903,7 +903,7 @@ export default function ProjectsPage() {
               value={initialRequirement}
               onChange={(e) => setInitialRequirement(e.target.value)}
               placeholder="Paste rough requirements or meeting notes here to auto-generate initial stories..."
-              className="w-full rounded-xl border border-zinc-800 bg-[#09090B] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] resize-none"
+              className="w-full rounded-xl border border-zinc-800 bg-[#080706] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#F97316] resize-none"
             />
             <p className="mt-1 text-[11px] text-zinc-400">
               If provided, AI will create an &ldquo;Initial Scope&rdquo; epic and generate stories automatically.
@@ -951,7 +951,7 @@ export default function ProjectsPage() {
               required
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3.5 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038]"
+              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3.5 text-sm text-zinc-100 outline-none transition focus:border-[#F97316]"
             />
           </div>
 
@@ -963,7 +963,7 @@ export default function ProjectsPage() {
               rows={3}
               value={editDesc}
               onChange={(e) => setEditDesc(e.target.value)}
-              className="w-full rounded-xl border border-zinc-800 bg-[#09090B] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] resize-none"
+              className="w-full rounded-xl border border-zinc-800 bg-[#080706] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#F97316] resize-none"
             />
           </div>
 
@@ -974,7 +974,7 @@ export default function ProjectsPage() {
             <select
               value={editStatus}
               onChange={(e) => setEditStatus(e.target.value)}
-              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] cursor-pointer"
+              className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#F97316] cursor-pointer"
             >
               <option value="active">Active</option>
               <option value="completed">Completed</option>
@@ -990,7 +990,7 @@ export default function ProjectsPage() {
               <select
                 value={editOwnerId}
                 onChange={(e) => setEditOwnerId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#09090B] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#CCA038] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#F97316] cursor-pointer"
               >
                 <option value="">Unassigned (Super Admin)</option>
                 {freelancers.map((f) => (

@@ -3,7 +3,7 @@ import React from "react";
 export function Skeleton({ className = "", ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`animate-pulse rounded-md bg-gradient-to-r from-[#CCA038]/15 via-[#E8C97E]/30 to-[#CCA038]/15 border border-[#CCA038]/20 ${className}`}
+      className={`animate-pulse rounded-md bg-gradient-to-r from-[#F97316]/15 via-[#FB923C]/30 to-[#F97316]/15 border border-[#F97316]/20 ${className}`}
       {...props}
     />
   );
@@ -11,7 +11,7 @@ export function Skeleton({ className = "", ...props }: React.HTMLAttributes<HTML
 
 export function ProjectCardSkeleton() {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-[#141417] p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+    <div className="rounded-xl border border-zinc-800 bg-[#12100E] p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 space-y-2.5">
           <div className="flex items-center gap-2">
@@ -37,7 +37,7 @@ export function ProjectCardSkeleton() {
 
 export function StoryRowSkeleton() {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-[#141417] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-3">
+    <div className="rounded-xl border border-zinc-800 bg-[#12100E] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 space-y-2">
           <div className="flex items-center gap-2">

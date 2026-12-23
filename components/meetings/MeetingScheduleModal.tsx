@@ -231,7 +231,7 @@ export function MeetingScheduleModal({
   };
 
   const inputClass =
-    "w-full rounded-xl border border-[rgba(15,23,42,0.15)] bg-white px-3.5 py-2 text-xs sm:text-sm text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/30 focus:border-[#CCA038] transition-all";
+    "w-full rounded-xl border border-[rgba(15,23,42,0.15)] bg-white px-3.5 py-2 text-xs sm:text-sm text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-all";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1.5";
 
   return (
@@ -285,7 +285,7 @@ export function MeetingScheduleModal({
                     onClick={() => setMeetingType(type)}
                     className={`py-2 px-2.5 rounded-xl border text-xs font-semibold text-center transition-all cursor-pointer ${
                       isSelected
-                        ? "border-[#CCA038] bg-[rgba(204,160,56,0.12)] text-[#785312] shadow-2xs"
+                        ? "border-[#F97316] bg-[rgba(249,115,22,0.12)] text-[#C2410C] shadow-2xs"
                         : "border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:bg-[#F8F9FB]"
                     }`}
                   >
@@ -318,14 +318,14 @@ export function MeetingScheduleModal({
                     }}
                     className={`py-2 px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                       isSelected
-                        ? "border-[#CCA038] bg-[rgba(204,160,56,0.12)] text-[#785312] shadow-2xs"
+                        ? "border-[#F97316] bg-[rgba(249,115,22,0.12)] text-[#C2410C] shadow-2xs"
                         : "border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:bg-[#F8F9FB]"
                     }`}
                   >
                     {plat === "whatsapp_call" ? (
                       <PhoneCall size={12} className="text-emerald-600 shrink-0" />
                     ) : (
-                      <Video size={12} className="text-[#785312] shrink-0" />
+                      <Video size={12} className="text-[#C2410C] shrink-0" />
                     )}
                     <span className="truncate">{conf.label}</span>
                   </button>
@@ -426,7 +426,7 @@ export function MeetingScheduleModal({
                 onClick={() => handleDurationPresetChange(mins)}
                 className={`px-2.5 py-0.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                   durationPreset === mins
-                    ? "bg-[#CCA038] text-white border-[#CCA038]"
+                    ? "bg-[#F97316] text-white border-[#F97316]"
                     : "bg-white text-[#334155] border-[rgba(15,23,42,0.12)] hover:bg-[#f1eff7]"
                 }`}
               >
@@ -487,7 +487,7 @@ export function MeetingScheduleModal({
             placeholder="Add internal discussion points, sensitive prep notes, or follow-up items..."
             value={internalNote}
             onChange={(e) => setInternalNote(e.target.value)}
-            className="w-full rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#CCA038]"
+            className="w-full rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#F97316]"
           />
         </div>
 

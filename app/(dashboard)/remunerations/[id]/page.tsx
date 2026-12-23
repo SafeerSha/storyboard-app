@@ -66,7 +66,7 @@ function ProgressBar({ received, total }: { received: number; total: number }) {
   return (
     <div className="relative h-2.5 rounded-full bg-[rgba(15,23,42,0.08)] overflow-hidden">
       <div
-        className="h-full bg-gradient-to-r from-[#CCA038] to-emerald-500 rounded-full transition-all duration-500"
+        className="h-full bg-gradient-to-r from-[#F97316] to-emerald-500 rounded-full transition-all duration-500"
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -115,7 +115,7 @@ function RequestPaymentModal({ remId, currency, onClose, onSuccess }: RequestMod
     }
   };
 
-  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1";
 
   return (
@@ -164,7 +164,7 @@ function RequestPaymentModal({ remId, currency, onClose, onSuccess }: RequestMod
               type="checkbox"
               checked={sendEmail}
               onChange={(e) => setSendEmail(e.target.checked)}
-              className="h-4 w-4 rounded text-[#CCA038]"
+              className="h-4 w-4 rounded text-[#F97316]"
             />
           </div>
         </div>
@@ -292,7 +292,7 @@ function RecordPaymentModal({
     }
   };
 
-  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1";
 
   return (
@@ -381,7 +381,7 @@ function RecordPaymentModal({
             <div className="rounded-xl border border-[rgba(15,23,42,0.10)] bg-[#F8F9FB] p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-[#0F172A] uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                  <Users size={13} className="text-[#785312]" />
+                  <Users size={13} className="text-[#C2410C]" />
                   Team Remuneration Allocation
                 </span>
                 <span className="text-[10px] text-[#334155]">Auto-calculated from agreement</span>
@@ -417,7 +417,7 @@ function RecordPaymentModal({
               type="checkbox"
               checked={sendEmail}
               onChange={(e) => setSendEmail(e.target.checked)}
-              className="h-4 w-4 rounded text-[#CCA038]"
+              className="h-4 w-4 rounded text-[#F97316]"
             />
           </div>
         </div>
@@ -484,7 +484,7 @@ function SendAgreementModal({
     }
   };
 
-  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1";
 
   return (
@@ -492,7 +492,7 @@ function SendAgreementModal({
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[rgba(15,23,42,0.1)] space-y-4">
         <div className="flex items-center justify-between border-b border-[rgba(15,23,42,0.08)] pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[rgba(204,160,56,0.12)] text-[#785312]">
+            <div className="p-2 rounded-xl bg-[rgba(249,115,22,0.12)] text-[#C2410C]">
               <Mail size={18} />
             </div>
             <div>
@@ -615,7 +615,7 @@ function SendTeamPaymentModal({
   };
 
   const inputClass =
-    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1";
 
   return (
@@ -623,7 +623,7 @@ function SendTeamPaymentModal({
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[rgba(15,23,42,0.1)] space-y-4">
         <div className="flex items-center justify-between border-b border-[rgba(15,23,42,0.08)] pb-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-[rgba(204,160,56,0.12)] text-[#785312]">
+            <div className="p-2 rounded-xl bg-[rgba(249,115,22,0.12)] text-[#C2410C]">
               <Mail size={18} />
             </div>
             <div>
@@ -826,15 +826,15 @@ export default function RemunerationDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#09090B] flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-[#CCA038]" />
+      <div className="min-h-screen bg-[#080706] flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-[#F97316]" />
       </div>
     );
   }
 
   if (error || !rem) {
     return (
-      <div className="min-h-screen bg-[#09090B] p-8">
+      <div className="min-h-screen bg-[#080706] p-8">
         <div className="max-w-md mx-auto rounded-2xl bg-white p-6 shadow-sm border border-red-200 text-center space-y-4">
           <AlertCircle className="h-10 w-10 text-red-500 mx-auto" />
           <h2 className="text-lg font-semibold text-[#0F172A]">Error</h2>
@@ -858,7 +858,7 @@ export default function RemunerationDetailPage() {
   const overdueAmount = Number(rem.overdue_amount) || 0;
 
   return (
-    <div className="min-h-screen bg-[#09090B] pb-16">
+    <div className="min-h-screen bg-[#080706] pb-16">
       <DashboardHeader
         title={rem.project?.name ? `${rem.project.name} Remuneration` : "Remuneration Details"}
         backHref="/remunerations"
@@ -888,7 +888,7 @@ export default function RemunerationDetailPage() {
               variant="outline"
               size="md"
               onClick={() => setSendAgreementModalOpen(true)}
-              className="text-[#785312] border-[rgba(204,160,56,0.3)] hover:bg-[rgba(204,160,56,0.06)]"
+              className="text-[#C2410C] border-[rgba(249,115,22,0.3)] hover:bg-[rgba(249,115,22,0.06)]"
               leftIcon={<Mail size={15} />}
             >
               Send Agreement Email
@@ -923,9 +923,9 @@ export default function RemunerationDetailPage() {
                       setShowAddMenu(false);
                       setSendAgreementModalOpen(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#785312] font-medium transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#C2410C] font-medium transition-colors cursor-pointer"
                   >
-                    <Mail size={15} className="text-[#CCA038] shrink-0" />
+                    <Mail size={15} className="text-[#F97316] shrink-0" />
                     <div>
                       <p className="font-semibold">Send Agreement Email</p>
                       <p className="text-[10px] text-[#64748B]">Send terms & portal link to client</p>
@@ -938,7 +938,7 @@ export default function RemunerationDetailPage() {
                       setShowAddMenu(false);
                       setRequestModalOpen(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#785312] font-medium transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[#0F172A] hover:bg-[#F8F9FB] hover:text-[#C2410C] font-medium transition-colors cursor-pointer"
                   >
                     <ReceiptText size={15} className="text-amber-600 shrink-0" />
                     <div>
@@ -1026,7 +1026,7 @@ export default function RemunerationDetailPage() {
                     size="sm"
                     variant="outline"
                     onClick={() => setRequestModalOpen(true)}
-                    className="text-xs text-[#785312] border-[#CCA038]"
+                    className="text-xs text-[#C2410C] border-[#F97316]"
                   >
                     Request First Payment
                   </Button>
@@ -1155,7 +1155,7 @@ export default function RemunerationDetailPage() {
 
                         {sps.length > 0 && (
                           <div className="bg-white rounded-lg p-2.5 border border-[rgba(15,23,42,0.06)] space-y-2">
-                            <span className="font-bold text-[11px] text-[#785312]">Team Allocation Breakdown:</span>
+                            <span className="font-bold text-[11px] text-[#C2410C]">Team Allocation Breakdown:</span>
                             <div className="flex flex-wrap gap-2">
                               {sps.map((s: any, idx: number) => (
                                 <div
@@ -1169,7 +1169,7 @@ export default function RemunerationDetailPage() {
                                     type="button"
                                     onClick={() => setTeamEmailTarget({ payment: pm, split: s })}
                                     title={`Send allocation email to ${s.member_name}`}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#785312] bg-[rgba(204,160,56,0.12)] hover:bg-[rgba(204,160,56,0.24)] transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-[#C2410C] bg-[rgba(249,115,22,0.12)] hover:bg-[rgba(249,115,22,0.24)] transition-colors cursor-pointer"
                                   >
                                     <Mail size={11} />
                                     <span>Send Mail</span>
@@ -1196,7 +1196,7 @@ export default function RemunerationDetailPage() {
                 <button
                   type="button"
                   onClick={() => setSendAgreementModalOpen(true)}
-                  className="text-[11px] font-semibold text-[#785312] hover:underline flex items-center gap-1"
+                  className="text-[11px] font-semibold text-[#C2410C] hover:underline flex items-center gap-1"
                 >
                   <Mail size={12} />
                   <span>Send Email</span>
@@ -1218,7 +1218,7 @@ export default function RemunerationDetailPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setSendAgreementModalOpen(true)}
-                className="w-full text-xs font-semibold text-[#785312] border-[rgba(204,160,56,0.25)] hover:bg-[rgba(204,160,56,0.05)] justify-center mt-1"
+                className="w-full text-xs font-semibold text-[#C2410C] border-[rgba(249,115,22,0.25)] hover:bg-[rgba(249,115,22,0.05)] justify-center mt-1"
                 leftIcon={<Mail size={13} />}
               >
                 {rem.client?.email ? "Resend Agreement Email" : "Send Agreement Email"}
@@ -1279,7 +1279,7 @@ export default function RemunerationDetailPage() {
                 <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
                   {timeline.map((event, i) => (
                     <div key={event.id || i} className="flex gap-2 text-xs">
-                      <Clock size={12} className="text-[#785312] shrink-0 mt-0.5" />
+                      <Clock size={12} className="text-[#C2410C] shrink-0 mt-0.5" />
                       <div>
                         <p className="font-semibold text-[#0F172A]">{event.title}</p>
                         <p className="text-[10px] text-[#64748B]">{fmtDatetime(event.created_at)} · {event.actor_name}</p>

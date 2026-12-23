@@ -271,11 +271,11 @@ export default function NewRemunerationPage() {
     }
   };
 
-  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[rgba(204,160,56,0.25)] focus:border-[rgba(204,160,56,0.4)] transition-colors";
+  const inputClass = "w-full rounded-lg border border-[rgba(15,23,42,0.15)] bg-white px-3.5 py-2.5 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[rgba(249,115,22,0.25)] focus:border-[rgba(249,115,22,0.4)] transition-colors";
   const labelClass = "block text-xs font-semibold text-[#334155] uppercase tracking-wider mb-1.5";
 
   return (
-    <div className="min-h-screen bg-[#09090B] pb-16">
+    <div className="min-h-screen bg-[#080706] pb-16">
       <DashboardHeader
         title="New Remuneration"
         backHref="/remunerations"
@@ -299,7 +299,7 @@ export default function NewRemunerationPage() {
               {/* Card 1: Project & Client */}
               <div className="rounded-2xl border border-[rgba(15,23,42,0.10)] bg-white p-6 shadow-sm space-y-5">
                 <div className="flex items-center gap-2.5 pb-2 border-b border-[rgba(15,23,42,0.06)]">
-                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(204,160,56,0.12)] text-[#785312]">
+                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(249,115,22,0.12)] text-[#C2410C]">
                     <FolderKanban size={16} />
                   </div>
                   <div>
@@ -357,7 +357,7 @@ export default function NewRemunerationPage() {
 
                 {selectedProjectId && !client && !loadingClient && (
                   <div className="flex items-start gap-2 rounded-lg border border-[rgba(15,23,42,0.1)] bg-[#F8F9FB] p-3 text-xs text-[#334155]">
-                    <Info size={14} className="shrink-0 mt-0.5 text-[#CCA038]" />
+                    <Info size={14} className="shrink-0 mt-0.5 text-[#F97316]" />
                     <span>
                       This project currently has no assigned client. You can still create and manage this remuneration agreement now, and link a client later.
                     </span>
@@ -368,7 +368,7 @@ export default function NewRemunerationPage() {
               {/* Card 2: Remuneration Details & Email Controller */}
               <div className="rounded-2xl border border-[rgba(15,23,42,0.10)] bg-white p-6 shadow-sm space-y-5">
                 <div className="flex items-center gap-2.5 pb-2 border-b border-[rgba(15,23,42,0.06)]">
-                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(204,160,56,0.12)] text-[#785312]">
+                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(249,115,22,0.12)] text-[#C2410C]">
                     <Receipt size={16} />
                   </div>
                   <div>
@@ -435,7 +435,7 @@ export default function NewRemunerationPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <Mail size={15} className={sendAgreementEmail ? "text-[#CCA038]" : "text-[#64748B]"} />
+                        <Mail size={15} className={sendAgreementEmail ? "text-[#F97316]" : "text-[#64748B]"} />
                         <span className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
                           Send Agreement Confirmation Email
                         </span>
@@ -453,7 +453,7 @@ export default function NewRemunerationPage() {
                         onChange={(e) => setSendAgreementEmail(e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#CCA038]" />
+                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#F97316]" />
                     </label>
                   </div>
                   {sendAgreementEmail && (
@@ -488,7 +488,7 @@ export default function NewRemunerationPage() {
               <div className="rounded-2xl border border-[rgba(15,23,42,0.10)] bg-white p-6 shadow-sm space-y-5">
                 <div className="flex items-center justify-between pb-2 border-b border-[rgba(15,23,42,0.06)]">
                   <div className="flex items-center gap-2.5">
-                    <div className="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(204,160,56,0.12)] text-[#785312]">
+                    <div className="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(249,115,22,0.12)] text-[#C2410C]">
                       <Users size={16} />
                     </div>
                     <div>
@@ -509,7 +509,7 @@ export default function NewRemunerationPage() {
                       }}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#CCA038]" />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#F97316]" />
                   </label>
                 </div>
 
@@ -523,7 +523,7 @@ export default function NewRemunerationPage() {
                         <button
                           type="button"
                           onClick={handleAutoSplitEqually}
-                          className="text-xs font-semibold text-[#785312] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          className="text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Percent size={12} /> Auto Split Equally
                         </button>
@@ -536,7 +536,7 @@ export default function NewRemunerationPage() {
                         <div key={idx} className="rounded-xl border border-[rgba(15,23,42,0.10)] bg-[#F8F9FB] p-3.5 space-y-3">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
-                              <span className="h-1.5 w-1.5 rounded-full bg-[#CCA038]" />
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#F97316]" />
                               Member Allocation #{idx + 1}
                             </span>
                             <button
@@ -661,7 +661,7 @@ export default function NewRemunerationPage() {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-[#0F172A]">Total Agreement:</span>
-                        <span className="font-bold text-[#785312] font-mono text-sm">
+                        <span className="font-bold text-[#C2410C] font-mono text-sm">
                           {formatCurrency(totalNum, currency)}
                         </span>
                         <span className="text-[#64748B]">•</span>

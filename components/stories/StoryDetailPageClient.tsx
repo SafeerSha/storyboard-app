@@ -111,7 +111,7 @@ export function StoryDetailPageClient({
           <div className="flex items-center gap-2">
             <Badge variant={normalizeStoryStatus(story.status)} size="sm" />
             {currentEpic && (
-              <span className="hidden sm:inline-flex items-center rounded-full border border-[#292142] bg-[#1F1835] px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
+              <span className="hidden sm:inline-flex items-center rounded-full border border-[#26211D] bg-[#1A1614] px-2.5 py-0.5 text-[11px] font-medium text-zinc-300">
                 {currentEpic.name}
               </span>
             )}
@@ -120,7 +120,7 @@ export function StoryDetailPageClient({
       />
 
       <main className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 lg:px-8">
-        <div className="rounded-[20px] border border-[#292142] bg-[#151024]/95 p-4 sm:p-6 shadow-2xl">
+        <div className="rounded-[20px] border border-[#26211D] bg-[#12100E]/95 p-4 sm:p-6 shadow-2xl">
           <StoryEditor
             story={story}
             epics={epics}

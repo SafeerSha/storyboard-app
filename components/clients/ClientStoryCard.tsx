@@ -56,7 +56,7 @@ export function getClientStatusMeta(story: {
       return {
         label: "Team Responded",
         icon: Sparkles,
-        colorClasses: "bg-[rgba(204,160,56,0.14)] text-[#785312] border-[rgba(204,160,56,0.24)]",
+        colorClasses: "bg-[rgba(249,115,22,0.14)] text-[#C2410C] border-[rgba(249,115,22,0.24)]",
       };
     }
     return {
@@ -69,7 +69,7 @@ export function getClientStatusMeta(story: {
     return {
       label: "Ready for Your Review",
       icon: Sparkles,
-      colorClasses: "bg-[rgba(204,160,56,0.12)] text-[#785312] border-[rgba(204,160,56,0.22)]",
+      colorClasses: "bg-[rgba(249,115,22,0.12)] text-[#C2410C] border-[rgba(249,115,22,0.22)]",
     };
   }
   return {
@@ -124,7 +124,7 @@ export function ClientStoryCard({
           ? "bg-[rgba(5,150,105,0.04)] border-[rgba(5,150,105,0.20)] shadow-[0_4px_20px_rgba(5,150,105,0.04)]"
           : isChangesRequested
           ? "bg-[rgba(244,63,94,0.03)] border-rose-200/80 shadow-[0_4px_20px_rgba(244,63,94,0.04)]"
-          : "bg-white/88 border-[rgba(15,23,42,0.08)] hover:border-[#CCA038]/30 shadow-[0_6px_24px_rgba(15,23,42,0.04)] backdrop-blur-[16px]"
+          : "bg-white/88 border-[rgba(15,23,42,0.08)] hover:border-[#F97316]/30 shadow-[0_6px_24px_rgba(15,23,42,0.04)] backdrop-blur-[16px]"
       }`}
     >
       {/* Header / Summary row */}
@@ -146,13 +146,13 @@ export function ClientStoryCard({
             <div className="flex flex-wrap items-center gap-2 text-xs mb-1.5 font-medium">
               {story.epic_name && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-[rgba(15,23,42,0.06)] px-2 py-0.5 text-[11px] font-semibold text-[#334155] border border-[rgba(15,23,42,0.08)]">
-                  <Bookmark size={11} className="text-[#CCA038]" />
+                  <Bookmark size={11} className="text-[#F97316]" />
                   <span className="truncate max-w-[150px]">{story.epic_name}</span>
                 </span>
               )}
 
               <span className="inline-flex items-center gap-1 text-[11px] text-[#334155]">
-                <Check size={12} className="text-[#785312]" />
+                <Check size={12} className="text-[#C2410C]" />
                 <span>{story.acceptance_criteria?.length ?? 0} criteria</span>
               </span>
 
@@ -175,7 +175,7 @@ export function ClientStoryCard({
             {/* Story Title */}
             <h3
               className={`text-sm sm:text-base font-bold tracking-tight text-[#0F172A] transition-colors line-clamp-2 mb-1 ${
-                isOpen ? "text-[#785312]" : "group-hover:text-[#785312]"
+                isOpen ? "text-[#C2410C]" : "group-hover:text-[#C2410C]"
               }`}
             >
               {story.title}
@@ -219,7 +219,7 @@ export function ClientStoryCard({
                 }}
                 className={
                   !isOpen
-                    ? "bg-[#CCA038] hover:bg-[#B58422] text-white border-none shadow-xs text-xs"
+                    ? "bg-[#F97316] hover:bg-[#B58422] text-white border-none shadow-xs text-xs"
                     : "text-xs"
                 }
               >
@@ -244,7 +244,7 @@ export function ClientStoryCard({
         <div className="border-t border-[rgba(15,23,42,0.08)] bg-white/95 p-4 sm:p-6 backdrop-blur-[20px] space-y-5">
           {story.description && (
             <div className="rounded-xl border border-[rgba(15,23,42,0.06)] bg-[rgba(15,23,42,0.02)] p-4">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#785312] mb-1">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#C2410C] mb-1">
                 Story Requirement Summary
               </h4>
               <p className="text-xs sm:text-sm text-[#0F172A] leading-relaxed whitespace-pre-wrap">

@@ -755,7 +755,7 @@ export function TeamWorkspace({
         <div className="w-full mx-auto max-w-[1720px] px-4 py-4 sm:py-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#CCA038] mb-1">
+              <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#F97316] mb-1">
                 <span>Team Workspace</span>
                 <span className="text-[rgba(15,23,42,0.25)]">•</span>
                 <span className="text-[#334155] font-normal lowercase tracking-normal">
@@ -778,7 +778,7 @@ export function TeamWorkspace({
                       trigger={
                         <button
                           type="button"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-[#785312] bg-[rgba(204,160,56,0.12)] hover:bg-[rgba(204,160,56,0.20)] border border-[rgba(204,160,56,0.25)] transition cursor-pointer shrink-0"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-[#C2410C] bg-[rgba(249,115,22,0.12)] hover:bg-[rgba(249,115,22,0.20)] border border-[rgba(249,115,22,0.25)] transition cursor-pointer shrink-0"
                           title="Switch project"
                         >
                           <span>{assignedProjects.length} Projects</span>
@@ -789,7 +789,7 @@ export function TeamWorkspace({
                         label: p.id === project.id ? `${p.name} (Current)` : p.name,
                         icon:
                           p.id === project.id ? (
-                            <Check size={14} className="text-[#785312]" />
+                            <Check size={14} className="text-[#C2410C]" />
                           ) : (
                             <FolderKanban size={14} />
                           ),
@@ -810,7 +810,7 @@ export function TeamWorkspace({
               {assignedProjects.length > 1 && (
                 <div className="mt-3 pt-3 border-t border-[rgba(15,23,42,0.06)] flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5 mr-1">
-                    <FolderKanban size={13} className="text-[#785312]" />
+                    <FolderKanban size={13} className="text-[#C2410C]" />
                     Mapped Projects ({assignedProjects.length}):
                   </span>
                   {assignedProjects.map((p) => {
@@ -821,8 +821,8 @@ export function TeamWorkspace({
                         href={`/team?projectId=${p.id}`}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
                           isActive
-                            ? "bg-[#785312] text-white shadow-2xs ring-2 ring-[#785312]/20"
-                            : "bg-white/80 hover:bg-white text-[#334155] hover:text-[#0F172A] border border-[rgba(15,23,42,0.12)] hover:border-[#785312]/40"
+                            ? "bg-[#C2410C] text-white shadow-2xs ring-2 ring-[#C2410C]/20"
+                            : "bg-white/80 hover:bg-white text-[#334155] hover:text-[#0F172A] border border-[rgba(15,23,42,0.12)] hover:border-[#C2410C]/40"
                         }`}
                       >
                         <span
@@ -839,7 +839,7 @@ export function TeamWorkspace({
                   })}
                   <Link
                     href="/team/projects"
-                    className="text-xs font-semibold text-[#785312] hover:underline ml-1 inline-flex items-center gap-1"
+                    className="text-xs font-semibold text-[#C2410C] hover:underline ml-1 inline-flex items-center gap-1"
                   >
                     <span>View all cards</span>
                     <span>→</span>
@@ -875,10 +875,10 @@ export function TeamWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Layers size={14} className={activeTab === "hierarchy" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <Layers size={14} className={activeTab === "hierarchy" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">Requirements Hierarchy</span>
             <span className="sm:hidden">Hierarchy</span>
-            <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#785312]">
+            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
               <span className="hidden sm:inline">{epics.length} Epics • {stories.length} Stories</span>
               <span className="sm:hidden">{epics.length}E • {stories.length}S</span>
             </span>
@@ -893,7 +893,7 @@ export function TeamWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <FileText size={14} className={activeTab === "notes" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <FileText size={14} className={activeTab === "notes" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">Discussion Notes</span>
             <span className="sm:hidden">Notes</span>
             <span className="rounded-full bg-[rgba(15,23,42,0.08)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#0F172A]">
@@ -910,10 +910,10 @@ export function TeamWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Calendar size={14} className={activeTab === "meetings" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <Calendar size={14} className={activeTab === "meetings" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">Meetings</span>
             <span className="sm:hidden">Meetings</span>
-            <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#785312]">
+            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
               Schedule
             </span>
           </button>
@@ -927,10 +927,10 @@ export function TeamWorkspace({
                 : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
             }`}
           >
-            <Receipt size={14} className={activeTab === "remuneration" ? "text-[#CCA038]" : "text-[#64748B]"} />
+            <Receipt size={14} className={activeTab === "remuneration" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span className="hidden sm:inline">My Remuneration & Payouts</span>
             <span className="sm:hidden">Remuneration</span>
-            <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#785312]">
+            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
               Payouts
             </span>
           </button>
@@ -985,7 +985,7 @@ export function TeamWorkspace({
                 <select
                   value={epicFilter}
                   onChange={(e) => setEpicFilter(e.target.value)}
-                  className="w-full bg-transparent text-xs font-medium text-[#0F172A] outline-none transition focus:border-[#CCA038] cursor-pointer truncate"
+                  className="w-full bg-transparent text-xs font-medium text-[#0F172A] outline-none transition focus:border-[#F97316] cursor-pointer truncate"
                 >
                   <option value="all">All Epics ({epics.length})</option>
                   {epics.map((e) => (
@@ -1003,7 +1003,7 @@ export function TeamWorkspace({
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value as any)}
-                  className="w-full bg-transparent text-xs font-medium text-[#0F172A] outline-none transition focus:border-[#CCA038] cursor-pointer truncate"
+                  className="w-full bg-transparent text-xs font-medium text-[#0F172A] outline-none transition focus:border-[#F97316] cursor-pointer truncate"
                 >
                   <option value="all">All Statuses ({totalStoriesCount})</option>
                   <option value="new">New ({newStoriesCount})</option>
@@ -1042,7 +1042,7 @@ export function TeamWorkspace({
                 onClick={() => setStatusFilter(statusFilter === "active" ? "all" : "active")}
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   statusFilter === "active"
-                    ? "bg-[rgba(204,160,56,0.22)] text-[#785312] border-2 border-[#CCA038] ring-2 ring-[#CCA038]/20"
+                    ? "bg-[rgba(249,115,22,0.22)] text-[#C2410C] border-2 border-[#F97316] ring-2 ring-[#F97316]/20"
                     : "text-[#334155] hover:text-[#0F172A] hover:bg-[#F8F9FB]"
                 }`}
               >
@@ -1097,7 +1097,7 @@ export function TeamWorkspace({
                 }`}
                 title="Standard Hierarchy View"
               >
-                <Layers size={13} className={requirementsView === "hierarchy" ? "text-[#CCA038]" : "text-[#64748B]"} />
+                <Layers size={13} className={requirementsView === "hierarchy" ? "text-[#F97316]" : "text-[#64748B]"} />
                 <span>Hierarchy</span>
               </button>
               <button
@@ -1110,7 +1110,7 @@ export function TeamWorkspace({
                 }`}
                 title="Kanban Board View"
               >
-                <LayoutGrid size={13} className={requirementsView === "kanban" ? "text-[#CCA038]" : "text-[#64748B]"} />
+                <LayoutGrid size={13} className={requirementsView === "kanban" ? "text-[#F97316]" : "text-[#64748B]"} />
                 <span>Kanban</span>
               </button>
             </div>
@@ -1169,7 +1169,7 @@ export function TeamWorkspace({
               />
             ) : filteredStories.length === 0 && statusFilter !== "all" ? (
               <div className="rounded-[18px] border border-dashed border-[rgba(15,23,42,0.12)] bg-white/80 backdrop-blur-[16px] p-8 sm:p-12 text-center shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
-                <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] text-[#CCA038] mb-3 shadow-sm border border-[rgba(204,160,56,0.15)]">
+                <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] text-[#F97316] mb-3 shadow-sm border border-[rgba(249,115,22,0.15)]">
                   <Filter size={18} />
                 </div>
                 <h4 className="text-sm font-semibold text-[#0F172A]">
@@ -1225,7 +1225,7 @@ export function TeamWorkspace({
                           {epicNotes.length > 0 && (
                             <>
                               <span className="text-[rgba(15,23,42,0.2)]">•</span>
-                              <span className="text-[#785312] font-semibold">
+                              <span className="text-[#C2410C] font-semibold">
                                 {epicNotes.length} {epicNotes.length === 1 ? "note" : "notes"}
                               </span>
                             </>
@@ -1237,7 +1237,7 @@ export function TeamWorkspace({
                           <Button
                             variant="secondary"
                             size="sm"
-                            leftIcon={<FileText size={12} className="text-[#785312] sm:w-3.5 sm:h-3.5" />}
+                            leftIcon={<FileText size={12} className="text-[#C2410C] sm:w-3.5 sm:h-3.5" />}
                             onClick={() => setActiveEpicForNotes(epic)}
                             className={`text-xs h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs ${
                               epicNotes.length > 0 ? "px-1.5 sm:px-2.5" : "w-6 sm:w-auto p-0 sm:px-2.5"
@@ -1246,7 +1246,7 @@ export function TeamWorkspace({
                           >
                             <span className="hidden sm:inline">Notes</span>
                             {epicNotes.length > 0 && (
-                              <span className="sm:ml-1 rounded-full bg-[rgba(204,160,56,0.18)] px-1 py-0.2 text-[9px] sm:text-[10px] font-bold text-[#785312]">
+                              <span className="sm:ml-1 rounded-full bg-[rgba(249,115,22,0.18)] px-1 py-0.2 text-[9px] sm:text-[10px] font-bold text-[#C2410C]">
                                 {epicNotes.length}
                               </span>
                             )}
@@ -1255,7 +1255,7 @@ export function TeamWorkspace({
                           <Button
                             variant="secondary"
                             size="sm"
-                            leftIcon={<Sparkles size={12} className="text-[#CCA038] sm:w-3.5 sm:h-3.5" />}
+                            leftIcon={<Sparkles size={12} className="text-[#F97316] sm:w-3.5 sm:h-3.5" />}
                             onClick={() => setGeneratingEpicId(epic.id)}
                             className="text-xs w-6 sm:w-auto p-0 sm:px-2.5 h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs"
                             title="Generate stories with AI"
@@ -1265,7 +1265,7 @@ export function TeamWorkspace({
 
                           <DropdownMenu
                             ariaLabel={`Actions for ${epic.name}`}
-                            triggerClassName="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center !rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:text-[#0F172A] hover:border-[rgba(204,160,56,0.3)] shadow-2xs transition-all cursor-pointer"
+                            triggerClassName="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center !rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:text-[#0F172A] hover:border-[rgba(249,115,22,0.3)] shadow-2xs transition-all cursor-pointer"
                             items={[
                               {
                                 label: "Epic Discussion",
@@ -1305,7 +1305,7 @@ export function TeamWorkspace({
                             href={`/team/epics/${epic.id}/discussion`}
                             className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-sm border border-slate-200 hover:bg-slate-50 transition"
                           >
-                            <MessageSquare size={13} className="text-[#785312]" />
+                            <MessageSquare size={13} className="text-[#C2410C]" />
                             <span>Discussion</span>
                           </Link>
                         </div>
@@ -1315,7 +1315,7 @@ export function TeamWorkspace({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-[#785312]"
+                          className="text-[#C2410C]"
                           leftIcon={<Sparkles size={13} />}
                           onClick={() => setGeneratingEpicId(epic.id)}
                         >
@@ -1371,7 +1371,7 @@ export function TeamWorkspace({
             id="story-editor-section"
             className={
               editingStory
-                ? "max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:overflow-y-auto max-lg:bg-[#09090B] max-lg:p-3.5 sm:max-lg:p-6 max-lg:pb-20 lg:sticky lg:top-[5.25rem] lg:self-start lg:max-h-[calc(100vh-6.75rem)] lg:overflow-y-auto lg:overscroll-contain pr-1 z-10 animate-in fade-in max-lg:slide-in-from-bottom-4 duration-200"
+                ? "max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:overflow-y-auto max-lg:bg-[#080706] max-lg:p-3.5 sm:max-lg:p-6 max-lg:pb-20 lg:sticky lg:top-[5.25rem] lg:self-start lg:max-h-[calc(100vh-6.75rem)] lg:overflow-y-auto lg:overscroll-contain pr-1 z-10 animate-in fade-in max-lg:slide-in-from-bottom-4 duration-200"
                 : "hidden lg:block lg:sticky lg:top-[5.25rem] lg:self-start z-10"
             }
           >
@@ -1382,7 +1382,7 @@ export function TeamWorkspace({
                   <button
                     type="button"
                     onClick={() => setEditingStory(null)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#785312] bg-[rgba(204,160,56,0.08)] hover:bg-[rgba(204,160,56,0.14)] px-3 py-1.5 rounded-xl border border-[rgba(204,160,56,0.18)] transition active:scale-95 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C2410C] bg-[rgba(249,115,22,0.08)] hover:bg-[rgba(249,115,22,0.14)] px-3 py-1.5 rounded-xl border border-[rgba(249,115,22,0.18)] transition active:scale-95 cursor-pointer"
                   >
                     <ArrowLeft size={14} />
                     <span>Back to Stories</span>
@@ -1416,7 +1416,7 @@ export function TeamWorkspace({
               </div>
             ) : (
               <div className="rounded-[18px] border border-dashed border-[rgba(15,23,42,0.12)] bg-white/80 backdrop-blur-[16px] p-8 sm:p-12 text-center shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
-                <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] text-[#CCA038] mb-3 shadow-sm border border-[rgba(204,160,56,0.15)]">
+                <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] text-[#F97316] mb-3 shadow-sm border border-[rgba(249,115,22,0.15)]">
                   <Layers size={18} />
                 </div>
                 <h4 className="text-sm font-semibold text-[#0F172A]">
@@ -1481,7 +1481,7 @@ export function TeamWorkspace({
                 type="button"
                 disabled={aiCorrecting || !epicForm.name.trim()}
                 onClick={handleAiCorrectEpicName}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#785312] hover:text-[#B58422] disabled:opacity-40 transition cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#C2410C] hover:text-[#B58422] disabled:opacity-40 transition cursor-pointer"
               >
                 <Sparkles size={12} />
                 <span>{aiCorrecting ? "Enhancing..." : "Auto-format name"}</span>
@@ -1496,7 +1496,7 @@ export function TeamWorkspace({
                 setEpicForm((prev) => ({ ...prev, name: e.target.value }))
               }
               placeholder="e.g. User Authentication & Security"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
 
             {aiSuggestions && aiSuggestions.length > 1 && (
@@ -1509,7 +1509,7 @@ export function TeamWorkspace({
                     onClick={() =>
                       setEpicForm((prev) => ({ ...prev, name: sug }))
                     }
-                    className="text-[11px] rounded-md bg-[rgba(204,160,56,0.08)] px-2 py-0.5 text-[#785312] hover:bg-[rgba(204,160,56,0.15)] transition cursor-pointer"
+                    className="text-[11px] rounded-md bg-[rgba(249,115,22,0.08)] px-2 py-0.5 text-[#C2410C] hover:bg-[rgba(249,115,22,0.15)] transition cursor-pointer"
                   >
                     {sug}
                   </button>
@@ -1530,7 +1530,7 @@ export function TeamWorkspace({
                 setEpicForm((prev) => ({ ...prev, description: e.target.value }))
               }
               placeholder="Describe the scope and purpose of this Epic..."
-              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] resize-none"
+              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] resize-none"
             />
           </div>
 
@@ -1544,7 +1544,7 @@ export function TeamWorkspace({
                 onChange={(e) =>
                   setEpicForm((prev) => ({ ...prev, status: e.target.value as EpicStatus }))
                 }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
               >
                 <option value="backlog">Backlog / Pending</option>
                 <option value="todo">To Do</option>
@@ -1563,7 +1563,7 @@ export function TeamWorkspace({
                 onChange={(e) =>
                   setEpicForm((prev) => ({ ...prev, priority: e.target.value as EpicPriority }))
                 }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
               >
                 <option value="low">Low Priority</option>
                 <option value="medium">Medium Priority</option>
@@ -1648,7 +1648,7 @@ export function TeamWorkspace({
             </label>
             <div className="flex items-center justify-between h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8F9FB] px-3.5 text-sm">
               <div className="flex items-center gap-2 truncate">
-                <Layers size={15} className="text-[#CCA038] shrink-0" />
+                <Layers size={15} className="text-[#F97316] shrink-0" />
                 <span className="font-semibold text-[#0F172A] truncate">
                   {manualStoryEpic?.name || "No Epic selected"}
                 </span>
@@ -1671,7 +1671,7 @@ export function TeamWorkspace({
               value={manualStoryTitle}
               onChange={(e) => setManualStoryTitle(e.target.value)}
               placeholder="e.g. User Profile Avatar Upload"
-              className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3.5 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs"
+              className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3.5 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs"
             />
           </div>
 
@@ -1691,7 +1691,7 @@ export function TeamWorkspace({
                       ? st === "new"
                         ? "border-sky-200 bg-sky-50 text-sky-800 ring-1 ring-sky-500/20"
                         : st === "active"
-                        ? "border-[rgba(204,160,56,0.30)] bg-[rgba(204,160,56,0.10)] text-[#785312] ring-1 ring-[#CCA038]/20"
+                        ? "border-[rgba(249,115,22,0.30)] bg-[rgba(249,115,22,0.10)] text-[#C2410C] ring-1 ring-[#F97316]/20"
                         : "border-[rgba(5,150,105,0.30)] bg-[rgba(5,150,105,0.10)] text-[#059669] ring-1 ring-[#059669]/20"
                       : "border-[#E2E8F0] bg-white text-[#334155] hover:bg-[#F8F9FB]"
                   }`}
@@ -1712,7 +1712,7 @@ export function TeamWorkspace({
               value={manualStoryDesc}
               onChange={(e) => setManualStoryDesc(e.target.value)}
               placeholder="Describe user capability, context, or business value..."
-              className="w-full rounded-xl border border-slate-300/90 bg-white p-3 text-sm text-[#0F172A] shadow-2xs outline-none transition focus:border-[#CCA038] focus:ring-2 focus:ring-[#CCA038]/20 focus:shadow-xs"
+              className="w-full rounded-xl border border-slate-300/90 bg-white p-3 text-sm text-[#0F172A] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs"
             />
           </div>
 
@@ -1725,7 +1725,7 @@ export function TeamWorkspace({
               <button
                 type="button"
                 onClick={() => setManualStoryCriteria((prev) => [...prev, ""])}
-                className="text-xs font-medium text-[#785312] hover:text-[#B58422] flex items-center gap-1 cursor-pointer"
+                className="text-xs font-medium text-[#C2410C] hover:text-[#B58422] flex items-center gap-1 cursor-pointer"
               >
                 <Plus size={12} />
                 <span>Add criterion</span>
@@ -1749,7 +1749,7 @@ export function TeamWorkspace({
                       }}
                       placeholder="e.g. User can upload JPEG or PNG images up to 5MB"
                       containerClassName="flex-1 min-w-0"
-                      className="w-full rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs text-[#0F172A] outline-none focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] leading-relaxed"
+                      className="w-full rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs text-[#0F172A] outline-none focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] leading-relaxed"
                       actionSize="sm"
                       actionSlot={
                         <button
@@ -1804,7 +1804,7 @@ export function TeamWorkspace({
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                         isSelected
-                          ? "bg-[#785312] text-white shadow-2xs"
+                          ? "bg-[#C2410C] text-white shadow-2xs"
                           : "border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F8F9FB]"
                       }`}
                     >
@@ -1820,7 +1820,7 @@ export function TeamWorkspace({
                           className={`rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wider font-semibold ${
                             isSelected
                               ? "bg-white/20 text-white"
-                              : "bg-[rgba(204,160,56,0.12)] text-[#785312]"
+                              : "bg-[rgba(249,115,22,0.12)] text-[#C2410C]"
                           }`}
                         >
                           {tm.role}

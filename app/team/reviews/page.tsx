@@ -247,8 +247,8 @@ export default function TeamReviewsPage() {
         <div className="mx-auto max-w-[1720px]">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(204,160,56,0.10)] px-2.5 py-0.5 text-[11px] font-semibold text-[#785312] border border-[rgba(204,160,56,0.18)] mb-2 uppercase tracking-wider">
-                <Sparkles size={12} className="text-[#CCA038]" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(249,115,22,0.10)] px-2.5 py-0.5 text-[11px] font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.18)] mb-2 uppercase tracking-wider">
+                <Sparkles size={12} className="text-[#F97316]" />
                 <span>My Reviews</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
@@ -261,12 +261,12 @@ export default function TeamReviewsPage() {
 
             {/* Total Pending Pill */}
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 rounded-2xl border border-[rgba(204,160,56,0.22)] bg-gradient-to-br from-white/90 to-[#FDFBF7] px-4 py-2.5 shadow-[0_4px_20px_rgba(204,160,56,0.08)]">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.14)] text-[#785312]">
+              <div className="flex items-center gap-2 rounded-2xl border border-[rgba(249,115,22,0.22)] bg-gradient-to-br from-white/90 to-[#FDFBF7] px-4 py-2.5 shadow-[0_4px_20px_rgba(249,115,22,0.08)]">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.14)] text-[#C2410C]">
                   <Clock size={18} />
                 </div>
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#785312]/80">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#C2410C]/80">
                     Awaiting Action
                   </div>
                   <div className="text-lg font-bold text-[#0F172A]">
@@ -287,7 +287,7 @@ export default function TeamReviewsPage() {
                   onClick={() => updateQueryParams({ tab: tab.id })}
                   className={`group relative flex items-center gap-2.5 px-4 py-3 text-sm font-semibold transition rounded-t-xl ${
                     isActive
-                      ? "text-[#785312] bg-[rgba(204,160,56,0.08)] border-b-2 border-[#CCA038]"
+                      ? "text-[#C2410C] bg-[rgba(249,115,22,0.08)] border-b-2 border-[#F97316]"
                       : "text-[#334155] hover:text-[#0F172A] hover:bg-white/50"
                   }`}
                 >
@@ -295,7 +295,7 @@ export default function TeamReviewsPage() {
                   <span
                     className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold transition ${
                       isActive
-                        ? "bg-[#CCA038] text-white shadow-sm"
+                        ? "bg-[#F97316] text-white shadow-sm"
                         : "bg-[rgba(15,23,42,0.08)] text-[#334155] group-hover:bg-[rgba(15,23,42,0.12)]"
                     }`}
                   >
@@ -330,7 +330,7 @@ export default function TeamReviewsPage() {
                     updateQueryParams({ search: searchInput });
                   }
                 }}
-                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white/80 pl-10 pr-4 text-sm text-[#0F172A] placeholder-[#A09CAB] backdrop-blur-[12px] transition focus:border-[#CCA038] focus:outline-none focus:ring-2 focus:ring-[#CCA038]/20 shadow-sm"
+                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white/80 pl-10 pr-4 text-sm text-[#0F172A] placeholder-[#A09CAB] backdrop-blur-[12px] transition focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20 shadow-sm"
               />
               {searchInput && (
                 <button
@@ -412,8 +412,8 @@ export default function TeamReviewsPage() {
 
         {/* Empty State */}
         {!loading && stories.length === 0 && (
-          <div className="mt-8 rounded-3xl border border-[rgba(204,160,56,0.18)] bg-gradient-to-b from-white/90 to-[#FAF7F2]/60 p-10 sm:p-16 text-center shadow-[0_12px_40px_rgba(15,23,42,0.04)] backdrop-blur-[16px]">
-            <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[rgba(204,160,56,0.12)] text-[#CCA038] shadow-sm">
+          <div className="mt-8 rounded-3xl border border-[rgba(249,115,22,0.18)] bg-gradient-to-b from-white/90 to-[#FAF7F2]/60 p-10 sm:p-16 text-center shadow-[0_12px_40px_rgba(15,23,42,0.04)] backdrop-blur-[16px]">
+            <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[rgba(249,115,22,0.12)] text-[#F97316] shadow-sm">
               {currentTab === "needs_action" ? (
                 <CheckCircle2 size={32} />
               ) : (
@@ -449,7 +449,7 @@ export default function TeamReviewsPage() {
                 <Link href="/team">
                   <Button
                     variant="primary"
-                    className="bg-[#CCA038] hover:bg-[#B58422] text-white border-none shadow-[0_4px_16px_rgba(204,160,56,0.24)]"
+                    className="bg-[#F97316] hover:bg-[#B58422] text-white border-none shadow-[0_4px_16px_rgba(249,115,22,0.24)]"
                   >
                     View Project Stories
                   </Button>
@@ -476,7 +476,7 @@ export default function TeamReviewsPage() {
                       ? "bg-[rgba(5,150,105,0.04)] border-[rgba(5,150,105,0.20)] shadow-[0_4px_20px_rgba(5,150,105,0.04)]"
                       : isChangesRequested
                       ? "bg-[rgba(244,63,94,0.03)] border-rose-200/80 shadow-[0_4px_20px_rgba(244,63,94,0.04)]"
-                      : "bg-white/85 border-[rgba(15,23,42,0.09)] hover:border-[#CCA038]/40 hover:shadow-[0_10px_32px_rgba(204,160,56,0.08)] shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-[16px]"
+                      : "bg-white/85 border-[rgba(15,23,42,0.09)] hover:border-[#F97316]/40 hover:shadow-[0_10px_32px_rgba(249,115,22,0.08)] shadow-[0_4px_24px_rgba(15,23,42,0.04)] backdrop-blur-[16px]"
                   }`}
                 >
                   <div className="p-5 sm:p-6">
@@ -486,8 +486,8 @@ export default function TeamReviewsPage() {
                         {/* Meta Tags Row */}
                         <div className="flex flex-wrap items-center gap-2 mb-2 text-xs">
                           {/* Project Name */}
-                          <span className="inline-flex items-center gap-1 rounded-md bg-[rgba(204,160,56,0.10)] px-2.5 py-1 text-[11px] font-semibold text-[#785312] border border-[rgba(204,160,56,0.16)]">
-                            <Layers size={12} className="text-[#CCA038]" />
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[rgba(249,115,22,0.10)] px-2.5 py-1 text-[11px] font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.16)]">
+                            <Layers size={12} className="text-[#F97316]" />
                             <span className="truncate max-w-[160px]">
                               {story.project_name}
                             </span>
@@ -504,7 +504,7 @@ export default function TeamReviewsPage() {
 
                           {/* Criteria Count */}
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#334155]">
-                            <Check size={12} className="text-[#785312]" />
+                            <Check size={12} className="text-[#C2410C]" />
                             <span>{story.acceptance_criteria?.length ?? 0} criteria</span>
                           </span>
 
@@ -534,7 +534,7 @@ export default function TeamReviewsPage() {
                         </div>
 
                         {/* Story Title */}
-                        <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight group-hover:text-[#785312] transition-colors">
+                        <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight group-hover:text-[#C2410C] transition-colors">
                           {story.title}
                         </h2>
 
@@ -554,7 +554,7 @@ export default function TeamReviewsPage() {
                                 ? "bg-emerald-50 text-emerald-800 border border-emerald-200/80"
                                 : isChangesRequested
                                 ? "bg-rose-50 text-rose-800 border border-rose-200/80"
-                                : "bg-[rgba(204,160,56,0.12)] text-[#785312] border border-[rgba(204,160,56,0.22)]"
+                                : "bg-[rgba(249,115,22,0.12)] text-[#C2410C] border border-[rgba(249,115,22,0.22)]"
                             }`}
                           >
                             {isTeamApproved ? (
@@ -622,7 +622,7 @@ export default function TeamReviewsPage() {
                         >
                           <Button
                             variant="primary"
-                            className="bg-[#CCA038] hover:bg-[#B58422] text-white border-none shadow-[0_4px_14px_rgba(204,160,56,0.22)] group-hover:scale-[1.02] transition-transform"
+                            className="bg-[#F97316] hover:bg-[#B58422] text-white border-none shadow-[0_4px_14px_rgba(249,115,22,0.22)] group-hover:scale-[1.02] transition-transform"
                             rightIcon={
                               <ArrowRight
                                 size={14}
@@ -666,7 +666,7 @@ export default function TeamReviewsPage() {
                 type="button"
                 disabled={pagination.page <= 1}
                 onClick={() => updateQueryParams({ page: pagination.page - 1 })}
-                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(204,160,56,0.08)] hover:border-[#CCA038] transition"
+                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(249,115,22,0.08)] hover:border-[#F97316] transition"
               >
                 <ChevronLeft size={14} />
                 <span>Previous</span>
@@ -680,7 +680,7 @@ export default function TeamReviewsPage() {
                 type="button"
                 disabled={pagination.page >= pagination.totalPages}
                 onClick={() => updateQueryParams({ page: pagination.page + 1 })}
-                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(204,160,56,0.08)] hover:border-[#CCA038] transition"
+                className="inline-flex items-center gap-1 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 font-semibold text-[#0F172A] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[rgba(249,115,22,0.08)] hover:border-[#F97316] transition"
               >
                 <span>Next</span>
                 <ChevronRight size={14} />

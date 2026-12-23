@@ -14,9 +14,9 @@ export default function TeamPortalError({
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#09090B] p-6 text-[#F4F4F5]">
-      <div className="w-full max-w-[440px] rounded-2xl border border-zinc-800 bg-[#141417] p-8 text-center shadow-2xl">
-        <div className="mx-auto mb-4 flex h-13 w-13 items-center justify-center rounded-full border border-[#CCA038]/30 bg-[#CCA038]/15 text-2xl">
+    <div className="flex min-h-screen items-center justify-center bg-[#080706] p-6 text-[#F4F4F5]">
+      <div className="w-full max-w-[440px] rounded-2xl border border-zinc-800 bg-[#12100E] p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-13 w-13 items-center justify-center rounded-full border border-[#F97316]/30 bg-[#F97316]/15 text-2xl">
           ⚡
         </div>
 

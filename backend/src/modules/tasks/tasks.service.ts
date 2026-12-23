@@ -44,6 +44,19 @@ export class TasksService {
       orderBy: { updatedAt: 'desc' },
     });
 
+    const taskIds = rawTasks.map((t) => t.id);
+    const timeTotals =
+      taskIds.length > 0
+        ? await this.prisma.taskTimeLog.groupBy({
+            by: ['taskId'],
+            where: { taskId: { in: taskIds }, endedAt: { not: null } },
+            _sum: { durationSeconds: true },
+          })
+        : [];
+    const loggedSecondsMap = new Map(
+      timeTotals.map((row) => [row.taskId, row._sum.durationSeconds ?? 0]),
+    );
+
     const tasks = rawTasks.map((t) => {
       const multiAssignees =
         Array.isArray(t.assignees) && t.assignees.length > 0
@@ -58,6 +71,7 @@ export class TasksService {
                 },
               ]
             : [];
+      const totalLoggedSeconds = loggedSecondsMap.get(t.id) ?? 0;
 
       return {
         ...t,
@@ -74,6 +88,8 @@ export class TasksService {
         updated_at: t.updatedAt,
         category: t.category ?? null,
         assignees: multiAssignees,
+        totalLoggedSeconds,
+        total_logged_seconds: totalLoggedSeconds,
       };
     });
 
@@ -196,24 +212,95 @@ export class TasksService {
     if (!existing) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(existing.projectId, actor);
 
-    return this.prisma.task.update({
+    const storyId = dto.storyId !== undefined ? dto.storyId : dto.story_id;
+    const blockerReason =
+      dto.blockerReason !== undefined ? dto.blockerReason : dto.blocker_reason;
+    const dueDateRaw = dto.dueDate !== undefined ? dto.dueDate : dto.due_date;
+    const assigneeId =
+      dto.assigneeId !== undefined ? dto.assigneeId : dto.assignee_id;
+    const assigneeType =
+      dto.assigneeType !== undefined ? dto.assigneeType : dto.assignee_type;
+    const assigneeName =
+      dto.assigneeName !== undefined ? dto.assigneeName : dto.assignee_name;
+    const assigneeEmail =
+      dto.assigneeEmail !== undefined ? dto.assigneeEmail : dto.assignee_email;
+
+    const data: Prisma.TaskUpdateInput = {
+      title: dto.title,
+      description: dto.description,
+      status: dto.status,
+      blockerReason,
+      priority: dto.priority,
+      category: dto.category,
+      story:
+        storyId === undefined
+          ? undefined
+          : storyId
+            ? { connect: { id: storyId } }
+            : { disconnect: true },
+      dueDate:
+        dueDateRaw === undefined
+          ? undefined
+          : dueDateRaw
+            ? new Date(dueDateRaw)
+            : null,
+    };
+
+    if (Array.isArray(dto.assignees)) {
+      const primary = dto.assignees[0] as
+        | { id?: string; type?: string; name?: string; email?: string | null }
+        | undefined;
+      data.assignees = dto.assignees as Prisma.InputJsonValue;
+      data.assigneeId = primary?.id ?? null;
+      data.assigneeType = primary?.type ?? null;
+      data.assigneeName = primary?.name ?? null;
+      data.assigneeEmail = primary?.email ?? null;
+    } else if (assigneeId !== undefined) {
+      const normalizedId = assigneeId || null;
+      const normalizedType = normalizedId ? (assigneeType ?? null) : null;
+      const normalizedName = normalizedId ? (assigneeName ?? null) : null;
+      const normalizedEmail = normalizedId ? (assigneeEmail ?? null) : null;
+      data.assigneeId = normalizedId;
+      data.assigneeType = normalizedType;
+      data.assigneeName = normalizedName;
+      data.assigneeEmail = normalizedEmail;
+      data.assignees = (normalizedId
+        ? [
+            {
+              id: normalizedId,
+              name: normalizedName ?? 'Assignee',
+              type: normalizedType ?? 'freelancer',
+              email: normalizedEmail,
+            },
+          ]
+        : []) as Prisma.InputJsonValue;
+    } else {
+      if (assigneeType !== undefined) data.assigneeType = assigneeType || null;
+      if (assigneeName !== undefined) data.assigneeName = assigneeName || null;
+      if (assigneeEmail !== undefined) data.assigneeEmail = assigneeEmail || null;
+    }
+
+    const updated = await this.prisma.task.update({
       where: { id },
-      data: {
-        title: dto.title,
-        description: dto.description,
-        status: dto.status,
-        blockerReason: dto.blockerReason,
-        priority: dto.priority,
-        category: dto.category,
-        dueDate:
-          dto.dueDate === null
-            ? null
-            : dto.dueDate
-              ? new Date(dto.dueDate)
-              : undefined,
-        assignees: dto.assignees as Prisma.InputJsonValue | undefined,
-      },
+      data,
     });
+
+    const normalized = {
+      ...updated,
+      project_id: updated.projectId,
+      story_id: updated.storyId,
+      due_date: updated.dueDate,
+      assignee_id: updated.assigneeId,
+      assignee_type: updated.assigneeType,
+      assignee_name: updated.assigneeName,
+      assignee_email: updated.assigneeEmail,
+      created_by_id: updated.createdById,
+      created_by_type: updated.createdByType,
+      created_by_name: updated.createdByName,
+      created_at: updated.createdAt,
+      updated_at: updated.updatedAt,
+    };
+    return { ...normalized, task: normalized };
   }
 
   async remove(id: string, actor: AuthActor) {

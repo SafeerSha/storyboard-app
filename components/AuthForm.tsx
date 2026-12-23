@@ -96,59 +96,39 @@ export function AuthForm() {
   return (
     <div className="w-full max-w-md">
       {/* Brand lockup */}
-      <div className="mb-8 sm:mb-10 flex flex-col items-center text-center gap-3">
-        <StoryBoardLogo size="lg" variant="icon" />
+      <div className="mb-8 sm:mb-9 flex flex-col items-center text-center gap-3.5">
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-[#F97316]/30 bg-[#F97316]/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#FB923C]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] shadow-[0_0_8px_#F97316]" />
+          Requirements to Delivery
+        </div>
 
-        <div className="flex flex-col items-center gap-1.5">
-          <span
-            style={{
-              fontSize: "24px",
-              fontWeight: 700,
-              letterSpacing: "-0.04em",
-              lineHeight: 1,
-              color: "#F4F4F5",
-            }}
-          >
-            REQ<span style={{ color: "#CCA038" }}>ly</span>
-          </span>
-
-          {/* Thin gold divider */}
-          <span
-            style={{
-              display: "block",
-              width: "28px",
-              height: "1px",
-              background:
-                "linear-gradient(90deg, transparent, rgba(204,160,56,0.5), transparent)",
-            }}
-          />
-
-          <span
-            style={{
-              fontSize: "10px",
-              fontWeight: 700,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: "#A1A1AA",
-            }}
-          >
-            From <span style={{ color: "#CCA038" }}>requirements</span> to <span style={{ color: "#CCA038" }}>delivery</span>
+        <div className="flex items-center gap-3">
+          <StoryBoardLogo size="lg" variant="icon" />
+          <span className="text-3xl font-bold tracking-tight text-white">
+            REQ
+            <span className="bg-gradient-to-r from-[#FB923C] to-[#EA580C] bg-clip-text text-transparent">
+              ly
+            </span>
           </span>
         </div>
+
+        <p className="max-w-xs text-xs text-[#A8A29E]">
+          Sign in to manage projects, stories, team reviews, and client approvals.
+        </p>
       </div>
 
       <form
         onSubmit={submit}
-        className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white/90 backdrop-blur-[20px] p-6 sm:p-8 shadow-[0_20px_60px_rgba(15,23,42,0.08)] space-y-4"
+        className="rounded-2xl border border-[#26211D] bg-[#12100E]/90 backdrop-blur-xl p-6 sm:p-8 shadow-[0_24px_70px_rgba(0,0,0,0.65)] space-y-4"
       >
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#A8A29E] mb-1.5">
             Login ID
           </label>
           <div className="relative">
             <UserCircle
               size={15}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A8A29E]"
             />
             <input
               type="text"
@@ -160,21 +140,21 @@ export function AuthForm() {
               spellCheck="false"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="Login Id"
-              className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white/85 pl-10 pr-3.5 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] disabled:opacity-60 disabled:cursor-not-allowed"
+              placeholder="Email or Login ID"
+              className="h-11 w-full rounded-xl border border-[#26211D] bg-[#080706] pl-10 pr-3.5 text-sm text-white placeholder-[#78716C] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/25 disabled:opacity-60 disabled:cursor-not-allowed"
             />
           </div>
         </div>
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#A8A29E]">
               Password
             </label>
             <button
               type="button"
               onClick={() => setShowForgotPassword(true)}
-              className="text-xs font-medium text-[#CCA038] hover:underline transition"
+              className="text-xs font-medium text-[#FB923C] hover:text-[#F97316] hover:underline transition"
             >
               Forgot password?
             </button>
@@ -191,7 +171,7 @@ export function AuthForm() {
         </div>
 
         {error && (
-          <div className="rounded-xl bg-rose-50/80 border border-rose-200/80 p-3 text-xs text-[#E11D48]">
+          <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-300">
             {error}
           </div>
         )}

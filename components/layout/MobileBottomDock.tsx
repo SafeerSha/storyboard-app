@@ -56,7 +56,7 @@ export function MobileBottomDock({
     <div className={`fixed bottom-4 inset-x-0 z-[45] flex justify-center pointer-events-none px-3 sm:px-4 ${className} pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-bottom-3 duration-250`}>
       <nav
         aria-label="Quick mobile navigation"
-        className="pointer-events-auto flex items-center justify-center h-[52px] sm:h-[54px] w-fit max-w-full sm:max-w-md mx-auto rounded-full border border-zinc-800 bg-[#141417]/95 backdrop-blur-2xl px-2.5 sm:px-4 py-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] gap-1 sm:gap-1.5 transition-all duration-200"
+        className="pointer-events-auto flex items-center justify-center h-[52px] sm:h-[54px] w-fit max-w-full sm:max-w-md mx-auto rounded-full border border-zinc-800 bg-[#12100E]/95 backdrop-blur-2xl px-2.5 sm:px-4 py-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] gap-1 sm:gap-1.5 transition-all duration-200"
         style={{
           WebkitBackdropFilter: "blur(28px) saturate(180%)",
           backdropFilter: "blur(28px) saturate(180%)",
@@ -73,14 +73,14 @@ export function MobileBottomDock({
               aria-current={item.isActive ? "page" : undefined}
               className={`relative flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer whitespace-nowrap ${
                 item.isActive
-                  ? "bg-[#CCA038]/18 border border-[#CCA038]/55 text-[#CCA038] shadow-[0_2px_8px_rgba(204,160,56,0.18)] backdrop-blur-md"
+                  ? "bg-[#F97316]/18 border border-[#F97316]/55 text-[#F97316] shadow-[0_2px_8px_rgba(249,115,22,0.18)] backdrop-blur-md"
                   : "text-zinc-400 hover:bg-white/8 hover:text-zinc-100 border border-transparent"
               }`}
             >
               <div className="relative">
                 <Icon
                   size={15}
-                  className={item.isActive ? "text-[#CCA038]" : "text-zinc-400"}
+                  className={item.isActive ? "text-[#F97316]" : "text-zinc-400"}
                 />
                 {item.badge && (
                   <span className="absolute -top-1.5 -right-2 flex items-center justify-center">
@@ -112,19 +112,19 @@ export function MobileBottomDock({
           aria-label="Open full menu"
           className={`relative flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all duration-150 active:scale-95 cursor-pointer whitespace-nowrap ${
             menuIsActive
-              ? "bg-gradient-to-b from-white/95 to-[#F9F4EB]/90 border border-[#CCA038]/50 text-[#785312] shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_2px_8px_rgba(120,80,15,0.12)] backdrop-blur-md"
+              ? "bg-gradient-to-b from-white/95 to-[#F9F4EB]/90 border border-[#F97316]/50 text-[#C2410C] shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_2px_8px_rgba(120,80,15,0.12)] backdrop-blur-md"
               : "text-zinc-700 hover:bg-white/30 hover:text-zinc-950 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.7)] border border-transparent"
           }`}
         >
           <MoreHorizontal
             size={17}
-            className={menuIsActive ? "text-[#785312]" : "text-zinc-600"}
+            className={menuIsActive ? "text-[#C2410C]" : "text-zinc-600"}
           />
           <span className="sm:hidden">Menu</span>
           <span className="hidden sm:inline">Menu</span>
           {menuIsActive && (
             <span
-              className="h-1.5 w-1.5 rounded-full bg-[#CCA038]"
+              className="h-1.5 w-1.5 rounded-full bg-[#F97316]"
               aria-hidden="true"
             />
           )}

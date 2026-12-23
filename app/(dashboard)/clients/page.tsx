@@ -366,7 +366,7 @@ export default function ClientsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search clients by name or PIN..."
-              className="h-9 w-full rounded-xl border border-[#E2E8F0] bg-white/90 pl-9 pr-3.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] outline-none transition focus:bg-white focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] shadow-xs"
+              className="h-9 w-full rounded-xl border border-[#E2E8F0] bg-white/90 pl-9 pr-3.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] outline-none transition focus:bg-white focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] shadow-xs"
             />
           </div>
 
@@ -374,7 +374,7 @@ export default function ClientsPage() {
             <select
               value={projectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
-              className="h-9 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer shadow-xs"
+              className="h-9 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer shadow-xs"
             >
               <option value="all">All Projects</option>
               {projects.map((p) => (
@@ -445,7 +445,7 @@ export default function ClientsPage() {
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 hover:bg-white/60 transition first:rounded-t-2xl last:rounded-b-2xl"
                 >
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] border border-[rgba(204,160,56,0.15)] text-xs font-semibold text-[#785312]">
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-xs font-semibold text-[#C2410C]">
                       {initials}
                     </div>
 
@@ -480,8 +480,8 @@ export default function ClientsPage() {
                           <>
                             <span className="text-[#E2E8F0]">•</span>
                             <span className="flex items-center gap-1 text-[#4D4959]">
-                              <Mail size={12} className="text-[#785312]" />
-                              <a href={`mailto:${client.email}`} className="hover:text-[#785312] hover:underline">
+                              <Mail size={12} className="text-[#C2410C]" />
+                              <a href={`mailto:${client.email}`} className="hover:text-[#C2410C] hover:underline">
                                 {client.email}
                               </a>
                             </span>
@@ -493,7 +493,7 @@ export default function ClientsPage() {
                           <button
                             type="button"
                             onClick={() => handleCopyLoginId(client.login_id)}
-                            className="font-mono text-xs font-semibold text-[#785312] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            className="font-mono text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1 cursor-pointer"
                             title="Click to copy login PIN"
                           >
                             {client.login_id}
@@ -598,7 +598,7 @@ export default function ClientsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Sarah Jenkins"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
           </div>
 
@@ -611,7 +611,7 @@ export default function ClientsPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="e.g. sarah@company.com"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
           </div>
 
@@ -623,7 +623,7 @@ export default function ClientsPage() {
               required
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -642,7 +642,7 @@ export default function ClientsPage() {
                 <button
                   type="button"
                   onClick={() => setLoginId(generateRandomPin())}
-                  className="text-xs text-[#785312] hover:underline"
+                  className="text-xs text-[#C2410C] hover:underline"
                 >
                   Regenerate
                 </button>
@@ -654,7 +654,7 @@ export default function ClientsPage() {
                 value={loginId}
                 onChange={(e) => setLoginId(e.target.value.replace(/\D/g, ""))}
                 placeholder="6-digit PIN"
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
               />
             </div>
 
@@ -666,7 +666,7 @@ export default function ClientsPage() {
                 <button
                   type="button"
                   onClick={() => setPassword(generateRandomPassword())}
-                  className="text-xs text-[#785312] hover:underline"
+                  className="text-xs text-[#C2410C] hover:underline"
                 >
                   Regenerate
                 </button>
@@ -677,7 +677,7 @@ export default function ClientsPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password"
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
               />
             </div>
           </div>
@@ -727,7 +727,7 @@ export default function ClientsPage() {
               required
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
           </div>
 
@@ -740,7 +740,7 @@ export default function ClientsPage() {
               value={editEmail}
               onChange={(e) => setEditEmail(e.target.value)}
               placeholder="e.g. sarah@company.com"
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
           </div>
 
@@ -751,7 +751,7 @@ export default function ClientsPage() {
             <select
               value={editProjectId}
               onChange={(e) => setEditProjectId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -771,7 +771,7 @@ export default function ClientsPage() {
               maxLength={6}
               value={editLoginId}
               onChange={(e) => setEditLoginId(e.target.value.replace(/\D/g, ""))}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)]"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm font-mono text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)]"
             />
           </div>
 
@@ -782,7 +782,7 @@ export default function ClientsPage() {
             <select
               value={editStatus}
               onChange={(e) => setEditStatus(e.target.value)}
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.14)] cursor-pointer"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
             >
               <option value="active">Active</option>
               <option value="disabled">Disabled</option>

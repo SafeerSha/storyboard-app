@@ -227,7 +227,7 @@ export default function InboxItemDetailPage({
     return (
       <div className="min-h-[70vh] flex items-center justify-center">
         <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500">
-          <Loader2 size={16} className="animate-spin text-[#CCA038]" />
+          <Loader2 size={16} className="animate-spin text-[#F97316]" />
           <span>Loading idea workspace...</span>
         </div>
       </div>
@@ -362,7 +362,7 @@ export default function InboxItemDetailPage({
                 <button
                   type="button"
                   onClick={() => setAddPeopleOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-700 bg-[#141417] px-2.5 py-1 text-xs font-semibold text-[#E8C97E] hover:bg-[#CCA038]/15 hover:border-[#CCA038]/40 transition"
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-zinc-700 bg-[#12100E] px-2.5 py-1 text-xs font-semibold text-[#FB923C] hover:bg-[#F97316]/15 hover:border-[#F97316]/40 transition"
                 >
                   <Plus size={12} />
                   <span>Add</span>
@@ -405,7 +405,7 @@ export default function InboxItemDetailPage({
                 <span
                   className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                     activeTab === "insights"
-                      ? "bg-[#CCA038] text-white"
+                      ? "bg-[#F97316] text-white"
                       : "bg-slate-200 text-slate-700"
                   }`}
                 >
@@ -695,7 +695,7 @@ export default function InboxItemDetailPage({
                           href={link.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs font-medium text-[#E8C97E] hover:underline truncate"
+                          className="text-xs font-medium text-[#FB923C] hover:underline truncate"
                         >
                           {link.title}
                         </a>

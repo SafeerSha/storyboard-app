@@ -254,7 +254,7 @@ export function ConvertNoteModal({
 
         {/* Modal Header */}
         <div className="flex items-start gap-3.5 mb-5 shrink-0">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(204,160,56,0.12)] text-[#785312] border border-[rgba(204,160,56,0.22)]">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(249,115,22,0.12)] text-[#C2410C] border border-[rgba(249,115,22,0.22)]">
             <Sparkles size={20} />
           </div>
           <div>
@@ -302,8 +302,8 @@ export function ConvertNoteModal({
                     onClick={() => setMode("new_epic_and_stories")}
                     className={`p-3 rounded-xl border text-left transition flex flex-col justify-between gap-2 cursor-pointer ${
                       mode === "new_epic_and_stories"
-                        ? "border-[#CCA038] bg-[rgba(204,160,56,0.06)] ring-1 ring-[#CCA038]"
-                        : "border-[rgba(15,23,42,0.10)] bg-white hover:border-[rgba(204,160,56,0.3)]"
+                        ? "border-[#F97316] bg-[rgba(249,115,22,0.06)] ring-1 ring-[#F97316]"
+                        : "border-[rgba(15,23,42,0.10)] bg-white hover:border-[rgba(249,115,22,0.3)]"
                     }`}
                   >
                     <div>
@@ -314,7 +314,7 @@ export function ConvertNoteModal({
                         Synthesizes an overarching theme and multiple feature stories.
                       </span>
                     </div>
-                    <span className="text-[10px] font-bold text-[#785312] uppercase tracking-wider">
+                    <span className="text-[10px] font-bold text-[#C2410C] uppercase tracking-wider">
                       Recommended
                     </span>
                   </button>
@@ -327,8 +327,8 @@ export function ConvertNoteModal({
                       epics.length === 0 ? "opacity-50 cursor-not-allowed" : ""
                     } ${
                       mode === "existing_epic_stories"
-                        ? "border-[#CCA038] bg-[rgba(204,160,56,0.06)] ring-1 ring-[#CCA038]"
-                        : "border-[rgba(15,23,42,0.10)] bg-white hover:border-[rgba(204,160,56,0.3)]"
+                        ? "border-[#F97316] bg-[rgba(249,115,22,0.06)] ring-1 ring-[#F97316]"
+                        : "border-[rgba(15,23,42,0.10)] bg-white hover:border-[rgba(249,115,22,0.3)]"
                     }`}
                   >
                     <div>
@@ -349,8 +349,8 @@ export function ConvertNoteModal({
                     onClick={() => setMode("epic_only")}
                     className={`p-3 rounded-xl border text-left transition flex flex-col justify-between gap-2 cursor-pointer ${
                       mode === "epic_only"
-                        ? "border-[#CCA038] bg-[rgba(204,160,56,0.06)] ring-1 ring-[#CCA038]"
-                        : "border-[rgba(15,23,42,0.10)] bg-white hover:border-[rgba(204,160,56,0.3)]"
+                        ? "border-[#F97316] bg-[rgba(249,115,22,0.06)] ring-1 ring-[#F97316]"
+                        : "border-[rgba(15,23,42,0.10)] bg-white hover:border-[rgba(249,115,22,0.3)]"
                     }`}
                   >
                     <div>
@@ -374,7 +374,7 @@ export function ConvertNoteModal({
                   <select
                     value={selectedEpicId}
                     onChange={(e) => setSelectedEpicId(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] px-3 text-xs font-medium text-[#0F172A] outline-none focus:border-[#CCA038] focus:bg-white"
+                    className="w-full h-10 rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] px-3 text-xs font-medium text-[#0F172A] outline-none focus:border-[#F97316] focus:bg-white"
                   >
                     {epics.map((e) => (
                       <option key={e.id} value={e.id}>
@@ -387,8 +387,8 @@ export function ConvertNoteModal({
 
               {loading ? (
                 /* AI Loading steps */
-                <div className="rounded-xl border border-[rgba(204,160,56,0.2)] bg-[rgba(204,160,56,0.04)] p-5 text-center space-y-3">
-                  <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-white text-[#785312] shadow-sm border border-[rgba(204,160,56,0.2)] animate-pulse">
+                <div className="rounded-xl border border-[rgba(249,115,22,0.2)] bg-[rgba(249,115,22,0.04)] p-5 text-center space-y-3">
+                  <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-white text-[#C2410C] shadow-sm border border-[rgba(249,115,22,0.2)] animate-pulse">
                     <Sparkles size={18} />
                   </div>
                   <div>
@@ -401,7 +401,7 @@ export function ConvertNoteModal({
                   </div>
                   <div className="w-full max-w-xs mx-auto h-1.5 bg-[rgba(15,23,42,0.08)] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#CCA038] transition-all duration-500"
+                      className="h-full bg-[#F97316] transition-all duration-500"
                       style={{ width: `${((generationStep + 1) / steps.length) * 100}%` }}
                     />
                   </div>
@@ -435,7 +435,7 @@ export function ConvertNoteModal({
                 <button
                   type="button"
                   onClick={() => setHasPreview(false)}
-                  className="text-xs font-medium text-[#785312] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-medium text-[#C2410C] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw size={11} /> Change settings
                 </button>
@@ -445,7 +445,7 @@ export function ConvertNoteModal({
               {mode !== "existing_epic_stories" && (
                 <div className="rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] p-4 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A]">
-                    <Layers size={14} className="text-[#CCA038]" />
+                    <Layers size={14} className="text-[#F97316]" />
                     <span>Proposed Epic</span>
                   </div>
                   <div>
@@ -458,7 +458,7 @@ export function ConvertNoteModal({
                       onChange={(e) =>
                         setPreviewEpic((prev) => ({ ...prev, name: e.target.value }))
                       }
-                      className="w-full h-9 rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-3 text-xs font-semibold text-[#0F172A] outline-none focus:border-[#CCA038]"
+                      className="w-full h-9 rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-3 text-xs font-semibold text-[#0F172A] outline-none focus:border-[#F97316]"
                     />
                   </div>
                   <div>
@@ -471,7 +471,7 @@ export function ConvertNoteModal({
                       onChange={(e) =>
                         setPreviewEpic((prev) => ({ ...prev, description: e.target.value }))
                       }
-                      className="w-full rounded-lg border border-[rgba(15,23,42,0.12)] bg-white p-2.5 text-xs text-[#0F172A] outline-none focus:border-[#CCA038] resize-none"
+                      className="w-full rounded-lg border border-[rgba(15,23,42,0.12)] bg-white p-2.5 text-xs text-[#0F172A] outline-none focus:border-[#F97316] resize-none"
                     />
                   </div>
                 </div>
@@ -479,9 +479,9 @@ export function ConvertNoteModal({
 
               {/* Non-story meeting action items (if detected) */}
               {meetingActionItems.length > 0 && (
-                <div className="rounded-xl border border-[rgba(204,160,56,0.22)] bg-[rgba(204,160,56,0.05)] p-3 space-y-2">
+                <div className="rounded-xl border border-[rgba(249,115,22,0.22)] bg-[rgba(249,115,22,0.05)] p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-[#785312] flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[#C2410C] flex items-center gap-1.5">
                       <FileText size={12} /> Meeting Action Items & Follow-ups ({meetingActionItems.length})
                     </span>
                     <button
@@ -494,7 +494,7 @@ export function ConvertNoteModal({
                         setTimeout(() => setCopiedActionItems(false), 2000);
                         toast.success("Action items copied to clipboard");
                       }}
-                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#785312] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C2410C] hover:underline cursor-pointer"
                     >
                       {copiedActionItems ? (
                         <Check size={11} className="text-emerald-600" />
@@ -507,7 +507,7 @@ export function ConvertNoteModal({
                   <ul className="space-y-1">
                     {meetingActionItems.map((item, i) => (
                       <li key={i} className="text-[11px] text-[#334155] flex items-start gap-1.5">
-                        <span className="text-[#785312] font-bold">•</span>
+                        <span className="text-[#C2410C] font-bold">•</span>
                         <span>{item}</span>
                       </li>
                     ))}
@@ -583,7 +583,7 @@ export function ConvertNoteModal({
                           prev.map((s) => ({ ...s, enabled: !allSelected }))
                         );
                       }}
-                      className="text-[11px] font-medium text-[#785312] hover:underline"
+                      className="text-[11px] font-medium text-[#C2410C] hover:underline"
                     >
                       {previewStories.every((s) => s.enabled) ? "Deselect all" : "Select all"}
                     </button>
@@ -619,7 +619,7 @@ export function ConvertNoteModal({
                                     )
                                   );
                                 }}
-                                className="mt-1 h-4 w-4 rounded border-slate-300 text-[#CCA038] focus:ring-[#CCA038] cursor-pointer"
+                                className="mt-1 h-4 w-4 rounded border-slate-300 text-[#F97316] focus:ring-[#F97316] cursor-pointer"
                               />
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-1.5 mb-1 flex-wrap">
@@ -659,7 +659,7 @@ export function ConvertNoteModal({
                                       )
                                     );
                                   }}
-                                  className="w-full text-xs font-semibold text-[#0F172A] bg-transparent outline-none focus:bg-white focus:ring-1 focus:ring-[#CCA038] rounded px-1.5 py-0.5 border border-transparent focus:border-[rgba(15,23,42,0.12)]"
+                                  className="w-full text-xs font-semibold text-[#0F172A] bg-transparent outline-none focus:bg-white focus:ring-1 focus:ring-[#F97316] rounded px-1.5 py-0.5 border border-transparent focus:border-[rgba(15,23,42,0.12)]"
                                 />
                                 {story.description && (
                                   <p className="text-[11px] text-[#334155] mt-0.5 px-1.5 whitespace-pre-line">
@@ -671,7 +671,7 @@ export function ConvertNoteModal({
                               <button
                                 type="button"
                                 onClick={() => setPromptStory(story)}
-                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#785312] bg-[rgba(204,160,56,0.08)] hover:bg-[rgba(204,160,56,0.16)] px-2 py-1 rounded-lg border border-[rgba(204,160,56,0.18)] transition shrink-0 cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C2410C] bg-[rgba(249,115,22,0.08)] hover:bg-[rgba(249,115,22,0.16)] px-2 py-1 rounded-lg border border-[rgba(249,115,22,0.18)] transition shrink-0 cursor-pointer"
                                 title="Convert to AI Agent Prompt"
                               >
                                 <Bot size={12} />
@@ -722,7 +722,7 @@ export function ConvertNoteModal({
                                   <button
                                     type="button"
                                     onClick={() => setPromptStory(story)}
-                                    className="inline-flex items-center gap-1 font-semibold text-[#785312] hover:text-[#CCA038] cursor-pointer"
+                                    className="inline-flex items-center gap-1 font-semibold text-[#C2410C] hover:text-[#F97316] cursor-pointer"
                                   >
                                     <Bot size={12} />
                                     <span>Get AI Agent Prompt &rarr;</span>

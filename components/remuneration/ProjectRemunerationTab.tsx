@@ -200,7 +200,7 @@ export function ProjectRemunerationTab({
   if (loading) {
     return (
       <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white/70 p-12 text-center shadow-sm backdrop-blur-md">
-        <Loader2 size={32} className="animate-spin text-[#CCA038] mx-auto mb-3" />
+        <Loader2 size={32} className="animate-spin text-[#F97316] mx-auto mb-3" />
         <p className="text-sm font-semibold text-[#0F172A]">Loading Financial & Remuneration Ledger…</p>
         <p className="text-xs text-[#64748B] mt-1">Retrieving planned milestones, payment records, team splits, and notification logs</p>
       </div>
@@ -213,8 +213,8 @@ export function ProjectRemunerationTab({
   if (!rem) {
     return (
       <div className="space-y-6">
-        <div className="rounded-2xl border border-dashed border-[rgba(204,160,56,0.30)] bg-white/80 p-8 sm:p-12 text-center shadow-sm backdrop-blur-md">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[rgba(204,160,56,0.12)] text-[#785312] shadow-sm mb-4">
+        <div className="rounded-2xl border border-dashed border-[rgba(249,115,22,0.30)] bg-white/80 p-8 sm:p-12 text-center shadow-sm backdrop-blur-md">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[rgba(249,115,22,0.12)] text-[#C2410C] shadow-sm mb-4">
             <BadgeDollarSign size={28} />
           </div>
           <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[#0F172A]">
@@ -284,7 +284,7 @@ export function ProjectRemunerationTab({
       {/* ── Top Header & Actions Toolbar ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/70 backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-[rgba(15,23,42,0.08)] shadow-2xs">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-[rgba(204,160,56,0.12)] flex items-center justify-center text-[#785312] shrink-0">
+          <div className="h-10 w-10 rounded-xl bg-[rgba(249,115,22,0.12)] flex items-center justify-center text-[#C2410C] shrink-0">
             <Receipt size={20} />
           </div>
           <div>
@@ -309,7 +309,7 @@ export function ProjectRemunerationTab({
             title="Configure client emails and team member notifications"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white text-xs font-semibold text-[#0F172A] hover:bg-zinc-50 transition cursor-pointer"
           >
-            <Bell size={13} className="text-[#785312]" />
+            <Bell size={13} className="text-[#C2410C]" />
             <span>Notification Settings</span>
           </button>
 
@@ -318,7 +318,7 @@ export function ProjectRemunerationTab({
             variant="secondary"
             size="sm"
             className="rounded-xl px-3 py-1.5 text-xs font-semibold"
-            leftIcon={<Users size={13} className="text-[#785312]" />}
+            leftIcon={<Users size={13} className="text-[#C2410C]" />}
             onClick={() => setSplitsModalOpen(true)}
           >
             Team Splits
@@ -360,7 +360,7 @@ export function ProjectRemunerationTab({
             className="grid h-8 w-8 place-items-center rounded-xl border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:text-[#0F172A] hover:bg-zinc-50 transition cursor-pointer"
             title="Refresh transactions"
           >
-            <RefreshCcw size={13} className={refreshing ? "animate-spin text-[#CCA038]" : ""} />
+            <RefreshCcw size={13} className={refreshing ? "animate-spin text-[#F97316]" : ""} />
           </button>
         </div>
       </div>
@@ -403,7 +403,7 @@ export function ProjectRemunerationTab({
         <div className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-white/90 p-3.5 shadow-2xs relative group">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Agreed Remuneration</span>
-            <div className="h-5 w-5 rounded-md bg-[rgba(204,160,56,0.10)] flex items-center justify-center text-[#785312]">
+            <div className="h-5 w-5 rounded-md bg-[rgba(249,115,22,0.10)] flex items-center justify-center text-[#C2410C]">
               <BadgeDollarSign size={13} />
             </div>
           </div>
@@ -411,11 +411,11 @@ export function ProjectRemunerationTab({
             {formatCurrency(totalAgreed, rem.currency)}
           </p>
           <div className="mt-1 flex items-center justify-between text-[10px] text-[#334155]">
-            <span>Status: <strong className="capitalize text-[#785312]">{rem.agreement_status || "Active"}</strong></span>
+            <span>Status: <strong className="capitalize text-[#C2410C]">{rem.agreement_status || "Active"}</strong></span>
             <button
               type="button"
               onClick={() => setEditAgreementModalOpen(true)}
-              className="text-[#785312] hover:underline flex items-center gap-0.5 font-medium cursor-pointer"
+              className="text-[#C2410C] hover:underline flex items-center gap-0.5 font-medium cursor-pointer"
             >
               <Edit3 size={10} /> Edit
             </button>
@@ -508,13 +508,13 @@ export function ProjectRemunerationTab({
       <div className="rounded-xl border border-[rgba(15,23,42,0.08)] bg-white/90 p-4 shadow-2xs space-y-2">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-[#0F172A]">Project Collection & Settlement</span>
-          <span className="font-bold text-[#785312]">
+          <span className="font-bold text-[#C2410C]">
             {formatCurrency(totalPaid, rem.currency)} of {formatCurrency(totalAgreed, rem.currency)} ({progressPct}%)
           </span>
         </div>
         <div className="relative h-2.5 w-full rounded-full bg-[rgba(15,23,42,0.08)] overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-[#CCA038] to-emerald-500 rounded-full transition-all duration-500 ease-out"
+            className="h-full bg-gradient-to-r from-[#F97316] to-emerald-500 rounded-full transition-all duration-500 ease-out"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -566,7 +566,7 @@ export function ProjectRemunerationTab({
           onClick={() => setActiveTab("milestones")}
           className={`pb-2.5 px-3 text-xs font-bold transition flex items-center gap-1.5 border-b-2 cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === "milestones"
-              ? "border-[#CCA038] text-[#785312]"
+              ? "border-[#F97316] text-[#C2410C]"
               : "border-transparent text-[#334155] hover:text-[#0F172A]"
           }`}
         >
@@ -579,7 +579,7 @@ export function ProjectRemunerationTab({
           onClick={() => setActiveTab("payments")}
           className={`pb-2.5 px-3 text-xs font-bold transition flex items-center gap-1.5 border-b-2 cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === "payments"
-              ? "border-[#CCA038] text-[#785312]"
+              ? "border-[#F97316] text-[#C2410C]"
               : "border-transparent text-[#334155] hover:text-[#0F172A]"
           }`}
         >
@@ -592,7 +592,7 @@ export function ProjectRemunerationTab({
           onClick={() => setActiveTab("splits")}
           className={`pb-2.5 px-3 text-xs font-bold transition flex items-center gap-1.5 border-b-2 cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === "splits"
-              ? "border-[#CCA038] text-[#785312]"
+              ? "border-[#F97316] text-[#C2410C]"
               : "border-transparent text-[#334155] hover:text-[#0F172A]"
           }`}
         >
@@ -605,7 +605,7 @@ export function ProjectRemunerationTab({
           onClick={() => setActiveTab("notifications")}
           className={`pb-2.5 px-3 text-xs font-bold transition flex items-center gap-1.5 border-b-2 cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === "notifications"
-              ? "border-[#CCA038] text-[#785312]"
+              ? "border-[#F97316] text-[#C2410C]"
               : "border-transparent text-[#334155] hover:text-[#0F172A]"
           }`}
         >
@@ -636,7 +636,7 @@ export function ProjectRemunerationTab({
                     onClick={() => setInstallmentFilter(filter)}
                     className={`px-2.5 py-1 capitalize transition ${
                       installmentFilter === filter
-                        ? "bg-[#CCA038] text-white"
+                        ? "bg-[#F97316] text-white"
                         : "text-[#334155] hover:bg-zinc-50"
                     }`}
                   >
@@ -687,7 +687,7 @@ export function ProjectRemunerationTab({
                               ? "bg-emerald-100 text-emerald-800"
                               : isPastDue
                               ? "bg-rose-100 text-rose-800"
-                              : "bg-[rgba(204,160,56,0.12)] text-[#785312]"
+                              : "bg-[rgba(249,115,22,0.12)] text-[#C2410C]"
                           }`}
                         >
                           #{inst.installment_number}
@@ -799,7 +799,7 @@ export function ProjectRemunerationTab({
                             href={`/api/remunerations/${rem.id}/installments/${inst.id}/proof?proofId=${p.id}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#785312] bg-white px-2 py-0.5 rounded-md border border-[rgba(204,160,56,0.20)] hover:bg-[#FAF5EC] transition"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] bg-white px-2 py-0.5 rounded-md border border-[rgba(249,115,22,0.20)] hover:bg-[#FAF5EC] transition"
                           >
                             <Paperclip size={10} />
                             <span className="truncate max-w-[120px]">{p.file_name}</span>
@@ -897,7 +897,7 @@ export function ProjectRemunerationTab({
 
                       <div className="text-right text-xs">
                         <span className="text-[10px] uppercase font-bold text-[#64748B] block">Team Allocation</span>
-                        <span className="font-bold text-[#785312]">
+                        <span className="font-bold text-[#C2410C]">
                           {formatCurrency(splitTotal, rem.currency)} / {formatCurrency(pm.amount, rem.currency)}
                         </span>
                       </div>
@@ -907,7 +907,7 @@ export function ProjectRemunerationTab({
                     <div className="bg-[#F8F9FB] rounded-lg p-3 space-y-2 border border-[rgba(15,23,42,0.06)]">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-bold text-[#0F172A] flex items-center gap-1.5">
-                          <Users size={12} className="text-[#785312]" /> Team Distribution for this Payment
+                          <Users size={12} className="text-[#C2410C]" /> Team Distribution for this Payment
                         </span>
                         <span className="text-[11px] text-[#334155]">
                           Remaining Undistributed: <strong className="text-[#0F172A]">{formatCurrency(remainingMargin, rem.currency)}</strong>
@@ -930,7 +930,7 @@ export function ProjectRemunerationTab({
                                 <p className="text-[10px] text-[#64748B]">{s.role || "Collaborator"}</p>
                               </div>
                               <div className="text-right">
-                                <p className="font-extrabold text-[#785312]">{formatCurrency(s.amount, rem.currency)}</p>
+                                <p className="font-extrabold text-[#C2410C]">{formatCurrency(s.amount, rem.currency)}</p>
                                 {s.percentage && <p className="text-[10px] text-[#334155]">{s.percentage}%</p>}
                               </div>
                             </div>
@@ -953,7 +953,7 @@ export function ProjectRemunerationTab({
         <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white/95 p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[rgba(15,23,42,0.08)] pb-3">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-xl bg-[rgba(204,160,56,0.12)] flex items-center justify-center text-[#785312]">
+              <div className="h-8 w-8 rounded-xl bg-[rgba(249,115,22,0.12)] flex items-center justify-center text-[#C2410C]">
                 <Users size={16} />
               </div>
               <div>
@@ -1039,7 +1039,7 @@ export function ProjectRemunerationTab({
                           <p className="text-xs font-extrabold text-[#0F172A]">
                             {formatCurrency(s.amount, rem.currency)}
                           </p>
-                          <span className="rounded-md bg-white border border-[rgba(15,23,42,0.10)] px-1.5 py-0.2 text-[10px] font-bold text-[#785312]">
+                          <span className="rounded-md bg-white border border-[rgba(15,23,42,0.10)] px-1.5 py-0.2 text-[10px] font-bold text-[#C2410C]">
                             {s.percentage !== null && s.percentage !== undefined ? `${s.percentage}%` : ""}
                           </span>
                         </div>
@@ -1073,7 +1073,7 @@ export function ProjectRemunerationTab({
           <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white/95 p-5 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[rgba(15,23,42,0.08)] pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-xl bg-[rgba(204,160,56,0.12)] flex items-center justify-center text-[#785312]">
+                <div className="h-8 w-8 rounded-xl bg-[rgba(249,115,22,0.12)] flex items-center justify-center text-[#C2410C]">
                   <Bell size={16} />
                 </div>
                 <div>
@@ -1142,7 +1142,7 @@ export function ProjectRemunerationTab({
           <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white/95 p-5 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-[rgba(15,23,42,0.08)] pb-3">
               <div className="flex items-center gap-2">
-                <History size={16} className="text-[#785312]" />
+                <History size={16} className="text-[#C2410C]" />
                 <h3 className="text-sm font-bold uppercase tracking-wider text-[#0F172A]">
                   Notification Delivery History / Audit Log
                 </h3>
@@ -1387,7 +1387,7 @@ function EditAgreementModal({ isOpen, onClose, rem, projectId, onSuccess }: Edit
   };
 
   const inputClass =
-    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1";
 
   return (
@@ -1560,7 +1560,7 @@ function InstallmentModal({
   };
 
   const inputClass =
-    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1";
 
   return (
@@ -1669,7 +1669,7 @@ function InstallmentModal({
               type="checkbox"
               checked={autoAdjustTotal}
               onChange={(e) => setAutoAdjustTotal(e.target.checked)}
-              className="h-4 w-4 rounded text-[#CCA038] focus:ring-[#CCA038]"
+              className="h-4 w-4 rounded text-[#F97316] focus:ring-[#F97316]"
             />
           </div>
         )}
@@ -1799,7 +1799,7 @@ function RecordPaymentModal({
   };
 
   const inputClass =
-    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1";
 
   return (
@@ -1886,7 +1886,7 @@ function RecordPaymentModal({
         <div>
           <label className={labelClass}>Payment Proof Document / Receipt (optional)</label>
           <div
-            className="flex items-center gap-3 rounded-lg border border-dashed border-[rgba(15,23,42,0.20)] bg-[#F8F9FB] px-4 py-2.5 cursor-pointer hover:border-[#CCA038] transition"
+            className="flex items-center gap-3 rounded-lg border border-dashed border-[rgba(15,23,42,0.20)] bg-[#F8F9FB] px-4 py-2.5 cursor-pointer hover:border-[#F97316] transition"
             onClick={() => fileRef.current?.click()}
           >
             <Paperclip size={15} className="text-[#64748B]" />
@@ -1907,7 +1907,7 @@ function RecordPaymentModal({
         <div className="rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Users size={16} className="text-[#785312]" />
+              <Users size={16} className="text-[#C2410C]" />
               <div>
                 <span className="text-xs font-bold text-[#0F172A]">Team Member Payment Split</span>
                 <p className="text-[11px] text-[#334155]">Distribute this actual received payment among collaborators</p>
@@ -1920,7 +1920,7 @@ function RecordPaymentModal({
                 onChange={(e) => handleToggleSplit(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#CCA038]" />
+              <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#F97316]" />
             </label>
           </div>
 
@@ -1934,7 +1934,7 @@ function RecordPaymentModal({
                 </div>
                 <div>
                   <span className="text-[10px] uppercase font-bold text-[#64748B] block">Allocated to Team</span>
-                  <span className={`font-extrabold ${isOverAllocated ? "text-rose-600" : "text-[#785312]"}`}>
+                  <span className={`font-extrabold ${isOverAllocated ? "text-rose-600" : "text-[#C2410C]"}`}>
                     {formatCurrency(totalAllocatedToTeam, currency)}
                   </span>
                 </div>
@@ -1993,7 +1993,7 @@ function RecordPaymentModal({
               type="checkbox"
               checked={sendEmail}
               onChange={(e) => setSendEmail(e.target.checked)}
-              className="h-4 w-4 rounded text-[#CCA038] focus:ring-[#CCA038]"
+              className="h-4 w-4 rounded text-[#F97316] focus:ring-[#F97316]"
             />
           </div>
 
@@ -2007,7 +2007,7 @@ function RecordPaymentModal({
                 type="checkbox"
                 checked={notifyTeam}
                 onChange={(e) => setNotifyTeam(e.target.checked)}
-                className="h-4 w-4 rounded text-[#CCA038] focus:ring-[#CCA038]"
+                className="h-4 w-4 rounded text-[#F97316] focus:ring-[#F97316]"
               />
             </div>
           )}
@@ -2124,7 +2124,7 @@ function NotificationSettingsModal({
         {/* ── Client Email Notification Controller (Requirement 6) ── */}
         <div className="rounded-xl border border-[rgba(15,23,42,0.10)] bg-white p-3.5 space-y-2.5">
           <div className="flex items-center gap-2">
-            <Mail size={15} className="text-[#785312]" />
+            <Mail size={15} className="text-[#C2410C]" />
             <span className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
               Client Email Notification Triggers
             </span>
@@ -2150,7 +2150,7 @@ function NotificationSettingsModal({
                   onChange={(e) =>
                     setClientEmails((prev: any) => ({ ...prev, [item.key]: e.target.checked }))
                   }
-                  className="h-4 w-4 rounded text-[#CCA038] focus:ring-[#CCA038]"
+                  className="h-4 w-4 rounded text-[#F97316] focus:ring-[#F97316]"
                 />
               </div>
             ))}
@@ -2160,7 +2160,7 @@ function NotificationSettingsModal({
         {/* ── Team Member Notification Configuration (Requirement 5) ── */}
         <div className="rounded-xl border border-[rgba(15,23,42,0.10)] bg-white p-3.5 space-y-2.5">
           <div className="flex items-center gap-2">
-            <Users size={15} className="text-[#785312]" />
+            <Users size={15} className="text-[#C2410C]" />
             <span className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
               Team Member Notification Channels & Triggers
             </span>
@@ -2181,7 +2181,7 @@ function NotificationSettingsModal({
                     channels: { ...prev?.channels, email: e.target.checked },
                   }))
                 }
-                className="h-4 w-4 rounded text-[#CCA038] focus:ring-[#CCA038]"
+                className="h-4 w-4 rounded text-[#F97316] focus:ring-[#F97316]"
               />
             </div>
 
@@ -2199,7 +2199,7 @@ function NotificationSettingsModal({
                     channels: { ...prev?.channels, in_app: e.target.checked },
                   }))
                 }
-                className="h-4 w-4 rounded text-[#CCA038] focus:ring-[#CCA038]"
+                className="h-4 w-4 rounded text-[#F97316] focus:ring-[#F97316]"
               />
             </div>
 
@@ -2212,7 +2212,7 @@ function NotificationSettingsModal({
                 type="checkbox"
                 checked={requireFullSplit}
                 onChange={(e) => setRequireFullSplit(e.target.checked)}
-                className="h-4 w-4 rounded text-[#CCA038] focus:ring-[#CCA038]"
+                className="h-4 w-4 rounded text-[#F97316] focus:ring-[#F97316]"
               />
             </div>
           </div>
@@ -2408,7 +2408,7 @@ function ManageTeamSplitsModal({
   };
 
   const inputClass =
-    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-2.5 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
 
   return (
     <Modal
@@ -2439,14 +2439,14 @@ function ManageTeamSplitsModal({
         <div className="rounded-xl bg-[#F8F9FB] border border-[rgba(15,23,42,0.08)] p-3.5 space-y-2">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span>Total Split Allocation:</span>
-            <span className={totalAllocated > totalAmount ? "text-rose-600 font-bold" : "text-[#785312] font-bold"}>
+            <span className={totalAllocated > totalAmount ? "text-rose-600 font-bold" : "text-[#C2410C] font-bold"}>
               {formatCurrency(totalAllocated, currency)} ({totalAllocatedPct}%)
             </span>
           </div>
           <div className="h-2 w-full rounded-full bg-[rgba(15,23,42,0.08)] overflow-hidden">
             <div
               className={`h-full rounded-full transition-all ${
-                totalAllocated > totalAmount ? "bg-rose-500" : "bg-[#CCA038]"
+                totalAllocated > totalAmount ? "bg-rose-500" : "bg-[#F97316]"
               }`}
               style={{ width: `${Math.min(100, (totalAllocated / (totalAmount || 1)) * 100)}%` }}
             />
@@ -2474,7 +2474,7 @@ function ManageTeamSplitsModal({
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
                       isAdded
                         ? "bg-zinc-100 text-zinc-400 cursor-not-allowed"
-                        : "bg-white border border-[rgba(15,23,42,0.12)] text-[#0F172A] hover:border-[#CCA038] hover:text-[#785312]"
+                        : "bg-white border border-[rgba(15,23,42,0.12)] text-[#0F172A] hover:border-[#F97316] hover:text-[#C2410C]"
                     }`}
                   >
                     <Plus size={11} />
@@ -2495,7 +2495,7 @@ function ManageTeamSplitsModal({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="h-6 w-6 rounded-full bg-[rgba(204,160,56,0.15)] text-[#785312] font-bold text-[10px] flex items-center justify-center shrink-0">
+                  <div className="h-6 w-6 rounded-full bg-[rgba(249,115,22,0.15)] text-[#C2410C] font-bold text-[10px] flex items-center justify-center shrink-0">
                     {idx + 1}
                   </div>
                   <input
@@ -2507,7 +2507,7 @@ function ManageTeamSplitsModal({
                       setSplits(updated);
                     }}
                     placeholder="Member Name"
-                    className="font-bold text-xs text-[#0F172A] border-b border-transparent hover:border-zinc-300 focus:border-[#CCA038] outline-none"
+                    className="font-bold text-xs text-[#0F172A] border-b border-transparent hover:border-zinc-300 focus:border-[#F97316] outline-none"
                   />
                   <input
                     type="text"
@@ -2518,7 +2518,7 @@ function ManageTeamSplitsModal({
                       setSplits(updated);
                     }}
                     placeholder="Role"
-                    className="text-[11px] text-[#334155] border-b border-transparent hover:border-zinc-300 focus:border-[#CCA038] outline-none max-w-[120px]"
+                    className="text-[11px] text-[#334155] border-b border-transparent hover:border-zinc-300 focus:border-[#F97316] outline-none max-w-[120px]"
                   />
                 </div>
 
@@ -2704,7 +2704,7 @@ function SetupRemunerationModal({
   };
 
   const inputClass =
-    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038] bg-white";
+    "w-full rounded-lg border border-[rgba(15,23,42,0.15)] px-3 py-2 text-xs sm:text-sm text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316] bg-white";
   const labelClass = "block text-[11px] font-bold uppercase tracking-wider text-[#334155] mb-1";
 
   return (
@@ -2803,7 +2803,7 @@ function SetupRemunerationModal({
                     { number: prev.length + 1, name: `Milestone #${prev.length + 1}`, amount: "", dueDate: "", notes: "" },
                   ])
                 }
-                className="text-[#785312] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="text-[#C2410C] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus size={11} /> Add Milestone
               </button>
@@ -2877,7 +2877,7 @@ function SetupRemunerationModal({
             type="checkbox"
             checked={sendReceiptEmail}
             onChange={(e) => setSendReceiptEmail(e.target.checked)}
-            className="h-4 w-4 rounded text-[#CCA038] focus:ring-[#CCA038]"
+            className="h-4 w-4 rounded text-[#F97316] focus:ring-[#F97316]"
           />
         </div>
       </div>

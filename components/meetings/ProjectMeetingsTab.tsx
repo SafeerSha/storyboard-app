@@ -238,7 +238,7 @@ export function ProjectMeetingsTab({
             Total Meetings
           </span>
           <p className="text-2xl font-bold text-[#0F172A]">{meetings.length}</p>
-          <p className="text-[11px] text-[#785312]">All time logged</p>
+          <p className="text-[11px] text-[#C2410C]">All time logged</p>
         </div>
       </div>
 
@@ -305,7 +305,7 @@ export function ProjectMeetingsTab({
               placeholder="Search meetings..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] pl-8 pr-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#CCA038]"
+              className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] pl-8 pr-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-1 focus:ring-[#F97316]"
             />
           </div>
 
@@ -341,7 +341,7 @@ export function ProjectMeetingsTab({
       {/* 3. Meetings Content / List */}
       {loading ? (
         <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-12 text-center space-y-3">
-          <Loader2 size={24} className="animate-spin text-[#CCA038] mx-auto" />
+          <Loader2 size={24} className="animate-spin text-[#F97316] mx-auto" />
           <p className="text-xs text-[#334155]">Loading project meetings...</p>
         </div>
       ) : error ? (
@@ -399,7 +399,7 @@ export function ProjectMeetingsTab({
               <div
                 key={m.id}
                 onClick={() => setSelectedMeeting(m)}
-                className="rounded-2xl border border-[rgba(15,23,42,0.10)] bg-white p-4 sm:p-5 shadow-2xs hover:shadow-md hover:border-[#CCA038]/40 transition-all flex flex-col justify-between space-y-3.5 cursor-pointer group"
+                className="rounded-2xl border border-[rgba(15,23,42,0.10)] bg-white p-4 sm:p-5 shadow-2xs hover:shadow-md hover:border-[#F97316]/40 transition-all flex flex-col justify-between space-y-3.5 cursor-pointer group"
               >
                 {/* Top Card Bar */}
                 <div className="space-y-2">
@@ -423,14 +423,14 @@ export function ProjectMeetingsTab({
                       {m.platform === "whatsapp_call" ? (
                         <PhoneCall size={12} className="text-emerald-600" />
                       ) : (
-                        <Video size={12} className="text-[#785312]" />
+                        <Video size={12} className="text-[#C2410C]" />
                       )}
                       <span>{platformConfig.label}</span>
                     </span>
                   </div>
 
                   {/* Title */}
-                  <h3 className="font-bold text-sm sm:text-base text-[#0F172A] group-hover:text-[#785312] transition-colors line-clamp-2">
+                  <h3 className="font-bold text-sm sm:text-base text-[#0F172A] group-hover:text-[#C2410C] transition-colors line-clamp-2">
                     {m.title}
                   </h3>
                 </div>
@@ -462,7 +462,7 @@ export function ProjectMeetingsTab({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#785312] hover:text-[#6a5327] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] hover:text-[#6a5327] hover:underline"
                     >
                       <ExternalLink size={12} />
                       <span>Join Call</span>
@@ -485,7 +485,7 @@ export function ProjectMeetingsTab({
                       type="button"
                       onClick={() => setShareTarget(m)}
                       title="Share invitation"
-                      className="p-1.5 rounded-lg text-[#64748B] hover:text-[#785312] hover:bg-[rgba(204,160,56,0.08)] transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#64748B] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition-colors cursor-pointer"
                     >
                       <Share2 size={13} />
                     </button>

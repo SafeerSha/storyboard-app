@@ -224,7 +224,7 @@ export function DropdownMenu({
                   className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs sm:text-sm font-medium transition text-left disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none ${
                     item.variant === "danger"
                       ? "text-[#E11D48] hover:bg-rose-50/80 focus:bg-rose-50/80"
-                      : "text-[#0F172A] hover:bg-[rgba(204,160,56,0.06)] hover:text-[#785312] focus:bg-[rgba(204,160,56,0.06)] focus:text-[#785312]"
+                      : "text-[#0F172A] hover:bg-[rgba(249,115,22,0.06)] hover:text-[#C2410C] focus:bg-[rgba(249,115,22,0.06)] focus:text-[#C2410C]"
                   }`}
                 >
                   {item.icon && <span className="shrink-0 text-[#64748B]">{item.icon}</span>}

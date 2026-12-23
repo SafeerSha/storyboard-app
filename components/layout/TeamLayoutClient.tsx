@@ -122,7 +122,7 @@ export function TeamLayoutClient({
                   <span className="text-sm font-semibold tracking-tight text-[#0F172A] truncate">
                     {displayProjectName}
                   </span>
-                  <span className="rounded-full bg-[rgba(204,160,56,0.12)] px-1.5 py-0.2 text-[9px] font-bold text-[#785312]">
+                  <span className="rounded-full bg-[rgba(249,115,22,0.12)] px-1.5 py-0.2 text-[9px] font-bold text-[#C2410C]">
                     {assignedProjects.length}
                   </span>
                   <ChevronDown
@@ -146,12 +146,12 @@ export function TeamLayoutClient({
                             onClick={() => handleSwitchProject(p.id)}
                             className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-left transition cursor-pointer ${
                               isCurrent
-                                ? "bg-[rgba(204,160,56,0.12)] text-[#785312] font-semibold"
+                                ? "bg-[rgba(249,115,22,0.12)] text-[#C2410C] font-semibold"
                                 : "text-zinc-700 hover:bg-zinc-100"
                             }`}
                           >
                             <span className="truncate">{p.name}</span>
-                            {isCurrent && <Check size={12} className="text-[#785312] shrink-0 ml-1" />}
+                            {isCurrent && <Check size={12} className="text-[#C2410C] shrink-0 ml-1" />}
                           </button>
                         );
                       })}
@@ -164,7 +164,7 @@ export function TeamLayoutClient({
                 <span className="text-sm font-semibold tracking-tight text-[#0F172A] truncate">
                   {displayProjectName}
                 </span>
-                <span className="rounded-full bg-[rgba(204,160,56,0.10)] px-2 py-0.5 text-[10px] font-medium text-[#785312] border border-[rgba(204,160,56,0.14)] shrink-0">
+                <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-2 py-0.5 text-[10px] font-medium text-[#C2410C] border border-[rgba(249,115,22,0.14)] shrink-0">
                   Team
                 </span>
               </div>

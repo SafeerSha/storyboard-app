@@ -281,12 +281,12 @@ function formatEpicDisplayName(name: string): string {
         {/* Top Header */}
         <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-[rgba(15,23,42,0.08)] bg-gradient-to-r from-amber-50/60 via-white to-amber-50/30">
           <div className="flex items-center gap-3 min-w-0 flex-1 mr-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(204,160,56,0.12)] text-[#785312] border border-[rgba(204,160,56,0.22)]">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(249,115,22,0.12)] text-[#C2410C] border border-[rgba(249,115,22,0.22)]">
               <FileText size={18} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-0.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(204,160,56,0.12)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#785312] border border-[rgba(204,160,56,0.20)] shrink-0">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(249,115,22,0.12)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#C2410C] border border-[rgba(249,115,22,0.20)] shrink-0">
                   <Layers size={10} />
                   <span>Epic Notes</span>
                 </span>
@@ -339,7 +339,7 @@ function formatEpicDisplayName(name: string): string {
                   placeholder="Search epic notes..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-8 pl-8 pr-2.5 rounded-xl border border-[rgba(15,23,42,0.10)] bg-white text-xs text-[#0F172A] outline-none transition focus:border-[#CCA038]"
+                  className="w-full h-8 pl-8 pr-2.5 rounded-xl border border-[rgba(15,23,42,0.10)] bg-white text-xs text-[#0F172A] outline-none transition focus:border-[#F97316]"
                 />
               </div>
             </div>
@@ -348,7 +348,7 @@ function formatEpicDisplayName(name: string): string {
             <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
               {filteredEpicNotes.length === 0 ? (
                 <div className="py-8 px-4 text-center space-y-2">
-                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(204,160,56,0.10)] text-[#785312] mx-auto border border-[rgba(204,160,56,0.16)]">
+                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] text-[#C2410C] mx-auto border border-[rgba(249,115,22,0.16)]">
                     <FileText size={16} />
                   </div>
                   <p className="text-xs text-[#334155]">
@@ -379,8 +379,8 @@ function formatEpicDisplayName(name: string): string {
                       onClick={() => setActiveNoteId(note.id)}
                       className={`w-full text-left p-3 rounded-xl transition border cursor-pointer ${
                         isSelected
-                          ? "bg-white border-[#CCA038] shadow-sm ring-1 ring-[#CCA038]/20"
-                          : "bg-white/70 border-[rgba(15,23,42,0.08)] hover:bg-white hover:border-[rgba(204,160,56,0.3)]"
+                          ? "bg-white border-[#F97316] shadow-sm ring-1 ring-[#F97316]/20"
+                          : "bg-white/70 border-[rgba(15,23,42,0.08)] hover:bg-white hover:border-[rgba(249,115,22,0.3)]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5 mb-1">
@@ -412,7 +412,7 @@ function formatEpicDisplayName(name: string): string {
                         </span>
 
                         {imgCount > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[#785312] font-semibold">
+                          <span className="inline-flex items-center gap-0.5 text-[#C2410C] font-semibold">
                             <ImageIcon size={10} />
                             {imgCount}
                           </span>
@@ -433,7 +433,7 @@ function formatEpicDisplayName(name: string): string {
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-[#64748B] font-medium">
                     {saveStatus === "saving" ? (
-                      <span className="flex items-center gap-1 text-[#785312]">
+                      <span className="flex items-center gap-1 text-[#C2410C]">
                         <Loader2 size={12} className="animate-spin" /> Saving...
                       </span>
                     ) : saveStatus === "unsaved" ? (
@@ -498,7 +498,7 @@ function formatEpicDisplayName(name: string): string {
                     triggerAutoSave(e.target.value, content, tags);
                   }}
                   placeholder="Note Title..."
-                  className="w-full text-lg sm:text-xl font-bold text-[#0F172A] outline-none placeholder:text-neutral-300 border-b border-transparent focus:border-[rgba(204,160,56,0.3)] pb-1 transition"
+                  className="w-full text-lg sm:text-xl font-bold text-[#0F172A] outline-none placeholder:text-neutral-300 border-b border-transparent focus:border-[rgba(249,115,22,0.3)] pb-1 transition"
                 />
               </div>
 
@@ -556,7 +556,7 @@ function formatEpicDisplayName(name: string): string {
                   }}
                   rows={8}
                   placeholder={`Write discussion notes, meeting decisions, or requirements specific to ${formattedEpicName}...`}
-                  className="w-full h-full rounded-xl border border-[rgba(15,23,42,0.10)] p-3.5 text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#CCA038] focus:ring-1 focus:ring-[rgba(204,160,56,0.15)] leading-relaxed resize-y bg-[#F8F9FB]/40"
+                  className="w-full h-full rounded-xl border border-[rgba(15,23,42,0.10)] p-3.5 text-xs sm:text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.15)] leading-relaxed resize-y bg-[#F8F9FB]/40"
                 />
               </div>
 
@@ -580,7 +580,7 @@ function formatEpicDisplayName(name: string): string {
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center p-8 text-center space-y-3">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[rgba(204,160,56,0.10)] text-[#785312] border border-[rgba(204,160,56,0.2)]">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[rgba(249,115,22,0.10)] text-[#C2410C] border border-[rgba(249,115,22,0.2)]">
                 <FileText size={22} />
               </div>
               <h3 className="text-base font-bold text-[#0F172A]">No Note Selected</h3>
