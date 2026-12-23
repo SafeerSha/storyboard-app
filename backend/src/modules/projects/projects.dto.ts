@@ -63,11 +63,19 @@ export class CreateProjectNoteDto {
 
   @IsOptional()
   @IsUUID()
-  epicId?: string;
+  epicId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  epic_id?: string | null;
 
   @IsOptional()
   @IsBoolean()
   isClientVisible?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  is_client_visible?: boolean;
 }
 
 export class UpdateProjectNoteDto {
@@ -84,12 +92,28 @@ export class UpdateProjectNoteDto {
   tags?: string[];
 
   @IsOptional()
+  @IsArray()
+  images?: unknown[];
+
+  @IsOptional()
+  @IsUUID()
+  epicId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  epic_id?: string | null;
+
+  @IsOptional()
   @IsIn(['active', 'converted', 'archived'])
   status?: 'active' | 'converted' | 'archived';
 
   @IsOptional()
   @IsBoolean()
   isClientVisible?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  is_client_visible?: boolean;
 }
 
 export class CreateProjectMeetingDto {
@@ -99,21 +123,40 @@ export class CreateProjectMeetingDto {
   @IsString()
   agenda!: string;
 
+  @IsOptional()
   @IsIn(['demo', 'planning', 'discussion'])
-  meetingType!: 'demo' | 'planning' | 'discussion';
+  meetingType?: 'demo' | 'planning' | 'discussion';
+
+  @IsOptional()
+  @IsIn(['demo', 'planning', 'discussion'])
+  meeting_type?: 'demo' | 'planning' | 'discussion';
 
   @IsIn(['whatsapp_call', 'teams', 'google_meet', 'zoom'])
   platform!: 'whatsapp_call' | 'teams' | 'google_meet' | 'zoom';
 
   @IsOptional()
   @IsString()
-  meetingUrl?: string;
+  meetingUrl?: string | null;
 
-  @IsDateString()
-  startAt!: string;
+  @IsOptional()
+  @IsString()
+  meeting_url?: string | null;
 
+  @IsOptional()
   @IsDateString()
-  endAt!: string;
+  startAt?: string;
+
+  @IsOptional()
+  @IsDateString()
+  start_at?: string;
+
+  @IsOptional()
+  @IsDateString()
+  endAt?: string;
+
+  @IsOptional()
+  @IsDateString()
+  end_at?: string;
 
   @IsOptional()
   @IsString()
@@ -121,11 +164,19 @@ export class CreateProjectMeetingDto {
 
   @IsOptional()
   @IsString()
-  invitationMessage?: string;
+  invitationMessage?: string | null;
 
   @IsOptional()
   @IsString()
-  internalNote?: string;
+  invitation_message?: string | null;
+
+  @IsOptional()
+  @IsString()
+  internalNote?: string | null;
+
+  @IsOptional()
+  @IsString()
+  internal_note?: string | null;
 }
 
 export class UpdateProjectMeetingDto {
@@ -142,12 +193,20 @@ export class UpdateProjectMeetingDto {
   meetingType?: 'demo' | 'planning' | 'discussion';
 
   @IsOptional()
+  @IsIn(['demo', 'planning', 'discussion'])
+  meeting_type?: 'demo' | 'planning' | 'discussion';
+
+  @IsOptional()
   @IsIn(['whatsapp_call', 'teams', 'google_meet', 'zoom'])
   platform?: 'whatsapp_call' | 'teams' | 'google_meet' | 'zoom';
 
   @IsOptional()
   @IsString()
-  meetingUrl?: string;
+  meetingUrl?: string | null;
+
+  @IsOptional()
+  @IsString()
+  meeting_url?: string | null;
 
   @IsOptional()
   @IsDateString()
@@ -155,7 +214,15 @@ export class UpdateProjectMeetingDto {
 
   @IsOptional()
   @IsDateString()
+  start_at?: string;
+
+  @IsOptional()
+  @IsDateString()
   endAt?: string;
+
+  @IsOptional()
+  @IsDateString()
+  end_at?: string;
 
   @IsOptional()
   @IsIn(['scheduled', 'completed', 'cancelled'])
@@ -163,11 +230,19 @@ export class UpdateProjectMeetingDto {
 
   @IsOptional()
   @IsString()
-  cancellationReason?: string;
+  cancellationReason?: string | null;
 
   @IsOptional()
   @IsString()
-  internalNote?: string;
+  cancellation_reason?: string | null;
+
+  @IsOptional()
+  @IsString()
+  internalNote?: string | null;
+
+  @IsOptional()
+  @IsString()
+  internal_note?: string | null;
 }
 
 export class ShareMeetingDto {

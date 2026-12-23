@@ -55,3 +55,12 @@ export class UpdateEpicFeedbackThreadDto {
   @IsIn(['open', 'resolved'])
   status!: 'open' | 'resolved';
 }
+
+export class CorrectEpicNameDto {
+  @IsString()
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+}

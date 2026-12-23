@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
@@ -145,7 +146,7 @@ export class ProjectsService {
     const isSuperAdmin =
       actor.actorType === 'super_admin' || actor.role === 'super_admin';
     const ownerId = isSuperAdmin && dto.owner_id ? dto.owner_id : actor.id;
-    return this.prisma.project.create({
+    const created = await this.prisma.project.create({
       data: {
         ownerId,
         name: dto.name,
@@ -153,6 +154,13 @@ export class ProjectsService {
         status: dto.status ?? 'active',
       },
     });
+    const project = {
+      ...created,
+      owner_id: created.ownerId,
+      created_at: created.createdAt,
+      updated_at: created.updatedAt,
+    };
+    return { ...project, project };
   }
 
   async findOne(id: string, actor: AuthActor) {
@@ -217,15 +225,30 @@ export class ProjectsService {
 
   async getFeedbackCounts(projectId: string, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    const [openStoryThreads, openEpicThreads] = await Promise.all([
-      this.prisma.storyFeedbackThread.count({
+    const [storyGroups, openEpicThreads] = await Promise.all([
+      this.prisma.storyFeedbackThread.groupBy({
+        by: ['storyId'],
         where: { status: 'open', story: { projectId } },
+        _count: { _all: true },
       }),
       this.prisma.epicFeedbackThread.count({
         where: { status: 'open', epic: { projectId } },
       }),
     ]);
-    return { openStoryThreads, openEpicThreads, total: openStoryThreads + openEpicThreads };
+
+    const counts: Record<string, number> = {};
+    let openStoryThreads = 0;
+    for (const g of storyGroups) {
+      counts[g.storyId] = g._count._all;
+      openStoryThreads += g._count._all;
+    }
+
+    return {
+      counts,
+      openStoryThreads,
+      openEpicThreads,
+      total: openStoryThreads + openEpicThreads,
+    };
   }
 
   async getStoryOptions(projectId: string, actor: AuthActor) {
@@ -248,7 +271,7 @@ export class ProjectsService {
 
   async listTeamMembers(projectId: string, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    return this.prisma.projectTeamMember.findMany({
+    const rows = await this.prisma.projectTeamMember.findMany({
       where: { projectId },
       include: {
         teamUser: {
@@ -256,6 +279,9 @@ export class ProjectsService {
         },
       },
     });
+    return {
+      teamMembers: rows.map((r) => r.teamUser),
+    };
   }
 
   async addTeamMember(projectId: string, teamUserId: string, actor: AuthActor) {
@@ -275,31 +301,66 @@ export class ProjectsService {
     return { removed: true };
   }
 
+  private normalizeNote(n: any) {
+    return {
+      ...n,
+      project_id: n.projectId,
+      epic_id: n.epicId ?? null,
+      is_client_visible: n.isClientVisible ?? false,
+      created_by_id: n.createdById ?? null,
+      created_by_name: n.createdByName ?? null,
+      created_at: n.createdAt,
+      updated_at: n.updatedAt,
+    };
+  }
+
+  private normalizeMeeting(m: any) {
+    return {
+      ...m,
+      project_id: m.projectId,
+      meeting_type: m.meetingType,
+      meeting_url: m.meetingUrl ?? null,
+      start_at: m.startAt,
+      end_at: m.endAt,
+      invitation_message: m.invitationMessage ?? null,
+      internal_note: m.internalNote ?? null,
+      cancellation_reason: m.cancellationReason ?? null,
+      created_by_id: m.createdById ?? null,
+      created_by_name: m.createdByName ?? null,
+      created_by_type: m.createdByType ?? null,
+      created_at: m.createdAt,
+      updated_at: m.updatedAt,
+    };
+  }
+
   async listNotes(projectId: string, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    return this.prisma.projectNote.findMany({
+    const rows = await this.prisma.projectNote.findMany({
       where: {
         projectId,
         ...(actor.actorType === 'client' ? { isClientVisible: true } : {}),
       },
       orderBy: { createdAt: 'desc' },
     });
+    return { notes: rows.map((n) => this.normalizeNote(n)) };
   }
 
   async createNote(projectId: string, dto: CreateProjectNoteDto, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    return this.prisma.projectNote.create({
+    const created = await this.prisma.projectNote.create({
       data: {
         projectId,
-        epicId: dto.epicId ?? null,
+        epicId: dto.epicId ?? dto.epic_id ?? null,
         title: dto.title ?? 'Untitled Note',
         content: dto.content ?? '',
         tags: dto.tags ?? [],
-        isClientVisible: dto.isClientVisible ?? false,
+        isClientVisible: dto.isClientVisible ?? dto.is_client_visible ?? false,
         createdById: actor.id,
         createdByName: actor.name,
       },
     });
+    const note = this.normalizeNote(created);
+    return { ...note, note };
   }
 
   async updateNote(projectId: string, noteId: string, dto: UpdateProjectNoteDto, actor: AuthActor) {
@@ -309,16 +370,24 @@ export class ProjectsService {
     });
     if (!existing) throw new NotFoundException('Note not found');
 
-    return this.prisma.projectNote.update({
+    const epicIdVal = dto.epicId !== undefined ? dto.epicId : dto.epic_id;
+    const clientVisibleVal =
+      dto.isClientVisible !== undefined ? dto.isClientVisible : dto.is_client_visible;
+
+    const updated = await this.prisma.projectNote.update({
       where: { id: noteId },
       data: {
         title: dto.title,
         content: dto.content,
         tags: dto.tags,
+        ...(dto.images !== undefined ? { images: dto.images as Prisma.InputJsonValue } : {}),
+        ...(epicIdVal !== undefined ? { epicId: epicIdVal } : {}),
         status: dto.status,
-        isClientVisible: dto.isClientVisible,
+        ...(clientVisibleVal !== undefined ? { isClientVisible: clientVisibleVal } : {}),
       },
     });
+    const note = this.normalizeNote(updated);
+    return { ...note, note };
   }
 
   async deleteNote(projectId: string, noteId: string, actor: AuthActor) {
@@ -329,32 +398,42 @@ export class ProjectsService {
 
   async listMeetings(projectId: string, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    return this.prisma.projectMeeting.findMany({
+    const rows = await this.prisma.projectMeeting.findMany({
       where: { projectId },
       orderBy: { startAt: 'asc' },
     });
+    return { meetings: rows.map((m) => this.normalizeMeeting(m)) };
   }
 
   async createMeeting(projectId: string, dto: CreateProjectMeetingDto, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    return this.prisma.projectMeeting.create({
+    const meetingType = dto.meetingType ?? dto.meeting_type;
+    const startAt = dto.startAt ?? dto.start_at;
+    const endAt = dto.endAt ?? dto.end_at;
+    if (!meetingType || !startAt || !endAt) {
+      throw new BadRequestException('meetingType, startAt, and endAt are required.');
+    }
+
+    const created = await this.prisma.projectMeeting.create({
       data: {
         projectId,
         title: dto.title,
         agenda: dto.agenda,
-        meetingType: dto.meetingType,
+        meetingType,
         platform: dto.platform,
-        meetingUrl: dto.meetingUrl ?? null,
-        startAt: new Date(dto.startAt),
-        endAt: new Date(dto.endAt),
+        meetingUrl: (dto.meetingUrl ?? dto.meeting_url) ?? null,
+        startAt: new Date(startAt),
+        endAt: new Date(endAt),
         timezone: dto.timezone ?? 'UTC',
-        invitationMessage: dto.invitationMessage ?? null,
-        internalNote: dto.internalNote ?? null,
+        invitationMessage: (dto.invitationMessage ?? dto.invitation_message) ?? null,
+        internalNote: (dto.internalNote ?? dto.internal_note) ?? null,
         createdById: actor.id,
         createdByName: actor.name,
         createdByType: actor.actorType,
       },
     });
+    const meeting = this.normalizeMeeting(created);
+    return { ...meeting, meeting };
   }
 
   async updateMeeting(
@@ -369,23 +448,33 @@ export class ProjectsService {
     });
     if (!existing) throw new NotFoundException('Meeting not found');
 
-    return this.prisma.projectMeeting.update({
+    const startAt = dto.startAt ?? dto.start_at;
+    const endAt = dto.endAt ?? dto.end_at;
+    const meetingType = dto.meetingType ?? dto.meeting_type;
+    const meetingUrl = dto.meetingUrl !== undefined ? dto.meetingUrl : dto.meeting_url;
+    const cancellationReason =
+      dto.cancellationReason !== undefined ? dto.cancellationReason : dto.cancellation_reason;
+    const internalNote = dto.internalNote !== undefined ? dto.internalNote : dto.internal_note;
+
+    const updated = await this.prisma.projectMeeting.update({
       where: { id: meetingId },
       data: {
         title: dto.title,
         agenda: dto.agenda,
-        meetingType: dto.meetingType,
+        meetingType,
         platform: dto.platform,
-        meetingUrl: dto.meetingUrl,
-        startAt: dto.startAt ? new Date(dto.startAt) : undefined,
-        endAt: dto.endAt ? new Date(dto.endAt) : undefined,
+        meetingUrl,
+        startAt: startAt ? new Date(startAt) : undefined,
+        endAt: endAt ? new Date(endAt) : undefined,
         status: dto.status,
-        cancellationReason: dto.cancellationReason,
-        internalNote: dto.internalNote,
+        cancellationReason,
+        internalNote,
         updatedById: actor.id,
         updatedByName: actor.name,
       },
     });
+    const meeting = this.normalizeMeeting(updated);
+    return { ...meeting, meeting };
   }
 
   async deleteMeeting(projectId: string, meetingId: string, actor: AuthActor) {

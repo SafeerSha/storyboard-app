@@ -76,6 +76,7 @@ export class InboxService {
         description: dto.description ?? '',
         type: dto.type ?? 'idea',
         priority: dto.priority ?? 'medium',
+        status: dto.status ?? 'inbox',
         members: {
           create: {
             userId: actor.id,

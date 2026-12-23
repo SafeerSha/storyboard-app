@@ -15,6 +15,10 @@ export class CreateInboxItemDto {
   @IsOptional()
   @IsIn(['low', 'medium', 'high'])
   priority?: string;
+
+  @IsOptional()
+  @IsIn(['inbox', 'exploring', 'researching', 'planned', 'ready', 'archived'])
+  status?: string;
 }
 
 export class UpdateInboxItemDto {

@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
@@ -82,7 +82,7 @@ export class TasksService {
 
   async create(dto: CreateTaskDto, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(dto.projectId, actor);
-    return this.prisma.task.create({
+    const created = await this.prisma.task.create({
       data: {
         projectId: dto.projectId,
         storyId: dto.storyId ?? null,
@@ -101,6 +101,21 @@ export class TasksService {
         createdByName: actor.name,
       },
     });
+    const normalized = {
+      ...created,
+      project_id: created.projectId,
+      story_id: created.storyId,
+      due_date: created.dueDate,
+      assignee_id: created.assigneeId,
+      assignee_type: created.assigneeType,
+      assignee_name: created.assigneeName,
+      created_by_id: created.createdById,
+      created_by_type: created.createdByType,
+      created_by_name: created.createdByName,
+      created_at: created.createdAt,
+      updated_at: created.updatedAt,
+    };
+    return { ...normalized, task: normalized };
   }
 
   async findOne(id: string, actor: AuthActor) {
@@ -210,6 +225,50 @@ export class TasksService {
   }
 
   async batchUpdate(dto: BatchTasksDto, actor: AuthActor) {
+    if (Array.isArray(dto.tasks) && dto.tasks.length > 0) {
+      const projectId = dto.projectId ?? dto.project_id;
+      if (!projectId) {
+        throw new BadRequestException('projectId is required for batch task creation.');
+      }
+      await this.projectAccess.assertProjectAccess(projectId, actor);
+      const storyId = dto.storyId ?? dto.story_id ?? null;
+
+      const createdTasks = await this.prisma.$transaction(
+        dto.tasks.map((t) => {
+          const due = t.dueDate ?? t.due_date;
+          const assigneeId = t.assigneeId ?? t.assignee_id ?? t.assignee?.id ?? null;
+          const assignees = t.assignee
+            ? [{ id: t.assignee.id, name: t.assignee.name, type: t.assignee.type ?? 'team_user' }]
+            : [];
+          return this.prisma.task.create({
+            data: {
+              projectId,
+              storyId,
+              title: t.title,
+              description: t.description ?? '',
+              status: 'todo',
+              priority: t.priority ?? 'medium',
+              category: t.category ?? null,
+              dueDate: due ? new Date(due) : null,
+              assigneeId,
+              assigneeType: t.assignee?.type ?? null,
+              assigneeName: t.assignee?.name ?? null,
+              assignees: assignees as Prisma.InputJsonValue,
+              createdById: actor.id,
+              createdByType: actor.actorType === 'super_admin' ? 'freelancer' : actor.actorType,
+              createdByName: actor.name,
+            },
+          });
+        }),
+      );
+
+      return { tasks: createdTasks };
+    }
+
+    if (!dto.taskIds || dto.taskIds.length === 0) {
+      throw new BadRequestException('taskIds or tasks array is required.');
+    }
+
     const tasks = await this.prisma.task.findMany({
       where: { id: { in: dto.taskIds } },
       select: { id: true, projectId: true },

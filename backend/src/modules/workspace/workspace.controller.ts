@@ -192,6 +192,26 @@ export class WorkspaceController {
     });
   }
 
+  @Patch('notifications')
+  markNotifications(
+    @Body() body: { markAllRead?: boolean; notificationId?: string },
+    @CurrentActor() actor: AuthActor,
+  ) {
+    if (body?.markAllRead) {
+      return this.prisma.notification.updateMany({
+        where: { userId: actor.id, isRead: false },
+        data: { isRead: true },
+      });
+    }
+    if (body?.notificationId) {
+      return this.prisma.notification.updateMany({
+        where: { id: body.notificationId, userId: actor.id },
+        data: { isRead: true },
+      });
+    }
+    throw new BadRequestException('markAllRead or notificationId is required.');
+  }
+
   @Get('settings')
   @AllowedActors('freelancer', 'super_admin')
   getSettings(@CurrentActor() actor: AuthActor) {
@@ -228,9 +248,13 @@ export class WorkspaceController {
 
   @Post('bot/chat')
   async botChat(
-    @Body() body: { conversationId?: string; message: string; projectId?: string },
+    @Body() body: { conversationId?: string; message?: string; projectId?: string },
     @CurrentActor() actor: AuthActor,
   ) {
+    const message = typeof body?.message === 'string' ? body.message.trim() : '';
+    if (!message) {
+      throw new BadRequestException('message is required');
+    }
     const conv = body.conversationId
       ? await this.prisma.workspaceBotConversation.findFirst({
           where: { id: body.conversationId, userId: actor.id },
@@ -240,7 +264,7 @@ export class WorkspaceController {
             userId: actor.id,
             userType: actor.actorType === 'team_user' ? 'team_user' : 'freelancer',
             projectId: body.projectId ?? null,
-            title: body.message.slice(0, 60),
+            title: message.slice(0, 60),
           },
         });
 
@@ -252,13 +276,13 @@ export class WorkspaceController {
       data: {
         conversationId: conv.id,
         senderType: 'user',
-        content: body.message,
+        content: message,
       },
     });
 
     const aiReply =
       (await this.aiService.generateText(
-        `You are the REQly workspace assistant. Respond concisely to the user.\n\nUser: ${body.message}`,
+        `You are the REQly workspace assistant. Respond concisely to the user.\n\nUser: ${message}`,
       )) ?? null;
 
     if (aiReply) {

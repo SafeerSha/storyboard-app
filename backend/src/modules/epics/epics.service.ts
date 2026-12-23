@@ -63,16 +63,40 @@ export class EpicsService {
     return { deleted: true };
   }
 
+  private normalizeEpicThread(t: any) {
+    return {
+      ...t,
+      epic_id: t.epicId,
+      section_type: 'general',
+      created_by_type: t.createdByType,
+      created_by_id: t.createdById,
+      created_by_name: t.createdByName,
+      created_at: t.createdAt,
+      updated_at: t.updatedAt,
+      messages: Array.isArray(t.messages)
+        ? t.messages.map((m: any) => ({
+            ...m,
+            thread_id: m.threadId,
+            author_type: m.authorType,
+            author_id: m.authorId,
+            author_name: m.authorName,
+            created_at: m.createdAt,
+          }))
+        : [],
+    };
+  }
+
   async listFeedback(epicId: string, actor: AuthActor) {
     const epic = await this.prisma.epic.findUnique({ where: { id: epicId } });
     if (!epic) throw new NotFoundException('Epic not found');
     await this.projectAccess.assertProjectAccess(epic.projectId, actor);
 
-    return this.prisma.epicFeedbackThread.findMany({
+    const rows = await this.prisma.epicFeedbackThread.findMany({
       where: { epicId },
       include: { messages: { orderBy: { createdAt: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
+    return { threads: rows.map((t) => this.normalizeEpicThread(t)) };
   }
 
   async addFeedback(epicId: string, dto: CreateEpicFeedbackDto, actor: AuthActor) {
@@ -88,7 +112,7 @@ export class EpicsService {
           : 'admin';
 
     if (dto.threadId) {
-      return this.prisma.epicFeedbackMessage.create({
+      const message = await this.prisma.epicFeedbackMessage.create({
         data: {
           threadId: dto.threadId,
           authorType,
@@ -97,9 +121,18 @@ export class EpicsService {
           body: dto.body,
         },
       });
+      const normalizedMsg = {
+        ...message,
+        thread_id: message.threadId,
+        author_type: message.authorType,
+        author_id: message.authorId,
+        author_name: message.authorName,
+        created_at: message.createdAt,
+      };
+      return { ...normalizedMsg, message: normalizedMsg };
     }
 
-    return this.prisma.epicFeedbackThread.create({
+    const thread = await this.prisma.epicFeedbackThread.create({
       data: {
         epicId,
         createdByType: authorType,
@@ -116,6 +149,8 @@ export class EpicsService {
       },
       include: { messages: true },
     });
+    const normalizedThread = this.normalizeEpicThread(thread);
+    return { ...normalizedThread, thread: normalizedThread };
   }
 
   async updateFeedbackThread(

@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import { randomInt } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -49,16 +54,29 @@ export class ClientsService {
   }
 
   async create(dto: CreateClientDto, actor: AuthActor) {
-    await this.projectAccess.assertProjectOwnerOrAdmin(dto.projectId, actor);
-    const loginId = dto.loginId?.trim() || String(randomInt(100000, 999999));
+    const projectId = dto.projectId ?? dto.project_id;
+    if (!projectId) {
+      throw new BadRequestException('projectId is required');
+    }
+    await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
+    const loginId = (dto.loginId ?? dto.login_id)?.trim() || String(randomInt(100000, 999999));
+
+    const existingLogin = await this.prisma.client.findUnique({
+      where: { loginId },
+      select: { id: true },
+    });
+    if (existingLogin) {
+      throw new ConflictException('Login ID is already in use');
+    }
+
     const plainPassword = dto.password ?? String(randomInt(10000000, 99999999));
     const passwordHash = await bcrypt.hash(plainPassword, 12);
 
     const client = await this.prisma.client.create({
       data: {
-        projectId: dto.projectId,
+        projectId,
         name: dto.name,
-        email: dto.email?.trim().toLowerCase() ?? null,
+        email: dto.email?.trim().toLowerCase() || null,
         loginId,
         passwordHash,
       },

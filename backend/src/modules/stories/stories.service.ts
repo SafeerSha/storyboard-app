@@ -18,17 +18,67 @@ export class StoriesService {
     private readonly projectAccess: ProjectAccessService,
   ) {}
 
+  private normalizeStory<T extends Record<string, any>>(s: T) {
+    return {
+      ...s,
+      project_id: s.projectId,
+      epic_id: s.epicId ?? null,
+      raw_requirement: s.rawRequirement ?? null,
+      acceptance_criteria: s.acceptanceCriteria ?? [],
+      story_type: s.storyType ?? 'feature',
+      feature_branch: s.featureBranch ?? null,
+      pull_request_url: s.pullRequestUrl ?? null,
+      created_by_id: s.createdById ?? null,
+      team_review_status: s.teamReviewStatus ?? 'pending',
+      team_approved_by_id: s.teamApprovedById ?? null,
+      team_approved_by_name: s.teamApprovedByName ?? null,
+      team_approved_at: s.teamApprovedAt ?? null,
+      client_review_status: s.clientReviewStatus ?? 'pending',
+      client_approved_by_id: s.clientApprovedById ?? null,
+      client_approved_by_name: s.clientApprovedByName ?? null,
+      client_approved_at: s.clientApprovedAt ?? null,
+      created_at: s.createdAt,
+      updated_at: s.updatedAt,
+    };
+  }
+
+  private normalizeThread(t: any) {
+    return {
+      ...t,
+      story_id: t.storyId,
+      section_type: t.sectionType,
+      item_id: t.itemId ?? null,
+      item_text: t.itemText ?? null,
+      created_by_type: t.createdByType,
+      created_by_id: t.createdById,
+      created_by_name: t.createdByName,
+      created_at: t.createdAt,
+      updated_at: t.updatedAt,
+      messages: Array.isArray(t.messages)
+        ? t.messages.map((m: any) => ({
+            ...m,
+            thread_id: m.threadId,
+            author_type: m.authorType,
+            author_id: m.authorId,
+            author_name: m.authorName,
+            created_at: m.createdAt,
+          }))
+        : [],
+    };
+  }
+
   async list(projectId: string, actor: AuthActor, epicId?: string) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    return this.prisma.story.findMany({
+    const rows = await this.prisma.story.findMany({
       where: { projectId, ...(epicId ? { epicId } : {}) },
       orderBy: { createdAt: 'asc' },
     });
+    return { stories: rows.map((s) => this.normalizeStory(s)) };
   }
 
   async create(dto: CreateStoryDto, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(dto.projectId, actor);
-    return this.prisma.story.create({
+    const created = await this.prisma.story.create({
       data: {
         projectId: dto.projectId,
         epicId: dto.epicId ?? null,
@@ -45,6 +95,8 @@ export class StoriesService {
         createdById: actor.id,
       },
     });
+    const normalized = this.normalizeStory(created);
+    return { ...normalized, story: normalized };
   }
 
   async findOne(id: string, actor: AuthActor) {
@@ -104,7 +156,8 @@ export class StoriesService {
       }),
     ]);
 
-    return updated;
+    const normalized = this.normalizeStory(updated);
+    return { ...normalized, story: normalized };
   }
 
   async remove(id: string, actor: AuthActor) {
@@ -120,11 +173,12 @@ export class StoriesService {
     if (!story) throw new NotFoundException('Story not found');
     await this.projectAccess.assertProjectAccess(story.projectId, actor);
 
-    return this.prisma.storyFeedbackThread.findMany({
+    const rows = await this.prisma.storyFeedbackThread.findMany({
       where: { storyId },
       include: { messages: { orderBy: { createdAt: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
+    return { threads: rows.map((t) => this.normalizeThread(t)) };
   }
 
   async addFeedback(storyId: string, dto: CreateStoryFeedbackDto, actor: AuthActor) {
@@ -140,7 +194,7 @@ export class StoriesService {
           : 'freelancer';
 
     if (dto.threadId) {
-      return this.prisma.storyFeedbackMessage.create({
+      const message = await this.prisma.storyFeedbackMessage.create({
         data: {
           threadId: dto.threadId,
           authorType,
@@ -149,9 +203,18 @@ export class StoriesService {
           body: dto.body,
         },
       });
+      const normalizedMsg = {
+        ...message,
+        thread_id: message.threadId,
+        author_type: message.authorType,
+        author_id: message.authorId,
+        author_name: message.authorName,
+        created_at: message.createdAt,
+      };
+      return { ...normalizedMsg, message: normalizedMsg };
     }
 
-    return this.prisma.storyFeedbackThread.create({
+    const thread = await this.prisma.storyFeedbackThread.create({
       data: {
         storyId,
         sectionType: dto.sectionType ?? 'general',
@@ -171,6 +234,8 @@ export class StoriesService {
       },
       include: { messages: true },
     });
+    const normalizedThread = this.normalizeThread(thread);
+    return { ...normalizedThread, thread: normalizedThread };
   }
 
   async deleteFeedbackMessage(storyId: string, messageId: string, actor: AuthActor) {

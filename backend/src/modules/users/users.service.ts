@@ -1,4 +1,10 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
@@ -227,13 +233,82 @@ export class UsersService {
   }
 
   async createUser(dto: CreateFreelancerUserDto, actor: AuthActor) {
+    const resolvedType =
+      dto.userType ?? (dto.username ? 'team_user' : 'freelancer');
+
+    if (resolvedType === 'team_user') {
+      const name = dto.name?.trim();
+      const username = dto.username?.trim().toLowerCase();
+      if (!name) throw new BadRequestException('Name is required.');
+      if (!username || username.length < 3) {
+        throw new BadRequestException('Username must be at least 3 characters.');
+      }
+      if (!dto.password || dto.password.length < 6) {
+        throw new BadRequestException('Password must be at least 6 characters.');
+      }
+
+      const created = await this.createTeamUser(
+        {
+          userType: 'team_user',
+          name,
+          username,
+          email: dto.email ?? null,
+          role: 'team_member',
+          status: dto.status ?? 'active',
+          projectId: dto.projectId,
+          projectIds: dto.projectIds,
+          password: dto.password,
+        },
+        actor,
+      );
+
+      return {
+        success: true,
+        user: {
+          id: created.id,
+          userType: 'team_user',
+          name: created.name,
+          email: created.email,
+          username: created.username,
+          loginId: null,
+          role: created.role,
+          roleDisplay: 'Team Member',
+          status: created.status,
+          created_at: created.createdAt,
+          projects: created.projects ?? [],
+          project_ids: created.project_ids ?? [],
+          owner_id: null,
+        },
+        userId: created.id,
+      };
+    }
+
     this.assertSuperAdmin(actor);
+    const email = dto.email?.trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException('Valid email is required.');
+    }
+
+    const existing = await this.prisma.freelancerProfile.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException('A user with this email already exists.');
+    }
+
+    const role =
+      resolvedType === 'super_admin' || dto.role === 'super_admin'
+        ? 'super_admin'
+        : 'freelancer';
     const passwordHash = dto.password ? await bcrypt.hash(dto.password, 12) : null;
-    return this.prisma.freelancerProfile.create({
+
+    const created = await this.prisma.freelancerProfile.create({
       data: {
-        email: dto.email.trim().toLowerCase(),
-        name: dto.name ?? null,
-        role: dto.role ?? 'freelancer',
+        email,
+        name: dto.name?.trim() || email.split('@')[0],
+        role,
+        status: dto.status ?? 'active',
         passwordHash,
       },
       select: {
@@ -245,11 +320,50 @@ export class UsersService {
         createdAt: true,
       },
     });
+
+    const projectIds = dto.projectIds?.length
+      ? [...new Set(dto.projectIds)]
+      : dto.projectId
+        ? [dto.projectId]
+        : [];
+    let assignedProjects: Array<{ id: string; name: string }> = [];
+
+    if (projectIds.length > 0) {
+      await this.prisma.project.updateMany({
+        where: { id: { in: projectIds } },
+        data: { ownerId: created.id },
+      });
+      assignedProjects = await this.prisma.project.findMany({
+        where: { id: { in: projectIds } },
+        select: { id: true, name: true },
+      });
+    }
+
+    const isSuper = created.role === 'super_admin';
+    return {
+      success: true,
+      userId: created.id,
+      user: {
+        id: created.id,
+        userType: isSuper ? 'super_admin' : 'freelancer',
+        name: created.name || email.split('@')[0],
+        email: created.email,
+        username: null,
+        loginId: null,
+        role: created.role,
+        roleDisplay: isSuper ? 'Super Admin' : 'Freelancer',
+        status: created.status,
+        created_at: created.createdAt,
+        projects: assignedProjects,
+        project_ids: assignedProjects.map((p) => p.id),
+        owner_id: created.id,
+      },
+    };
   }
 
   async updateUser(id: string, dto: UpdateFreelancerUserDto, actor: AuthActor) {
     this.assertSuperAdmin(actor);
-    return this.prisma.freelancerProfile.update({
+    const updated = await this.prisma.freelancerProfile.update({
       where: { id },
       data: {
         name: dto.name,
@@ -265,6 +379,18 @@ export class UsersService {
         updatedAt: true,
       },
     });
+
+    if (dto.projectIds) {
+      const uniqueIds = [...new Set(dto.projectIds)];
+      if (uniqueIds.length > 0) {
+        await this.prisma.project.updateMany({
+          where: { id: { in: uniqueIds } },
+          data: { ownerId: id },
+        });
+      }
+    }
+
+    return updated;
   }
 
   async deleteUser(id: string, actor: AuthActor) {
@@ -275,21 +401,137 @@ export class UsersService {
 
   async resetUserPassword(id: string, dto: AdminResetPasswordDto, actor: AuthActor) {
     this.assertSuperAdmin(actor);
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const pwd = dto.password ?? dto.newPassword;
+    if (!pwd || pwd.length < 6) {
+      throw new BadRequestException('Password must be at least 6 characters.');
+    }
+    const passwordHash = await bcrypt.hash(pwd, 12);
     await this.prisma.freelancerProfile.update({
       where: { id },
       data: { passwordHash },
     });
-    return { ok: true };
+    return { ok: true, new_password: pwd };
   }
 
   async switchRole(dto: SwitchRoleDto, actor: AuthActor) {
     this.assertSuperAdmin(actor);
-    return this.prisma.freelancerProfile.update({
-      where: { id: dto.userId },
-      data: { role: dto.role },
-      select: { id: true, email: true, role: true },
-    });
+
+    const targetType = dto.targetType ?? dto.role;
+    if (!targetType) {
+      throw new BadRequestException('targetType or role is required.');
+    }
+
+    // Simple role toggle on FreelancerProfile
+    if (!dto.currentType || (dto.currentType !== 'team_user' && targetType !== 'team_user')) {
+      if (targetType === 'team_user') {
+        throw new BadRequestException('Cannot switch to team_user without currentType.');
+      }
+      return this.prisma.freelancerProfile.update({
+        where: { id: dto.userId },
+        data: { role: targetType },
+        select: { id: true, email: true, role: true },
+      });
+    }
+
+    if (dto.currentType === 'team_user' && (targetType === 'freelancer' || targetType === 'super_admin')) {
+      const tu = await this.prisma.teamUser.findUnique({ where: { id: dto.userId } });
+      if (!tu) throw new NotFoundException('Team user not found');
+
+      const email = (dto.email ?? tu.email)?.trim().toLowerCase();
+      if (!email) throw new BadRequestException('Email is required to convert to freelancer/admin.');
+
+      const existingFp = await this.prisma.freelancerProfile.findUnique({ where: { email } });
+      if (existingFp) throw new ConflictException('A freelancer with this email already exists.');
+
+      const passwordHash = dto.password
+        ? await bcrypt.hash(dto.password, 12)
+        : tu.passwordHash;
+
+      const created = await this.prisma.freelancerProfile.create({
+        data: {
+          email,
+          name: dto.name?.trim() || tu.name,
+          role: targetType,
+          status: dto.status ?? tu.status,
+          passwordHash,
+        },
+        select: { id: true, email: true, name: true, role: true },
+      });
+
+      if (dto.projectIds?.length) {
+        await this.prisma.project.updateMany({
+          where: { id: { in: [...new Set(dto.projectIds)] } },
+          data: { ownerId: created.id },
+        });
+      }
+
+      await this.prisma.teamUser.delete({ where: { id: tu.id } });
+      return {
+        message: 'User converted successfully',
+        user: created,
+        credentials: dto.password
+          ? {
+              name: created.name ?? email,
+              identifier: created.email,
+              userType: targetType === 'super_admin' ? 'Super Admin' : 'Freelancer',
+              password: dto.password,
+            }
+          : undefined,
+      };
+    }
+
+    if ((dto.currentType === 'freelancer' || dto.currentType === 'super_admin') && targetType === 'team_user') {
+      const fp = await this.prisma.freelancerProfile.findUnique({ where: { id: dto.userId } });
+      if (!fp) throw new NotFoundException('Freelancer user not found');
+
+      const username = (dto.username ?? fp.email.split('@')[0]).trim().toLowerCase();
+      const existingTu = await this.prisma.teamUser.findUnique({ where: { username } });
+      if (existingTu) throw new ConflictException('Username is already taken.');
+
+      const passwordHash = dto.password
+        ? await bcrypt.hash(dto.password, 12)
+        : fp.passwordHash;
+      if (!passwordHash) {
+        throw new BadRequestException('Password is required to convert to team member.');
+      }
+
+      const projectIds = dto.projectIds?.length ? [...new Set(dto.projectIds)] : [];
+      const created = await this.prisma.teamUser.create({
+        data: {
+          name: dto.name?.trim() || fp.name || username,
+          username,
+          email: (dto.email ?? fp.email)?.trim().toLowerCase() || null,
+          role: 'team_member',
+          status: dto.status ?? fp.status,
+          projectId: projectIds[0] ?? null,
+          passwordHash,
+        },
+        select: { id: true, name: true, username: true, email: true, role: true },
+      });
+
+      if (projectIds.length > 0) {
+        await this.prisma.projectTeamMember.createMany({
+          data: projectIds.map((pid) => ({ projectId: pid, teamUserId: created.id })),
+          skipDuplicates: true,
+        });
+      }
+
+      await this.prisma.freelancerProfile.delete({ where: { id: fp.id } });
+      return {
+        message: 'User converted successfully',
+        user: created,
+        credentials: dto.password
+          ? {
+              name: created.name,
+              identifier: `@${created.username}`,
+              userType: 'Team Member',
+              password: dto.password,
+            }
+          : undefined,
+      };
+    }
+
+    throw new BadRequestException('Invalid role switch request.');
   }
 
   async listTeamUsers(actor: AuthActor) {
@@ -327,8 +569,16 @@ export class UsersService {
     return { users };
   }
 
-  async createTeamUser(dto: CreateTeamUserDto) {
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+  async createTeamUser(dto: CreateTeamUserDto, actor: AuthActor) {
+    const username = dto.username.trim().toLowerCase();
+    const existing = await this.prisma.teamUser.findUnique({
+      where: { username },
+      select: { id: true },
+    });
+    if (existing) {
+      throw new ConflictException('Username is already taken.');
+    }
+
     const projectIds = dto.projectIds?.length
       ? [...new Set(dto.projectIds)]
       : dto.projectId
@@ -336,12 +586,24 @@ export class UsersService {
         : [];
     const primaryProjectId = projectIds[0] ?? null;
 
+    const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    if (!isAdmin && projectIds.length > 0) {
+      const ownedCount = await this.prisma.project.count({
+        where: { id: { in: projectIds }, ownerId: actor.id },
+      });
+      if (ownedCount !== projectIds.length) {
+        throw new ForbiddenException('You can only assign team members to your own projects.');
+      }
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+
     const created = await this.prisma.teamUser.create({
       data: {
         name: dto.name,
-        username: dto.username.trim().toLowerCase(),
+        username,
         email: dto.email ? dto.email.trim().toLowerCase() || null : null,
-        role: dto.role ?? 'member',
+        role: dto.role ?? 'team_member',
         status: dto.status ?? 'active',
         projectId: primaryProjectId,
         passwordHash,
@@ -358,10 +620,15 @@ export class UsersService {
       },
     });
 
+    let assignedProjects: Array<{ id: string; name: string }> = [];
     if (projectIds.length > 0) {
       await this.prisma.projectTeamMember.createMany({
         data: projectIds.map((pid) => ({ projectId: pid, teamUserId: created.id })),
         skipDuplicates: true,
+      });
+      assignedProjects = await this.prisma.project.findMany({
+        where: { id: { in: projectIds } },
+        select: { id: true, name: true },
       });
     }
 
@@ -369,12 +636,39 @@ export class UsersService {
       ...created,
       project_id: created.projectId,
       created_at: created.createdAt,
+      projects: assignedProjects,
+      project_ids: assignedProjects.map((p) => p.id),
     };
   }
 
-  async updateTeamUser(id: string, dto: UpdateTeamUserDto) {
+  async updateTeamUser(id: string, dto: UpdateTeamUserDto, actor: AuthActor) {
     const existing = await this.prisma.teamUser.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Team user not found');
+
+    const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    if (!isAdmin) {
+      const hasAccess = await this.prisma.projectTeamMember.findFirst({
+        where: { teamUserId: id, project: { ownerId: actor.id } },
+      });
+      const ownsPrimary = existing.projectId
+        ? await this.prisma.project.findFirst({
+            where: { id: existing.projectId, ownerId: actor.id },
+          })
+        : null;
+      if (!hasAccess && !ownsPrimary) {
+        throw new ForbiddenException('You do not have permission to update this team member.');
+      }
+    }
+
+    const uniqueProjectIds = dto.projectIds ? [...new Set(dto.projectIds)] : undefined;
+    if (!isAdmin && uniqueProjectIds && uniqueProjectIds.length > 0) {
+      const ownedCount = await this.prisma.project.count({
+        where: { id: { in: uniqueProjectIds }, ownerId: actor.id },
+      });
+      if (ownedCount !== uniqueProjectIds.length) {
+        throw new ForbiddenException('You can only assign team members to your own projects.');
+      }
+    }
 
     const updated = await this.prisma.teamUser.update({
       where: { id },
@@ -388,6 +682,9 @@ export class UsersService {
               : undefined,
         role: dto.role,
         status: dto.status,
+        ...(uniqueProjectIds !== undefined
+          ? { projectId: uniqueProjectIds[0] ?? null }
+          : {}),
       },
       select: {
         id: true,
@@ -400,24 +697,69 @@ export class UsersService {
       },
     });
 
+    if (uniqueProjectIds !== undefined) {
+      await this.prisma.projectTeamMember.deleteMany({
+        where: {
+          teamUserId: id,
+          ...(isAdmin ? {} : { project: { ownerId: actor.id } }),
+        },
+      });
+      if (uniqueProjectIds.length > 0) {
+        await this.prisma.projectTeamMember.createMany({
+          data: uniqueProjectIds.map((pid) => ({ projectId: pid, teamUserId: id })),
+          skipDuplicates: true,
+        });
+      }
+    }
+
     return {
       ...updated,
       updated_at: updated.updatedAt,
     };
   }
 
-  async deleteTeamUser(id: string) {
+  async deleteTeamUser(id: string, actor: AuthActor) {
+    const existing = await this.prisma.teamUser.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Team user not found');
+
+    const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    if (!isAdmin) {
+      const ownsProject = await this.prisma.projectTeamMember.findFirst({
+        where: { teamUserId: id, project: { ownerId: actor.id } },
+      });
+      if (!ownsProject) {
+        throw new ForbiddenException('You do not have permission to delete this team member.');
+      }
+    }
+
     await this.prisma.teamUser.delete({ where: { id } });
     return { deleted: true };
   }
 
-  async resetTeamUserPassword(id: string, dto: AdminResetPasswordDto) {
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+  async resetTeamUserPassword(id: string, dto: AdminResetPasswordDto, actor: AuthActor) {
+    const existing = await this.prisma.teamUser.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Team user not found');
+
+    const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    if (!isAdmin) {
+      const ownsProject = await this.prisma.projectTeamMember.findFirst({
+        where: { teamUserId: id, project: { ownerId: actor.id } },
+      });
+      if (!ownsProject) {
+        throw new ForbiddenException('You do not have permission to reset this password.');
+      }
+    }
+
+    const pwd = dto.password ?? dto.newPassword;
+    if (!pwd || pwd.length < 6) {
+      throw new BadRequestException('Password must be at least 6 characters.');
+    }
+    const passwordHash = await bcrypt.hash(pwd, 12);
     await this.prisma.teamUser.update({
       where: { id },
       data: { passwordHash },
     });
-    return { ok: true };
+    return { ok: true, new_password: pwd };
   }
 
   private assertSuperAdmin(actor: AuthActor) {

@@ -105,8 +105,9 @@ export class UpdateTaskDto {
 }
 
 export class BatchTasksDto {
+  @IsOptional()
   @IsArray()
-  taskIds!: string[];
+  taskIds?: string[];
 
   @IsOptional()
   @IsIn(['todo', 'in_progress', 'blocked', 'in_review', 'done'])
@@ -120,6 +121,36 @@ export class BatchTasksDto {
   @IsOptional()
   @IsIn(['low', 'medium', 'high', 'urgent'])
   priority?: 'low' | 'medium' | 'high' | 'urgent';
+
+  @IsOptional()
+  @IsUUID()
+  projectId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  project_id?: string;
+
+  @IsOptional()
+  @IsUUID()
+  storyId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  story_id?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  tasks?: Array<{
+    title: string;
+    description?: string;
+    priority?: 'low' | 'medium' | 'high' | 'urgent';
+    category?: 'frontend' | 'backend' | 'fullstack' | 'test' | null;
+    due_date?: string | null;
+    dueDate?: string | null;
+    assignee_id?: string | null;
+    assigneeId?: string | null;
+    assignee?: { id: string; name: string; type?: string } | null;
+  }>;
 }
 
 export class StartTimerDto {

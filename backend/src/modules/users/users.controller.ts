@@ -75,28 +75,36 @@ export class UsersController {
   }
 
   @Post('team-users')
-  createTeamUser(@Body() dto: CreateTeamUserDto) {
-    return this.usersService.createTeamUser(dto);
+  createTeamUser(
+    @Body() dto: CreateTeamUserDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.usersService.createTeamUser(dto, actor);
   }
 
   @Patch('team-users/:id')
   updateTeamUser(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTeamUserDto,
+    @CurrentActor() actor: AuthActor,
   ) {
-    return this.usersService.updateTeamUser(id, dto);
+    return this.usersService.updateTeamUser(id, dto, actor);
   }
 
   @Delete('team-users/:id')
-  deleteTeamUser(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.deleteTeamUser(id);
+  deleteTeamUser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.usersService.deleteTeamUser(id, actor);
   }
 
   @Post('team-users/:id/reset-password')
   resetTeamUserPassword(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AdminResetPasswordDto,
+    @CurrentActor() actor: AuthActor,
   ) {
-    return this.usersService.resetTeamUserPassword(id, dto);
+    return this.usersService.resetTeamUserPassword(id, dto, actor);
   }
 }

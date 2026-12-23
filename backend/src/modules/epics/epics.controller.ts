@@ -12,6 +12,7 @@ import {
 import { CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
+  CorrectEpicNameDto,
   CreateEpicDto,
   CreateEpicFeedbackDto,
   UpdateEpicDto,
@@ -37,8 +38,8 @@ export class EpicsController {
   }
 
   @Post('correct-name')
-  correctName(@Body() body: { name: string }) {
-    return { name: body.name.trim() };
+  correctName(@Body() dto: CorrectEpicNameDto) {
+    return { name: dto.name.trim() };
   }
 
   @Patch(':id')

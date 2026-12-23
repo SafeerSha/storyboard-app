@@ -1,8 +1,13 @@
 import { IsEmail, IsIn, IsOptional, IsString, IsUUID, MinLength, ValidateIf } from 'class-validator';
 
 export class CreateClientDto {
+  @IsOptional()
   @IsUUID()
-  projectId!: string;
+  projectId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  project_id?: string;
 
   @IsString()
   name!: string;
@@ -15,6 +20,10 @@ export class CreateClientDto {
   @IsOptional()
   @IsString()
   loginId?: string;
+
+  @IsOptional()
+  @IsString()
+  login_id?: string;
 
   @IsOptional()
   @IsString()
