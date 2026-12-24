@@ -108,7 +108,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const prismaMapped = mapPrismaError(exception);
     if (prismaMapped) {
-      this.logger.warn(`Prisma error mapped to ${prismaMapped.status}: ${prismaMapped.message}`);
+      const err = exception as { code?: unknown; meta?: unknown };
+      this.logger.warn(
+        `Prisma error ${String(err.code ?? 'unknown')} mapped to ${prismaMapped.status}: ${prismaMapped.message} meta=${JSON.stringify(err.meta ?? {})}`,
+      );
       response.status(prismaMapped.status).json({
         statusCode: prismaMapped.status,
         message: prismaMapped.message,
