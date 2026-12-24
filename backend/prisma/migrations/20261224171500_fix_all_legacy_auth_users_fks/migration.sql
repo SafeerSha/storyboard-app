@@ -36,7 +36,7 @@ BEGIN
       rec.table_schema, rec.table_name, rec.conname
     );
     EXECUTE format(
-      'ALTER TABLE %I.%I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES public.freelancer_profiles(id) ON DELETE CASCADE ON UPDATE CASCADE',
+      'ALTER TABLE %I.%I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES public.freelancer_profiles(id) ON DELETE CASCADE ON UPDATE CASCADE NOT VALID',
       rec.table_schema, rec.table_name, rec.table_name || '_' || rec.column_name || '_fkey', rec.column_name
     );
   END LOOP;
