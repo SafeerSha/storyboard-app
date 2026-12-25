@@ -42,6 +42,8 @@ export interface EpicFolderProps {
   onToggle: () => void;
   onStatusCycle?: (newStatus: EpicKanbanStatus) => void;
   onPriorityChange?: (newPriority: EpicPriority) => void;
+  hideInlineMediaButton?: boolean;
+  autoStatus?: boolean;
   actions?: React.ReactNode;
   headerExtra?: React.ReactNode;
   emptyMessage?: string;
@@ -64,6 +66,8 @@ export function EpicFolder({
   onToggle,
   onStatusCycle,
   onPriorityChange,
+  hideInlineMediaButton = false,
+  autoStatus = false,
   actions,
   headerExtra,
   emptyMessage = "No stories in this Module yet.",
@@ -252,8 +256,8 @@ export function EpicFolder({
             className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 pt-1 border-t border-slate-200/40"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Story 2: Attach Media */}
-            {!isUncategorized && !readOnly && (
+            {/* Story 2: Attach Media (hidden when moved into dropdown) */}
+            {!isUncategorized && !readOnly && !hideInlineMediaButton && (
               <button
                 type="button"
                 onClick={() => setShowMediaModal(true)}
@@ -265,20 +269,30 @@ export function EpicFolder({
               </button>
             )}
 
-            {/* Story 1: Status Indicator Icon in top right */}
+            {/* Story 1: Status Indicator Icon (auto-managed when autoStatus=true) */}
             {!isUncategorized && !readOnly && (
-              <button
-                type="button"
-                onClick={handleCycleStatus}
-                title={`Status: ${getEpicStatusLabel(optimisticStatus)} • Click to advance status`}
-                aria-label={`Current status: ${getEpicStatusLabel(optimisticStatus)}. Click to cycle.`}
-                className={`group/icon relative grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs ${columnConfig.badgeBg} ${columnConfig.borderColor} border-[rgba(15,23,42,0.12)] hover:border-[#F97316]`}
-              >
-                {renderStatusIcon()}
-                <span className="sr-only">
-                  {getEpicStatusLabel(optimisticStatus)} - Click to cycle status
+              autoStatus ? (
+                <span
+                  title={`Status: ${getEpicStatusLabel(optimisticStatus)} (auto-updated from stories)`}
+                  aria-label={`Status: ${getEpicStatusLabel(optimisticStatus)} (automatic)`}
+                  className={`relative grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border shadow-2xs ${columnConfig.badgeBg} ${columnConfig.borderColor} border-[rgba(15,23,42,0.12)]`}
+                >
+                  {renderStatusIcon()}
                 </span>
-              </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleCycleStatus}
+                  title={`Status: ${getEpicStatusLabel(optimisticStatus)} • Click to advance status`}
+                  aria-label={`Current status: ${getEpicStatusLabel(optimisticStatus)}. Click to cycle.`}
+                  className={`group/icon relative grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs ${columnConfig.badgeBg} ${columnConfig.borderColor} border-[rgba(15,23,42,0.12)] hover:border-[#F97316]`}
+                >
+                  {renderStatusIcon()}
+                  <span className="sr-only">
+                    {getEpicStatusLabel(optimisticStatus)} - Click to cycle status
+                  </span>
+                </button>
+              )
             )}
 
             {actions}

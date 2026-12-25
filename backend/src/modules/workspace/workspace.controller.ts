@@ -21,6 +21,7 @@ import { AiService } from '../../common/services/ai.service.js';
 import { StorageService } from '../../common/services/storage.service.js';
 import { AllowedActors, CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
+import { GenerateStoriesDto } from './workspace.dto.js';
 
 const SUPPORTED_IMAGE_TYPES = new Set([
   'image/jpeg',
@@ -305,21 +306,118 @@ export class WorkspaceController {
   @Post('generate-stories')
   @AllowedActors('freelancer', 'super_admin')
   async generateStories(
-    @Body() body: { requirement: string; projectId: string },
+    @Body() dto: GenerateStoriesDto,
     @CurrentActor() actor: AuthActor,
   ) {
     const project = await this.projectAccess.assertProjectAccess(
-      body.projectId,
+      dto.projectId,
       actor,
     );
-    const stories = await this.aiService.generateStories(
-      body.requirement,
+
+    let epic: { id: string; name: string; description: string | null } | null = null;
+    if (dto.epicId) {
+      epic = await this.prisma.epic.findFirst({
+        where: { id: dto.epicId, projectId: dto.projectId },
+        select: { id: true, name: true, description: true },
+      });
+      if (!epic) {
+        throw new NotFoundException('Epic not found or does not belong to this project.');
+      }
+    }
+
+    const explicitRequirement = dto.requirement?.trim() ?? '';
+    const derivedRequirement = explicitRequirement
+      ? explicitRequirement
+      : epic
+        ? [
+            `Module / Epic: ${epic.name}`,
+            epic.description?.trim() ? `Description: ${epic.description.trim()}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : '';
+
+    if (!derivedRequirement) {
+      throw new BadRequestException('Either requirement or epicId is required.');
+    }
+
+    const generated = await this.aiService.generateStories(
+      derivedRequirement,
       project.name,
+      explicitRequirement ? epic?.name : undefined,
     );
+
+    if (generated.length === 0) {
+      throw new ServiceUnavailableException(
+        'Could not generate stories. Check your Gemini configuration and try again.',
+      );
+    }
+
+    const shouldSave = dto.save !== false && Boolean(epic);
+    if (!shouldSave) {
+      return {
+        projectId: dto.projectId,
+        requirement: derivedRequirement,
+        stories: generated.map((g) => ({
+          project_id: dto.projectId,
+          epic_id: epic?.id ?? null,
+          title: g.title,
+          description: g.description,
+          acceptance_criteria: g.acceptanceCriteria ?? [],
+          assumptions: [],
+          clarifications: [],
+          status: 'new',
+          story_type: g.storyType,
+          raw_requirement: derivedRequirement,
+          created_by_id: actor.id,
+        })),
+      };
+    }
+
+    const created = await this.prisma.$transaction(
+      generated.map((g) =>
+        this.prisma.story.create({
+          data: {
+            projectId: dto.projectId,
+            epicId: epic!.id,
+            title: g.title,
+            description: g.description,
+            acceptanceCriteria: g.acceptanceCriteria ?? [],
+            assumptions: [],
+            clarifications: [],
+            status: 'new',
+            storyType: g.storyType,
+            rawRequirement: derivedRequirement,
+            createdById: actor.id,
+          },
+        }),
+      ),
+    );
+
     return {
-      projectId: body.projectId,
-      requirement: body.requirement,
-      stories,
+      projectId: dto.projectId,
+      requirement: derivedRequirement,
+      stories: created.map((s) => ({
+        ...s,
+        project_id: s.projectId,
+        epic_id: s.epicId ?? null,
+        raw_requirement: s.rawRequirement ?? null,
+        acceptance_criteria: s.acceptanceCriteria ?? [],
+        story_type: s.storyType ?? 'feature',
+        feature_branch: s.featureBranch ?? null,
+        pull_request_url: s.pullRequestUrl ?? null,
+        created_by_id: s.createdById ?? null,
+        team_review_status: s.teamReviewStatus ?? 'pending',
+        team_approved_by_id: s.teamApprovedById ?? null,
+        team_approved_by_name: s.teamApprovedByName ?? null,
+        team_approved_at: s.teamApprovedAt ?? null,
+        client_review_status: s.clientReviewStatus ?? 'pending',
+        client_approved_by_id: s.clientApprovedById ?? null,
+        client_approved_by_name: s.clientApprovedByName ?? null,
+        client_approved_at: s.clientApprovedAt ?? null,
+        created_at: s.createdAt,
+        updated_at: s.updatedAt,
+      })),
     };
   }
 

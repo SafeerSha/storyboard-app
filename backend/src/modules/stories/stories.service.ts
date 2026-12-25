@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
@@ -76,25 +76,63 @@ export class StoriesService {
     return { stories: rows.map((s) => this.normalizeStory(s)) };
   }
 
+  private async syncEpicStatus(epicId: string | null | undefined): Promise<void> {
+    if (!epicId) return;
+    const stories = await this.prisma.story.findMany({
+      where: { epicId },
+      select: { status: true },
+    });
+    let nextStatus = 'backlog';
+    if (stories.length > 0) {
+      const statuses = stories.map((s) => (s.status || '').toLowerCase());
+      if (statuses.every((st) => st === 'done' || st === 'completed')) {
+        nextStatus = 'done';
+      } else if (
+        statuses.some(
+          (st) =>
+            st === 'active' ||
+            st === 'in_development' ||
+            st === 'review' ||
+            st === 'changes_requested' ||
+            st === 'done' ||
+            st === 'completed',
+        )
+      ) {
+        nextStatus = 'in_progress';
+      } else {
+        nextStatus = 'todo';
+      }
+    }
+    await this.prisma.epic.updateMany({
+      where: { id: epicId, status: { not: nextStatus } },
+      data: { status: nextStatus },
+    });
+  }
+
   async create(dto: CreateStoryDto, actor: AuthActor) {
-    await this.projectAccess.assertProjectAccess(dto.projectId, actor);
+    const projectId = dto.projectId ?? dto.project_id;
+    if (!projectId) {
+      throw new BadRequestException('projectId must be a UUID');
+    }
+    await this.projectAccess.assertProjectAccess(projectId, actor);
     const created = await this.prisma.story.create({
       data: {
-        projectId: dto.projectId,
-        epicId: dto.epicId ?? null,
-        rawRequirement: dto.rawRequirement ?? null,
+        projectId,
+        epicId: dto.epicId ?? dto.epic_id ?? null,
+        rawRequirement: dto.rawRequirement ?? dto.raw_requirement ?? null,
         title: dto.title,
         description: dto.description ?? '',
-        acceptanceCriteria: (dto.acceptanceCriteria ?? []) as Prisma.InputJsonValue,
+        acceptanceCriteria: (dto.acceptanceCriteria ?? dto.acceptance_criteria ?? []) as Prisma.InputJsonValue,
         assumptions: (dto.assumptions ?? []) as Prisma.InputJsonValue,
         clarifications: (dto.clarifications ?? []) as Prisma.InputJsonValue,
         status: dto.status ?? 'new',
-        storyType: dto.storyType ?? 'feature',
-        featureBranch: dto.featureBranch ?? null,
-        pullRequestUrl: dto.pullRequestUrl ?? null,
+        storyType: dto.storyType ?? dto.story_type ?? 'feature',
+        featureBranch: dto.featureBranch ?? dto.feature_branch ?? null,
+        pullRequestUrl: dto.pullRequestUrl ?? dto.pull_request_url ?? null,
         createdById: actor.id,
       },
     });
+    await this.syncEpicStatus(created.epicId);
     const normalized = this.normalizeStory(created);
     return { ...normalized, story: normalized };
   }
@@ -124,20 +162,29 @@ export class StoriesService {
       orderBy: { revisionNumber: 'desc' },
     });
 
+    const epicId = dto.epicId !== undefined ? dto.epicId : dto.epic_id;
+    const acceptanceCriteria =
+      dto.acceptanceCriteria !== undefined ? dto.acceptanceCriteria : dto.acceptance_criteria;
+    const storyType = dto.storyType !== undefined ? dto.storyType : dto.story_type;
+    const featureBranch =
+      dto.featureBranch !== undefined ? dto.featureBranch : dto.feature_branch;
+    const pullRequestUrl =
+      dto.pullRequestUrl !== undefined ? dto.pullRequestUrl : dto.pull_request_url;
+
     const [updated] = await this.prisma.$transaction([
       this.prisma.story.update({
         where: { id },
         data: {
-          epicId: dto.epicId,
+          ...(epicId !== undefined ? { epicId } : {}),
           title: dto.title,
           description: dto.description,
-          acceptanceCriteria: dto.acceptanceCriteria as Prisma.InputJsonValue | undefined,
+          acceptanceCriteria: acceptanceCriteria as Prisma.InputJsonValue | undefined,
           assumptions: dto.assumptions as Prisma.InputJsonValue | undefined,
           clarifications: dto.clarifications as Prisma.InputJsonValue | undefined,
           status: dto.status,
-          storyType: dto.storyType,
-          featureBranch: dto.featureBranch,
-          pullRequestUrl: dto.pullRequestUrl,
+          storyType,
+          featureBranch,
+          pullRequestUrl,
         },
       }),
       this.prisma.storyRevision.create({
@@ -156,6 +203,11 @@ export class StoriesService {
       }),
     ]);
 
+    await this.syncEpicStatus(updated.epicId);
+    if (existing.epicId && existing.epicId !== updated.epicId) {
+      await this.syncEpicStatus(existing.epicId);
+    }
+
     const normalized = this.normalizeStory(updated);
     return { ...normalized, story: normalized };
   }
@@ -165,6 +217,7 @@ export class StoriesService {
     if (!existing) throw new NotFoundException('Story not found');
     await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
     await this.prisma.story.delete({ where: { id } });
+    await this.syncEpicStatus(existing.epicId);
     return { deleted: true };
   }
 

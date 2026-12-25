@@ -27,6 +27,7 @@ const nextConfig = {
       "/api/client/:path*",
       "/api/team/:path*",
       "/api/projects/:path*",
+      "/api/organizations/:path*",
       "/api/remuneration/:path*",
       "/api/remunerations/:path*",
       "/api/stories/:path*",

@@ -154,7 +154,7 @@ export function registerWriteTools(server: McpServer, actor: ActorContext, timeo
     "update_story",
     {
       description:
-        "Update an existing story's title, description, acceptance criteria, assumptions, clarifications, epic, or status. Automatically creates revision snapshots in story_revisions on material changes and resets approved status to review.",
+        "Update an existing story's title, description, acceptance criteria, assumptions, clarifications, epic, or status. Automatically creates revision snapshots in story_revisions on material changes and resets approved status to review. Use status='in_development' when starting implementation of a story and status='completed' once development and verification are complete.",
       inputSchema: z.object({
         storyId: z.string().uuid().describe("UUID of the story to update"),
         title: z.string().min(1).max(500).optional().describe("Updated story title"),

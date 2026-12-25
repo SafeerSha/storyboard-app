@@ -5,7 +5,7 @@ import { registerWriteTools } from "./write-tools.js";
 
 /**
  * Registers all active MCP tools for the Reqly server:
- * - 6 Read-only inspection tools
+ * - 7 Read-only inspection tools
  * - 4 Authoritative write tools
  */
 export function registerAllTools(server: McpServer, actor: ActorContext, timeoutMs: number = 15000) {

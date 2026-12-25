@@ -1,16 +1,29 @@
 import { IsArray, IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class CreateStoryDto {
+  @IsOptional()
   @IsUUID()
-  projectId!: string;
+  projectId?: string;
 
   @IsOptional()
   @IsUUID()
-  epicId?: string;
+  project_id?: string;
+
+  @IsOptional()
+  @IsUUID()
+  epicId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  epic_id?: string | null;
 
   @IsOptional()
   @IsString()
   rawRequirement?: string;
+
+  @IsOptional()
+  @IsString()
+  raw_requirement?: string;
 
   @IsString()
   title!: string;
@@ -22,6 +35,10 @@ export class CreateStoryDto {
   @IsOptional()
   @IsArray()
   acceptanceCriteria?: unknown[];
+
+  @IsOptional()
+  @IsArray()
+  acceptance_criteria?: unknown[];
 
   @IsOptional()
   @IsArray()
@@ -40,18 +57,34 @@ export class CreateStoryDto {
   storyType?: 'feature' | 'bug' | 'improvement';
 
   @IsOptional()
+  @IsIn(['feature', 'bug', 'improvement'])
+  story_type?: 'feature' | 'bug' | 'improvement';
+
+  @IsOptional()
   @IsString()
   featureBranch?: string;
 
   @IsOptional()
   @IsString()
+  feature_branch?: string;
+
+  @IsOptional()
+  @IsString()
   pullRequestUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  pull_request_url?: string;
 }
 
 export class UpdateStoryDto {
   @IsOptional()
   @IsUUID()
   epicId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  epic_id?: string | null;
 
   @IsOptional()
   @IsString()
@@ -67,6 +100,10 @@ export class UpdateStoryDto {
 
   @IsOptional()
   @IsArray()
+  acceptance_criteria?: unknown[];
+
+  @IsOptional()
+  @IsArray()
   assumptions?: unknown[];
 
   @IsOptional()
@@ -82,12 +119,24 @@ export class UpdateStoryDto {
   storyType?: 'feature' | 'bug' | 'improvement';
 
   @IsOptional()
+  @IsIn(['feature', 'bug', 'improvement'])
+  story_type?: 'feature' | 'bug' | 'improvement';
+
+  @IsOptional()
   @IsString()
   featureBranch?: string;
 
   @IsOptional()
   @IsString()
+  feature_branch?: string;
+
+  @IsOptional()
+  @IsString()
   pullRequestUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  pull_request_url?: string;
 }
 
 export class CreateStoryFeedbackDto {

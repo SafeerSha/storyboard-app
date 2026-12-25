@@ -39,7 +39,7 @@ export class EpicsController {
 
   @Post('correct-name')
   correctName(@Body() dto: CorrectEpicNameDto) {
-    return { name: dto.name.trim() };
+    return this.epicsService.correctName(dto.name, dto.description);
   }
 
   @Patch(':id')

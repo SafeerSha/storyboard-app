@@ -12,6 +12,10 @@ export class CreateEpicDto {
   description?: string;
 
   @IsOptional()
+  @IsString()
+  status?: string;
+
+  @IsOptional()
   @IsIn(['low', 'medium', 'high'])
   priority?: 'low' | 'medium' | 'high';
 

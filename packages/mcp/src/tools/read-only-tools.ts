@@ -7,7 +7,7 @@ import { StoryService } from "../services/story-service.js";
 import { formatToolError, formatToolSuccess, withTimeout } from "../utils/errors.js";
 
 /**
- * Registers the 6 authoritative read-only tools for Reqly on the MCP Server instance.
+ * Registers the 7 authoritative read-only tools for Reqly on the MCP Server instance.
  * All operations are strictly scoped to the authenticated actor's permissions.
  */
 export function registerReadOnlyTools(server: McpServer, actor: ActorContext, timeoutMs: number = 15000) {
@@ -241,6 +241,35 @@ export function registerReadOnlyTools(server: McpServer, actor: ActorContext, ti
           StoryService.getPendingReviews(actor, args),
           timeoutMs,
           "get_pending_reviews"
+        );
+        return formatToolSuccess(result);
+      } catch (err) {
+        return formatToolError(err);
+      }
+    }
+  );
+
+  // 7. get_epic_spec
+  server.registerTool(
+    "get_epic_spec",
+    {
+      description:
+        "Retrieve a complete, agent-ready Spec Pack for an epic/module (overview, all stories, acceptance criteria checklists, assumptions, open clarifications, readiness summary, and deterministic spec.md markdown). When implementing stories from this spec, call update_story(storyId, { status: 'in_development' }) when starting each story and update_story(storyId, { status: 'completed' }) once implemented and verified.",
+      inputSchema: z.object({
+        epicId: z.string().uuid("Invalid epic UUID format").describe("Unique UUID of the epic/module to generate a spec pack for."),
+        format: z
+          .enum(["both", "markdown", "json"])
+          .optional()
+          .default("both")
+          .describe("Output format: 'both' (default), 'markdown' (specMarkdown + readiness only), or 'json' (structured data + readiness only)."),
+      }),
+    },
+    async (args) => {
+      try {
+        const result = await withTimeout(
+          EpicService.getEpicSpec(actor, args.epicId, args.format),
+          timeoutMs,
+          "get_epic_spec"
         );
         return formatToolSuccess(result);
       } catch (err) {

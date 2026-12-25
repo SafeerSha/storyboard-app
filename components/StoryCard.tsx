@@ -8,6 +8,7 @@ import {
   Plus,
   GitBranch,
   GitPullRequest,
+  Trash2,
 } from "lucide-react";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import {
@@ -30,6 +31,7 @@ interface StoryCardProps {
   onCreateTask?: (story: Story) => void;
   onEditGitLinks?: (story: Story, field: StoryGitLinkField) => void;
   onStatusChange?: (story: Story, newStatus: StoryStatus) => void;
+  onDelete?: (story: Story) => void;
   onClick?: () => void;
 }
 
@@ -43,6 +45,7 @@ export function StoryCard({
   onCreateTask,
   onEditGitLinks,
   onStatusChange,
+  onDelete,
   onClick,
 }: StoryCardProps) {
   const statusVariant = normalizeStoryStatus(story.status);
@@ -242,6 +245,20 @@ export function StoryCard({
             </select>
           ) : (
             <Badge variant={statusVariant} size="sm" className="shrink-0" />
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(story);
+              }}
+              aria-label={`Delete ${story.title}`}
+              title="Delete story"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-transparent text-zinc-400 hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-500 transition cursor-pointer"
+            >
+              <Trash2 size={13} />
+            </button>
           )}
         </div>
       </div>

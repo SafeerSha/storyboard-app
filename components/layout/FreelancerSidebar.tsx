@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Building2,
   Calendar,
   ChevronDown,
   FolderKanban,
@@ -119,6 +120,7 @@ export function FreelancerSidebar({
   const isClientsActive = pathname.startsWith("/clients");
   const isSettingsActive = pathname.startsWith("/settings") || pathname === "/remuneration" || pathname.startsWith("/remuneration/");
   const isUsersActive = pathname.startsWith("/users");
+  const isOrganizationsActive = pathname.startsWith("/organizations");
   const isRemunerationsActive = pathname.startsWith("/remunerations");
 
   const closeMobile = () => setMobileOpen(false);
@@ -269,6 +271,14 @@ export function FreelancerSidebar({
           description: "Manage client organizations & projects",
         },
         {
+          id: "sheet-organizations",
+          label: "Organizations",
+          href: "/organizations",
+          icon: Building2,
+          isActive: isOrganizationsActive,
+          description: "Create workspaces and invite members by @reqlyId or email",
+        },
+        {
           id: "sheet-users",
           label: "Users",
           href: "/users",
@@ -345,6 +355,13 @@ export function FreelancerSidebar({
           href: "/clients",
           icon: Users,
           isActive: isClientsActive,
+        },
+        {
+          id: "dock-organizations",
+          label: "Organizations",
+          href: "/organizations",
+          icon: Building2,
+          isActive: isOrganizationsActive,
         },
         {
           id: "dock-users",
@@ -481,6 +498,13 @@ export function FreelancerSidebar({
                 className={isClientsActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
               />
               <span>Clients</span>
+            </Link>
+            <Link href="/organizations" className={navItemClass(isOrganizationsActive)}>
+              <Building2
+                size={16}
+                className={isOrganizationsActive ? "text-[#F97316] drop-shadow-[0_0_6px_rgba(249,115,22,0.55)]" : "text-zinc-400"}
+              />
+              <span>Organizations</span>
             </Link>
             <Link href="/users" className={navItemClass(isUsersActive)}>
               <ShieldCheck

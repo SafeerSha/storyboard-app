@@ -138,6 +138,7 @@ export class AuthService {
         where: { id: actor.id },
         select: {
           id: true,
+          reqlyId: true,
           email: true,
           name: true,
           fullName: true,

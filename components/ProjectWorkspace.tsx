@@ -12,6 +12,7 @@ import {
   ChevronUp,
   Code2,
   Copy,
+  Paperclip,
   Edit2,
   ExternalLink,
   Layers,
@@ -53,6 +54,7 @@ import {
   getStoryStatusLabel,
 } from "@/lib/types";
 import { EpicFolder } from "@/components/epics/EpicFolder";
+import { EpicMediaModal } from "@/components/epics/EpicMediaModal";
 import { EpicFeedbackThread } from "@/components/epics/EpicFeedbackThread";
 import { EpicKanbanBoard } from "@/components/epics/EpicKanbanBoard";
 import { useRequirementsViewPreference } from "@/hooks/useRequirementsViewPreference";
@@ -107,8 +109,13 @@ export function ProjectWorkspace({
   const [storyGitLink, setStoryGitLink] = useState<{ story: Story; field: StoryGitLinkField } | null>(null);
 
   const [generatingEpicId, setGeneratingEpicId] = useState<string | null>(null);
+  const [addStoryMode, setAddStoryMode] = useState<"manual" | "ai">("manual");
+  const [aiRequirement, setAiRequirement] = useState("");
+  const [generatingAiStories, setGeneratingAiStories] = useState(false);
+  const [aiStoryError, setAiStoryError] = useState("");
   const [editing, setEditing] = useState<Story | null>(null);
   const [activeEpicForNotes, setActiveEpicForNotes] = useState<Epic | null>(null);
+  const [activeEpicForMedia, setActiveEpicForMedia] = useState<Epic | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
@@ -186,6 +193,8 @@ export function ProjectWorkspace({
   const [aiCorrecting, setAiCorrecting] = useState(false);
   const [aiSuggestions, setAiSuggestions] = useState<string[] | null>(null);
   const [aiError, setAiError] = useState("");
+  const [pendingAutoStoriesEpic, setPendingAutoStoriesEpic] = useState<Epic | null>(null);
+  const [autoGeneratingStories, setAutoGeneratingStories] = useState(false);
 
   const [epicFilter, setEpicFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "changes" | StoryLifecycleStatus>("all");
@@ -438,7 +447,7 @@ export function ProjectWorkspace({
   }, [editing]);
 
   // Story Actions
-  function openAddStoryModal(defaultEpicId = "") {
+  function openAddStoryModal(defaultEpicId = "", mode: "manual" | "ai" = "manual") {
     setAddStoryForm({
       epic_id: defaultEpicId || epics[0]?.id || "",
       story_type: "feature",
@@ -447,7 +456,52 @@ export function ProjectWorkspace({
       status: "new",
       acceptance_criteria_text: "",
     });
+    setAddStoryMode(mode);
+    setAiRequirement("");
+    setAiStoryError("");
     setAddStoryModalOpen(true);
+  }
+
+  async function handleGenerateAiStoriesInModal() {
+    if (!aiRequirement.trim()) return;
+    setGeneratingAiStories(true);
+    setAiStoryError("");
+    try {
+      const targetEpicId = addStoryForm.epic_id || "";
+      const res = await fetch("/api/generate-stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          ...(targetEpicId ? { epicId: targetEpicId } : {}),
+          requirement: aiRequirement.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to generate stories");
+
+      const newStories = Array.isArray(data.stories) ? (data.stories as Story[]) : [];
+      if (newStories.length > 0) {
+        setStories((prev) => [...newStories, ...prev]);
+        if (targetEpicId) {
+          setCollapsedEpicIds((prev) => ({ ...prev, [targetEpicId]: false }));
+          setDrawerEpicId(targetEpicId);
+        }
+      }
+      setAiRequirement("");
+      setAddStoryModalOpen(false);
+      toast.success(
+        newStories.length > 1
+          ? `${newStories.length} stories generated successfully`
+          : "Story generated successfully"
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to generate stories. Please try again.";
+      setAiStoryError(msg);
+      toast.error("Unable to generate stories", msg);
+    } finally {
+      setGeneratingAiStories(false);
+    }
   }
 
   async function handleCreateManualStory(addAnother = false) {
@@ -603,7 +657,8 @@ export function ProjectWorkspace({
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to create Epic");
         setEpics((v) => [data, ...v]);
-        toast.success("Epic created successfully");
+        toast.success("Module created successfully");
+        setPendingAutoStoriesEpic(data);
       }
       setEpicModalOpen(false);
       setEditingEpic(null);
@@ -613,6 +668,42 @@ export function ProjectWorkspace({
       toast.error(editingEpic ? "Unable to update epic" : "Unable to create epic");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleAutoGenerateStoriesForEpic() {
+    if (!pendingAutoStoriesEpic) return;
+    const targetEpic = pendingAutoStoriesEpic;
+    setAutoGeneratingStories(true);
+    try {
+      const res = await fetch("/api/generate-stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId,
+          epicId: targetEpic.id,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to generate stories");
+
+      const newStories = Array.isArray(data.stories) ? (data.stories as Story[]) : [];
+      if (newStories.length > 0) {
+        setStories((prev) => [...newStories, ...prev]);
+        setCollapsedEpicIds((prev) => ({ ...prev, [targetEpic.id]: false }));
+        setDrawerEpicId(targetEpic.id);
+      }
+      setPendingAutoStoriesEpic(null);
+      toast.success(
+        newStories.length > 1
+          ? `${newStories.length} stories auto-generated for "${targetEpic.name}"`
+          : `Story auto-generated for "${targetEpic.name}"`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Unable to generate stories";
+      toast.error("Unable to auto-generate stories", msg);
+    } finally {
+      setAutoGeneratingStories(false);
     }
   }
 
@@ -739,14 +830,15 @@ export function ProjectWorkspace({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to correct epic name.");
 
+      const correctedName = String(data.correctedName ?? data.name ?? "").trim();
       const suggestions = Array.from(
-        new Set([data.correctedName, ...(data.alternatives || [])])
+        new Set([correctedName, ...(data.alternatives || [])])
       ).filter(Boolean);
       setAiSuggestions(suggestions);
 
       setEpicForm((prev) => ({
         ...prev,
-        name: data.correctedName,
+        name: correctedName || prev.name || "",
         description: prev.description
           ? prev.description
           : data.suggestedDescription || prev.description,
@@ -755,6 +847,18 @@ export function ProjectWorkspace({
       setAiError(e instanceof Error ? e.message : "Failed to correct epic name.");
     } finally {
       setAiCorrecting(false);
+    }
+  }
+
+  async function copyEpicMcpPrompt(epicId: string, epicName?: string) {
+    const prompt = `Fetch epic ${epicId} with get_epic_spec and implement each story. Mark each story in_development when starting and completed once done and verified.`;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      toast.success(
+        epicName ? `MCP prompt copied for "${epicName}"` : "MCP prompt copied to clipboard"
+      );
+    } catch {
+      toast.error("Unable to copy prompt", "Please copy the epic ID manually.");
     }
   }
 
@@ -1263,7 +1367,7 @@ export function ProjectWorkspace({
               onEditEpic={openEditEpic}
               onDeleteEpic={deleteEpic}
               onAddStory={(epicId) => {
-                setGeneratingEpicId(epicId);
+                openAddStoryModal(epicId, "ai");
               }}
               onStatusChange={handleEpicStatusChange}
               onPriorityChange={handleEpicPriorityChange}
@@ -1330,10 +1434,32 @@ export function ProjectWorkspace({
             ) : (
               <>
                 {visibleEpics.map((epic) => {
+                  const allEpicStories = stories.filter((s) => s.epic_id === epic.id);
                   const epicStories = sortStories(filteredStories.filter((s) => s.epic_id === epic.id));
                   const approvedCount = epicStories.filter((s) => s.status === "approved").length;
                   const changesCount = epicStories.filter((s) => s.status === "changes_requested").length;
                   const epicNotes = notes.filter((n) => n.epic_id === epic.id && n.status !== "archived");
+
+                  // Derive module status automatically from its stories
+                  const derivedStatus: EpicKanbanStatus = (() => {
+                    if (allEpicStories.length === 0) return "backlog";
+                    const normalized = allEpicStories.map((s) => (s.status || "").toLowerCase());
+                    if (normalized.every((st) => st === "done" || st === "completed")) return "done";
+                    if (
+                      normalized.some(
+                        (st) =>
+                          st === "active" ||
+                          st === "in_development" ||
+                          st === "review" ||
+                          st === "changes_requested" ||
+                          st === "done" ||
+                          st === "completed"
+                      )
+                    ) {
+                      return "in_progress";
+                    }
+                    return "todo";
+                  })();
 
                   return (
                     <EpicFolder
@@ -1341,11 +1467,13 @@ export function ProjectWorkspace({
                       id={epic.id}
                       name={epic.name}
                       description={epic.description}
-                      status={epic.status}
+                      status={derivedStatus}
                       priority={epic.priority}
                       creatorName={projectTeamMembers.find(tm => tm.id === epic.created_by_id)?.name || undefined}
                       storyCount={epicStories.length}
                       isExpanded={false}
+                      hideInlineMediaButton
+                      autoStatus
                       onToggle={() => setDrawerEpicId(epic.id)}
                       onStatusCycle={(newStatus) => handleEpicStatusChange(epic.id, newStatus)}
                       onPriorityChange={(newPriority) => handleEpicPriorityChange(epic.id, newPriority)}
@@ -1374,61 +1502,43 @@ export function ProjectWorkspace({
                           <Button
                             variant="secondary"
                             size="sm"
-                            leftIcon={<FileText size={12} className="text-[#C2410C] sm:w-3.5 sm:h-3.5" />}
-                            onClick={() => setActiveEpicForNotes(epic)}
-                            className={`text-xs h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs ${
-                              epicNotes.length > 0 ? "px-1.5 sm:px-2.5" : "w-6 sm:w-auto p-0 sm:px-2.5"
-                            }`}
-                            title={`Discussion and meeting notes for ${epic.name}`}
+                            leftIcon={<Copy size={12} className="text-[#C2410C] sm:w-3.5 sm:h-3.5" />}
+                            onClick={() => copyEpicMcpPrompt(epic.id, epic.name)}
+                            className="text-xs w-6 sm:w-auto p-0 sm:px-2.5 h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs"
+                            title={`Copy MCP prompt for ${epic.name}`}
                           >
-                            <span className="hidden sm:inline">Notes</span>
-                            {epicNotes.length > 0 && (
-                              <span className="sm:ml-1 rounded-full bg-[rgba(249,115,22,0.18)] px-1 py-0.2 text-[9px] sm:text-[10px] font-bold text-[#C2410C]">
-                                {epicNotes.length}
-                              </span>
-                            )}
+                            <span className="hidden sm:inline">MCP Prompt</span>
                           </Button>
 
                           <Button
                             variant="secondary"
                             size="sm"
                             leftIcon={<Plus size={12} className="text-[#F97316] sm:w-3.5 sm:h-3.5" />}
-                            onClick={() => openAddStoryModal(epic.id)}
+                            onClick={() => openAddStoryModal(epic.id, "manual")}
                             className="text-xs w-6 sm:w-auto p-0 sm:px-2.5 h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs"
-                            title={`Add story or bug to ${epic.name}`}
+                            title={`Add story manually or with AI to ${epic.name}`}
                           >
                             <span className="hidden sm:inline">Story</span>
-                          </Button>
-
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            leftIcon={<Sparkles size={12} className="text-[#F97316] sm:w-3.5 sm:h-3.5" />}
-                            onClick={() => setGeneratingEpicId(epic.id)}
-                            className="text-xs w-6 sm:w-auto p-0 sm:px-2.5 h-6 sm:h-7 !rounded-lg border border-[rgba(15,23,42,0.12)] shadow-2xs"
-                            title="Generate stories with AI"
-                          >
-                            <span className="hidden sm:inline">AI Generate</span>
                           </Button>
 
                           <DropdownMenu
                             ariaLabel={`Actions for ${epic.name}`}
                             triggerClassName="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center !rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] hover:text-[#0F172A] hover:border-[rgba(249,115,22,0.3)] shadow-2xs transition-all cursor-pointer"
                             items={[
-                              {
-                                label: "Add Story / Bug",
-                                icon: <Plus size={14} />,
-                                onClick: () => openAddStoryModal(epic.id),
-                              },
                               ...(viewerId ? [{
                                 label: "Module Discussion",
                                 icon: <MessageSquare size={14} />,
                                 onClick: () => { window.location.href = `/project/${projectId}/epics/${epic.id}/discussion`; },
                               }] : []),
                               {
-                                label: "Module Notes",
+                                label: epicNotes.length > 0 ? `Module Notes (${epicNotes.length})` : "Module Notes",
                                 icon: <FileText size={14} />,
                                 onClick: () => setActiveEpicForNotes(epic),
+                              },
+                              {
+                                label: "Attachments",
+                                icon: <Paperclip size={14} />,
+                                onClick: () => setActiveEpicForMedia(epic),
                               },
                               {
                                 label: "Generate AI Prompt",
@@ -1476,7 +1586,7 @@ export function ProjectWorkspace({
                             size="sm"
                             className="text-[#C2410C]"
                             leftIcon={<Sparkles size={13} />}
-                            onClick={() => setGeneratingEpicId(epic.id)}
+                            onClick={() => openAddStoryModal(epic.id, "ai")}
                           >
                             Generate with AI
                           </Button>
@@ -1498,6 +1608,7 @@ export function ProjectWorkspace({
                           }}
                           onEditGitLinks={(s, field) => setStoryGitLink({ story: s, field })}
                           onStatusChange={(s, nextStatus) => handleStoryStatusChange(s.id, nextStatus)}
+                          onDelete={(s) => deleteStory(s.id)}
                           onClick={() => router.push(`/project/${projectId}/stories/${story.id}`)}
                         />
                       ))}
@@ -1645,24 +1756,22 @@ export function ProjectWorkspace({
                       <Button
                         variant="secondary"
                         size="sm"
-                        leftIcon={<Plus size={13} />}
-                        onClick={() => {
-                          setDrawerEpicId(null);
-                          openAddStoryModal(activeEpic.id);
-                        }}
+                        leftIcon={<Copy size={13} />}
+                        onClick={() => copyEpicMcpPrompt(activeEpic.id, activeEpic.name)}
+                        title="Copy MCP coding prompt for this module"
                       >
-                        Story
+                        MCP Prompt
                       </Button>
                       <Button
                         variant="primary"
                         size="sm"
-                        leftIcon={<Sparkles size={13} />}
+                        leftIcon={<Plus size={13} />}
                         onClick={() => {
                           setDrawerEpicId(null);
-                          setGeneratingEpicId(activeEpic.id);
+                          openAddStoryModal(activeEpic.id, "manual");
                         }}
                       >
-                        AI Generate
+                        Story
                       </Button>
                     </>
                   )}
@@ -1686,9 +1795,9 @@ export function ProjectWorkspace({
                     </p>
                   </div>
                 ) : (
-                  drawerStories.map((story) => (
+                  drawerStories.map((story, idx) => (
                     <StoryCard
-                      key={story.id}
+                      key={story.id || `story-${idx}`}
                       story={story}
                       isSelected={editing?.id === story.id}
                       openFeedbackCount={feedbackCounts[story.id] || 0}
@@ -1696,6 +1805,7 @@ export function ProjectWorkspace({
                       tasksCount={taskCountsByStory[story.id]}
                       completedTasksCount={completedTaskCountsByStory[story.id]}
                       onStatusChange={(s, newStatus) => handleStoryStatusChange(s.id, newStatus)}
+                      onDelete={(s) => deleteStory(s.id)}
                       onClick={() => {
                         setDrawerEpicId(null);
                         router.push(`/project/${projectId}/stories/${story.id}`);
@@ -1731,7 +1841,7 @@ export function ProjectWorkspace({
               type="submit"
               form="epic-modal-form"
               isLoading={loading}
-              disabled={!epicForm.name.trim()}
+              disabled={!(epicForm.name ?? "").trim()}
             >
               {editingEpic ? "Save changes" : "Create Module"}
             </Button>
@@ -1753,7 +1863,7 @@ export function ProjectWorkspace({
               </label>
               <button
                 type="button"
-                disabled={aiCorrecting || !epicForm.name.trim()}
+                disabled={aiCorrecting || !(epicForm.name ?? "").trim()}
                 onClick={handleAiCorrectEpicName}
                 className="inline-flex items-center gap-1 text-xs font-medium text-[#C2410C] hover:text-[#B58422] disabled:opacity-40 transition"
               >
@@ -1848,45 +1958,158 @@ export function ProjectWorkspace({
         </form>
       </Modal>
 
-      {/* Quick Add Story / Bug Modal */}
+      {/* Unified Add Story / AI Generate Modal */}
       <Modal
         isOpen={addStoryModalOpen}
-        onClose={() => setAddStoryModalOpen(false)}
-        title="Add Story to Module"
-        description="Create a feature, bug, or improvement story directly under a module."
+        onClose={() => {
+          if (!generatingAiStories && !creatingManualStory) {
+            setAddStoryModalOpen(false);
+          }
+        }}
+        title={addStoryMode === "ai" ? "Generate Stories with AI" : "Add Story to Module"}
+        description={
+          addStoryMode === "ai"
+            ? "Turn a client requirement into one or more focused stories."
+            : "Create a feature, bug, or improvement story directly under a module."
+        }
         footer={
-          <>
-            <Button
-              variant="outline"
-              size="md"
-              type="button"
-              onClick={() => setAddStoryModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="secondary"
-              size="md"
-              type="button"
-              isLoading={creatingManualStory}
-              disabled={!addStoryForm.title.trim()}
-              onClick={() => handleCreateManualStory(true)}
-            >
-              Save & Add Another
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              type="submit"
-              form="add-story-modal-form"
-              isLoading={creatingManualStory}
-              disabled={!addStoryForm.title.trim()}
-            >
-              Add Story
-            </Button>
-          </>
+          addStoryMode === "ai" ? (
+            <>
+              <Button
+                variant="outline"
+                size="md"
+                type="button"
+                disabled={generatingAiStories}
+                onClick={() => setAddStoryModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                type="button"
+                isLoading={generatingAiStories}
+                disabled={!aiRequirement.trim() || !addStoryForm.epic_id}
+                leftIcon={!generatingAiStories ? <Sparkles size={14} /> : undefined}
+                onClick={handleGenerateAiStoriesInModal}
+              >
+                {generatingAiStories ? "Generating..." : "Generate stories"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                size="md"
+                type="button"
+                onClick={() => setAddStoryModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
+                type="button"
+                isLoading={creatingManualStory}
+                disabled={!addStoryForm.title.trim()}
+                onClick={() => handleCreateManualStory(true)}
+              >
+                Save & Add Another
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                type="submit"
+                form="add-story-modal-form"
+                isLoading={creatingManualStory}
+                disabled={!addStoryForm.title.trim()}
+              >
+                Add Story
+              </Button>
+            </>
+          )
         }
       >
+        <div className="space-y-4">
+          {/* Mode Switcher */}
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#26211D] bg-[#080706] p-1">
+            <button
+              type="button"
+              onClick={() => setAddStoryMode("manual")}
+              disabled={generatingAiStories || creatingManualStory}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                addStoryMode === "manual"
+                  ? "bg-[#1A1614] text-zinc-100 border border-[#26211D]"
+                  : "text-zinc-400 hover:text-zinc-200 border border-transparent"
+              }`}
+            >
+              <Plus size={13} />
+              <span>Manual</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddStoryMode("ai")}
+              disabled={generatingAiStories || creatingManualStory}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                addStoryMode === "ai"
+                  ? "bg-[rgba(249,115,22,0.14)] text-[#FB923C] border border-[rgba(249,115,22,0.3)]"
+                  : "text-zinc-400 hover:text-zinc-200 border border-transparent"
+              }`}
+            >
+              <Sparkles size={13} />
+              <span>AI Generate</span>
+            </button>
+          </div>
+
+          {addStoryMode === "ai" ? (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  Module
+                </label>
+                <select
+                  value={addStoryForm.epic_id}
+                  onChange={(e) =>
+                    setAddStoryForm((prev) => ({ ...prev, epic_id: e.target.value }))
+                  }
+                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] cursor-pointer"
+                >
+                  <option value="" disabled>
+                    Select a module...
+                  </option>
+                  {epics.map((ep) => (
+                    <option key={ep.id} value={ep.id}>
+                      {ep.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  Requirement
+                </label>
+                <Textarea
+                  rows={4}
+                  autoFocus
+                  maxLength={5000}
+                  value={aiRequirement}
+                  onChange={(e) => setAiRequirement(e.target.value)}
+                  placeholder="e.g. Users should be able to manage their profile, update email and password, and upload an avatar."
+                  className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-y leading-relaxed"
+                />
+                <p className="mt-1.5 text-xs text-zinc-400">
+                  The AI will determine whether the requirement should be one story or multiple stories.
+                </p>
+              </div>
+
+              {aiStoryError && (
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-300">
+                  {aiStoryError}
+                </div>
+              )}
+            </div>
+          ) : (
         <form
           id="add-story-modal-form"
           onSubmit={(e) => {
@@ -2017,6 +2240,64 @@ export function ProjectWorkspace({
             />
           </div>
         </form>
+          )}
+        </div>
+      </Modal>
+
+      {/* Auto-Generate Stories Prompt Modal (after creating a new module/epic) */}
+      <Modal
+        isOpen={Boolean(pendingAutoStoriesEpic)}
+        onClose={() => {
+          if (!autoGeneratingStories) setPendingAutoStoriesEpic(null);
+        }}
+        title="Auto-generate stories for this module?"
+        description="Let AI analyze the module title and description to create focused user stories and acceptance criteria automatically."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              disabled={autoGeneratingStories}
+              onClick={() => setPendingAutoStoriesEpic(null)}
+            >
+              Not now
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              type="button"
+              isLoading={autoGeneratingStories}
+              leftIcon={!autoGeneratingStories ? <Sparkles size={14} /> : undefined}
+              onClick={handleAutoGenerateStoriesForEpic}
+            >
+              {autoGeneratingStories ? "Generating stories..." : "Yes, auto-generate"}
+            </Button>
+          </>
+        }
+      >
+        {pendingAutoStoriesEpic && (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                Module
+              </p>
+              <p className="mt-1 text-sm font-semibold text-zinc-100">
+                {pendingAutoStoriesEpic.name}
+              </p>
+              {cleanEpicDescription(pendingAutoStoriesEpic.description) && (
+                <p className="mt-1 text-xs text-zinc-400">
+                  {cleanEpicDescription(pendingAutoStoriesEpic.description)}
+                </p>
+              )}
+            </div>
+            <p className="text-xs text-zinc-400">
+              {autoGeneratingStories
+                ? "AI is reading the module details and creating stories with acceptance criteria..."
+                : "If you skip, you can always add stories manually or click AI Generate on the module card later."}
+            </p>
+          </div>
+        )}
       </Modal>
 
       {/* AI Generate Stories Modal */}
@@ -2037,6 +2318,14 @@ export function ProjectWorkspace({
                 : "Story created successfully"
             );
           }}
+        />
+      )}
+
+      {activeEpicForMedia && (
+        <EpicMediaModal
+          epicId={activeEpicForMedia.id}
+          epicName={activeEpicForMedia.name}
+          onClose={() => setActiveEpicForMedia(null)}
         />
       )}
 

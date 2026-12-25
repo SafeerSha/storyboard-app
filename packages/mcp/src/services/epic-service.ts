@@ -280,4 +280,160 @@ export class EpicService {
       description: cleanEpicDescription(updated.description),
     };
   }
+
+  /**
+   * Builds an agent-ready Spec Pack for an epic/module, combining epic metadata,
+   * all child stories (acceptance criteria, assumptions, clarifications, review state),
+   * readiness metrics, and deterministic spec.md markdown.
+   */
+  static async getEpicSpec(
+    actor: ActorContext,
+    epicId: string,
+    format: "both" | "markdown" | "json" = "both"
+  ): Promise<{
+    epic?: EpicEntity & { storyCount: number };
+    readiness: {
+      totalStories: number;
+      completedStories: number;
+      inDevelopmentStories: number;
+      approvedStories: number;
+      pendingReviews: number;
+      openClarificationsCount: number;
+      readyForImplementation: boolean;
+    };
+    stories?: Array<{
+      id: string;
+      title: string;
+      description: string;
+      status: string;
+      storyType: string;
+      acceptanceCriteria: string[];
+      assumptions: string[];
+      clarifications: string[];
+      teamReviewStatus: string;
+      clientReviewStatus: string;
+    }>;
+    specMarkdown?: string;
+    workflowInstructions: string;
+  }> {
+    const epic = await this.getEpic(actor, epicId);
+    const db = getAdminDb();
+
+    const { data: rawStories, error } = await db
+      .from("stories")
+      .select(
+        "id, title, description, status, story_type, acceptance_criteria, assumptions, clarifications, team_review_status, client_review_status, created_at"
+      )
+      .eq("epic_id", epicId)
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      throw new ServiceError(`Failed to fetch stories for epic spec: ${error.message}`, "DATABASE_ERROR", 500);
+    }
+
+    const toStringArray = (val: unknown): string[] =>
+      Array.isArray(val) ? val.map((item) => (typeof item === "string" ? item : JSON.stringify(item))) : [];
+
+    const stories = (rawStories || []).map((s: Record<string, unknown>) => ({
+      id: String(s.id),
+      title: String(s.title ?? "Untitled Story"),
+      description: String(s.description ?? ""),
+      status: String(s.status ?? "new"),
+      storyType: String(s.story_type ?? "feature"),
+      acceptanceCriteria: toStringArray(s.acceptance_criteria),
+      assumptions: toStringArray(s.assumptions),
+      clarifications: toStringArray(s.clarifications),
+      teamReviewStatus: String(s.team_review_status ?? "pending"),
+      clientReviewStatus: String(s.client_review_status ?? "pending"),
+    }));
+
+    const completedStories = stories.filter((s) => {
+      const st = s.status.toLowerCase();
+      return st === "completed" || st === "done";
+    }).length;
+    const inDevelopmentStories = stories.filter((s) => s.status.toLowerCase() === "in_development").length;
+    const approvedStories = stories.filter(
+      (s) => s.status.toLowerCase() === "approved" || s.clientReviewStatus === "approved"
+    ).length;
+    const pendingReviews = stories.filter(
+      (s) => s.teamReviewStatus === "pending" || s.clientReviewStatus === "pending"
+    ).length;
+    const openClarificationsCount = stories.reduce((sum, s) => sum + s.clarifications.length, 0);
+
+    const readiness = {
+      totalStories: stories.length,
+      completedStories,
+      inDevelopmentStories,
+      approvedStories,
+      pendingReviews,
+      openClarificationsCount,
+      readyForImplementation: stories.length > 0 && openClarificationsCount === 0,
+    };
+
+    const workflowInstructions =
+      "Implement stories sequentially. Before coding a story, call update_story(storyId, { status: 'in_development' }). " +
+      "Once implemented and verified against its acceptance criteria, call update_story(storyId, { status: 'completed' }). " +
+      "If any clarification is ambiguous, pause and confirm with the user before proceeding.";
+
+    const buildMarkdown = (): string => {
+      const lines: string[] = [
+        `# Epic Spec: ${epic.name}`,
+        "",
+        `- **Epic ID:** \`${epic.id}\``,
+        `- **Project ID:** \`${epic.project_id}\``,
+        `- **Priority:** ${epic.priority}`,
+        `- **Status:** ${epic.status}`,
+        `- **Progress:** ${completedStories}/${stories.length} completed (${inDevelopmentStories} in development, ${approvedStories} approved)`,
+        `- **Open Clarifications:** ${openClarificationsCount}`,
+        "",
+      ];
+
+      if (epic.description) {
+        lines.push("## Overview", "", epic.description, "");
+      }
+
+      lines.push("## Agent Workflow", "", workflowInstructions, "");
+      lines.push("## Stories", "");
+
+      if (stories.length === 0) {
+        lines.push("_No stories in this epic yet._");
+        return lines.join("\n");
+      }
+
+      stories.forEach((s, idx) => {
+        const st = s.status.toLowerCase();
+        const badge = st === "completed" || st === "done" ? "[x]" : "[ ]";
+        lines.push(`### ${idx + 1}. ${badge} ${s.title}`);
+        lines.push(`- **Story ID:** \`${s.id}\``);
+        lines.push(`- **Status:** \`${s.status}\` | **Type:** \`${s.storyType}\` | **Team Review:** \`${s.teamReviewStatus}\` | **Client Review:** \`${s.clientReviewStatus}\``);
+        if (s.description) {
+          lines.push("", s.description);
+        }
+        if (s.acceptanceCriteria.length > 0) {
+          lines.push("", "**Acceptance Criteria:**");
+          for (const ac of s.acceptanceCriteria) {
+            lines.push(`- [${st === "completed" || st === "done" ? "x" : " "}] ${ac}`);
+          }
+        }
+        if (s.assumptions.length > 0) {
+          lines.push("", "**Assumptions:**");
+          for (const a of s.assumptions) lines.push(`- ${a}`);
+        }
+        if (s.clarifications.length > 0) {
+          lines.push("", "**Open Clarifications:**");
+          for (const c of s.clarifications) lines.push(`- ? ${c}`);
+        }
+        lines.push("");
+      });
+
+      return lines.join("\n");
+    };
+
+    return {
+      ...(format !== "markdown" ? { epic, stories } : {}),
+      readiness,
+      ...(format !== "json" ? { specMarkdown: buildMarkdown() } : {}),
+      workflowInstructions,
+    };
+  }
 }

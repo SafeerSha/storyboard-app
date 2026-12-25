@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import { AiService } from '../../common/services/ai.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   CreateEpicDto,
@@ -14,7 +15,12 @@ export class EpicsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
+    private readonly aiService: AiService,
   ) {}
+
+  correctName(name: string, description?: string) {
+    return this.aiService.correctEpicName(name, description);
+  }
 
   async list(projectId: string, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
@@ -31,6 +37,7 @@ export class EpicsService {
         projectId: dto.projectId,
         name: dto.name,
         description: dto.description ?? null,
+        status: dto.status ?? 'active',
         priority: dto.priority ?? 'medium',
         sortOrder: dto.sortOrder ?? 0,
         createdById: actor.id,

@@ -18,6 +18,7 @@ import { InboxModule } from './modules/inbox/inbox.module.js';
 import { RemunerationModule } from './modules/remuneration/remuneration.module.js';
 import { PortalsModule } from './modules/portals/portals.module.js';
 import { WorkspaceModule } from './modules/workspace/workspace.module.js';
+import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module.js';
     RemunerationModule,
     PortalsModule,
     WorkspaceModule,
+    OrganizationsModule,
   ],
   controllers: [AppController],
   providers: [
