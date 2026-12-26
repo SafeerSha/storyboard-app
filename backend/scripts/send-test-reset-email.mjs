@@ -18,4 +18,5 @@ const msg = mail.buildOtpEmailMessage('reset', otp);
 const result = await mail.sendMailWithInfo({ to, ...msg });
 mail.onModuleDestroy();
 
-console.log('Sent test password reset email via Brevo SMTP:', result);
+const smtpHost = process.env.SMTP_HOST?.trim() || 'smtp-relay.brevo.com';
+console.log(`Sent test password reset email via ${smtpHost}:`, result);

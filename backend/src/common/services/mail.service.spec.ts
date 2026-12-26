@@ -51,24 +51,18 @@ describe('MailService queue', () => {
     });
   });
 
-  it('sendOtpEmail uses light transactional HTML synced with text/plain and no links or tracking', async () => {
+  it('sendOtpEmail enqueues a clean professional dark HTML body with logo synced with text/plain', async () => {
     await service.sendOtpEmail('user@example.com', '654321');
     const data = prismaMock.emailJob.create.mock.calls[0][0].data;
 
     expect(data.subject).toBe('Your REQly password reset code');
     expect(data.textBody).toContain('654321');
     expect(data.textBody).toContain('15 minutes');
-    expect(data.textBody).toContain('did not request a password reset');
-
     expect(data.htmlBody).toContain('654321');
     expect(data.htmlBody).toContain('15 minutes');
-    expect(data.htmlBody).toContain('did not request a password reset');
-    expect(data.htmlBody).toContain('#FFFFFF');
-    expect(data.htmlBody).toContain('#F6F7F9');
-    expect(data.htmlBody).not.toContain('#080706');
-    expect(data.htmlBody).not.toContain('#12100E');
+    expect(data.htmlBody).toContain('#141417');
+    expect(data.htmlBody).toContain('https://reqly.xmiravo.com/icon-192.png');
     expect(data.htmlBody).not.toMatch(/<a\b/i);
-    expect(data.htmlBody).not.toMatch(/<img\b/i);
   });
 
   it('sends via SMTP with default REQly <noreply@xmiravo.com> and no Reply-To or bulk headers', async () => {

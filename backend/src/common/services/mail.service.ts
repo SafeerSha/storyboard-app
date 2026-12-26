@@ -256,7 +256,6 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   private buildOtpEmailHtml(params: {
     heading: string;
-    preheader: string;
     intro: string;
     otp: string;
     codeLabel: string;
@@ -264,6 +263,16 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   }): string {
     const safeOtp = String(params.otp).replace(/[^0-9A-Za-z-]/g, '');
     const year = new Date().getFullYear();
+    const rawAppUrl = (
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      'https://reqly.xmiravo.com'
+    )
+      .trim()
+      .replace(/\/+$/, '');
+    const logoUrl = /^https:\/\//i.test(rawAppUrl)
+      ? `${rawAppUrl}/icon-192.png`
+      : 'https://reqly.xmiravo.com/icon-192.png';
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -272,42 +281,46 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${params.heading}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F6F7F9;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${params.preheader}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F6F7F9;padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:#0B0B0D;color:#FAFAFA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0B0B0D;padding:36px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;background-color:#141417;border:1px solid #27272A;border-radius:10px;">
           <tr>
-            <td style="padding:24px 28px 16px;border-bottom:1px solid #F3F4F6;">
-              <span style="font-size:20px;font-weight:700;letter-spacing:-0.4px;color:#111827;">REQ<span style="color:#EA580C;">ly</span></span>
+            <td style="padding:24px 32px 0;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td valign="middle" style="padding-right:10px;">
+                    <img src="${logoUrl}" alt="REQly" width="28" height="28" style="display:block;width:28px;height:28px;border:0;border-radius:6px;" />
+                  </td>
+                  <td valign="middle">
+                    <span style="font-size:18px;font-weight:700;letter-spacing:-0.3px;color:#FFFFFF;line-height:28px;">REQ<span style="color:#F97316;">ly</span></span>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>
-            <td style="padding:28px 28px 24px;">
-              <h1 style="margin:0 0 12px;font-size:20px;font-weight:600;line-height:1.3;color:#111827;">${params.heading}</h1>
-              <p style="margin:0 0 22px;font-size:15px;line-height:1.55;color:#4B5563;">${params.intro}</p>
+            <td style="padding:20px 32px 28px;">
+              <h1 style="margin:0 0 10px;font-size:20px;font-weight:600;line-height:1.3;color:#FAFAFA;">${params.heading}</h1>
+              <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#A1A1AA;">${params.intro}</p>
 
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F9FAFB;border:1px solid #D1D5DB;border-radius:8px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#1C1C21;border:1px solid #2E2E35;border-radius:8px;">
                 <tr>
-                  <td align="center" style="padding:18px 16px;">
-                    <div style="font-size:11px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#6B7280;margin-bottom:8px;">${params.codeLabel}</div>
-                    <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:8px;padding-left:8px;line-height:1.2;color:#111827;">${safeOtp}</div>
-                    <div style="margin-top:8px;font-size:13px;color:#6B7280;">Expires in 15 minutes</div>
+                  <td align="center" style="padding:20px 16px;">
+                    <div style="font-size:11px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:#A1A1AA;margin-bottom:8px;">${params.codeLabel}</div>
+                    <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:8px;padding-left:8px;line-height:1.2;color:#FFFFFF;">${safeOtp}</div>
+                    <div style="margin-top:10px;font-size:12px;color:#A1A1AA;">Expires in 15 minutes</div>
                   </td>
                 </tr>
               </table>
 
-              <p style="margin:20px 0 0;font-size:13px;line-height:1.55;color:#4B5563;">
-                ${params.securityNote}
-              </p>
+              <p style="margin:22px 0 0;font-size:13px;line-height:1.55;color:#71717A;">${params.securityNote}</p>
             </td>
           </tr>
           <tr>
-            <td style="padding:16px 28px 20px;border-top:1px solid #F3F4F6;">
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#6B7280;">
-                &copy; ${year} REQly. This is an automated security message. Replies to this address are not monitored.
-              </p>
+            <td style="padding:16px 32px;border-top:1px solid #222227;">
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#71717A;">&copy; ${year} REQly</p>
             </td>
           </tr>
         </table>
@@ -328,48 +341,28 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     if (kind === 'reset') {
       return {
         subject: 'Your REQly password reset code',
-        text: [
-          'Reset your REQly password',
-          '',
-          `Your password reset code is: ${safeOtp}`,
-          'This code expires in 15 minutes.',
-          '',
-          'If you did not request a password reset, you can ignore this email. Never share this code with anyone.',
-          '',
-          'REQly — This is an automated security message. Replies to this address are not monitored.',
-        ].join('\n'),
+        text: `Your REQly password reset code is ${safeOtp}. It expires in 15 minutes. If you did not request a password reset, you can ignore this email.`,
         html: this.buildOtpEmailHtml({
-          heading: 'Reset your REQly password',
-          preheader: `Your REQly password reset code is ${safeOtp}. It expires in 15 minutes.`,
-          intro: 'Enter the 6-digit code below to reset your password.',
+          heading: 'Reset your password',
+          intro: 'Enter the code below to reset your REQly password.',
           otp: safeOtp,
-          codeLabel: 'Password reset code',
+          codeLabel: 'Verification code',
           securityNote:
-            'If you did not request a password reset, you can ignore this email. Never share this code with anyone.',
+            'If you did not request a password reset, you can safely ignore this email.',
         }),
       };
     }
 
     return {
       subject: 'Your REQly verification code',
-      text: [
-        'Verify your REQly email',
-        '',
-        `Your verification code is: ${safeOtp}`,
-        'This code expires in 15 minutes.',
-        '',
-        'If you did not create a REQly account, you can ignore this email. Never share this code with anyone.',
-        '',
-        'REQly — This is an automated security message. Replies to this address are not monitored.',
-      ].join('\n'),
+      text: `Your REQly verification code is ${safeOtp}. It expires in 15 minutes. If you did not create a REQly account, you can ignore this email.`,
       html: this.buildOtpEmailHtml({
-        heading: 'Verify your REQly email',
-        preheader: `Your REQly verification code is ${safeOtp}. It expires in 15 minutes.`,
-        intro: 'Enter the 6-digit code below to verify your email address and activate your account.',
+        heading: 'Verify your email',
+        intro: 'Enter the code below to verify your email address and activate your REQly account.',
         otp: safeOtp,
         codeLabel: 'Verification code',
         securityNote:
-          'If you did not create a REQly account, you can ignore this email. Never share this code with anyone.',
+          'If you did not create a REQly account, you can safely ignore this email.',
       }),
     };
   }
