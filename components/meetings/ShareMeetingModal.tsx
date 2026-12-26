@@ -157,7 +157,10 @@ export function ShareMeetingModal({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to dispatch email invitations.");
 
-      toast.success(`Meeting invitation sent to ${finalRecipients.length} recipient(s)!`);
+      toast.success(
+        `Meeting invitation sent to ${finalRecipients.length} recipient(s)!`,
+        "If not found in inbox, ask recipients to check their spam folder."
+      );
       onSuccess?.();
       onClose();
     } catch (err: any) {

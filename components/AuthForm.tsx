@@ -140,7 +140,7 @@ export function AuthForm() {
 
       setOtp("");
       setMode("verify_otp");
-      toast.success("Verification code sent", "Check your email for the 6-digit code.");
+      toast.success("Verification code sent", "Check your inbox (or spam folder) for the 6-digit code.");
     } catch (err: any) {
       setError(err?.message || "Unable to create account. Please try again.");
     } finally {
@@ -203,7 +203,7 @@ export function AuthForm() {
         const errMsg = Array.isArray(data.message) ? data.message[0] : data.message;
         throw new Error(data.error || errMsg || "Unable to resend code");
       }
-      toast.success("New verification code sent");
+      toast.success("New verification code sent", "Check your inbox or spam folder.");
     } catch (err: any) {
       setError(err?.message || "Unable to resend code.");
     } finally {
@@ -454,9 +454,14 @@ export function AuthForm() {
           <form onSubmit={submitVerifyOtp} className="space-y-4">
             <div className="flex items-start gap-3 rounded-xl border border-[#F97316]/25 bg-[#F97316]/10 p-3.5">
               <ShieldCheck size={18} className="text-[#FB923C] shrink-0 mt-0.5" />
-              <div className="text-xs text-zinc-200">
-                We sent a 6-digit verification code to{" "}
-                <span className="font-semibold text-white">{signupEmail}</span>.
+              <div className="text-xs text-zinc-200 space-y-1">
+                <div>
+                  We sent a 6-digit verification code to{" "}
+                  <span className="font-semibold text-white">{signupEmail}</span>.
+                </div>
+                <div className="text-[11px] text-zinc-400">
+                  If you don&apos;t see it in your inbox, please check your spam folder.
+                </div>
               </div>
             </div>
 

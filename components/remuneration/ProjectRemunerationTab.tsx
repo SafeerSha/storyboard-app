@@ -2254,7 +2254,10 @@ function RequestPaymentModal({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to dispatch payment request email.");
-      toast.success("Payment request email sent to client!");
+      toast.success(
+        "Payment request email sent to client!",
+        "If not found in inbox, ask them to check their spam folder."
+      );
       onSuccess();
     } catch (e: any) {
       setError(e.message);

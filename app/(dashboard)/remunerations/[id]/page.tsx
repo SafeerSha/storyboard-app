@@ -604,7 +604,10 @@ function SendTeamPaymentModal({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to send allocation email");
-      toast.success(data.message || `Allocation email sent to ${split.member_name} (${email})!`);
+      toast.success(
+        data.message || `Allocation email sent to ${split.member_name} (${email})!`,
+        "If not found in inbox, check the spam folder."
+      );
       onSuccess();
       onClose();
     } catch (e: any) {

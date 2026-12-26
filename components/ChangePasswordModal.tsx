@@ -90,7 +90,7 @@ export function ChangePasswordModal({
         throw new Error(data.error || "Failed to verify current password.");
       }
 
-      toast.success("Password verified", "A 6-digit code has been sent to your email.");
+      toast.success("Password verified", "A 6-digit code has been sent. Check your inbox or spam folder.");
       setStep("VERIFY_OTP");
       setCountdown(60);
     } catch (err: any) {
@@ -119,7 +119,7 @@ export function ChangePasswordModal({
         throw new Error(data.error || "Failed to resend code.");
       }
 
-      toast.success("Code resent", "A new 6-digit code was sent to your email.");
+      toast.success("Code resent", "A new 6-digit code was sent. Check your inbox or spam folder.");
       setCountdown(60);
     } catch (err: any) {
       setError(err.message || "Failed to resend code.");
@@ -228,7 +228,7 @@ export function ChangePasswordModal({
         step === "CURRENT_PASSWORD"
           ? "Enter your current password to receive a verification code on your email."
           : step === "VERIFY_OTP"
-          ? `Enter the 6-digit code sent from REQly to ${userEmail}`
+          ? `Enter the 6-digit code sent from REQly to ${userEmail}. If not found in your inbox, check your spam folder.`
           : step === "NEW_PASSWORD"
           ? "Enter your new password below."
           : "Your account security credentials have been updated."
