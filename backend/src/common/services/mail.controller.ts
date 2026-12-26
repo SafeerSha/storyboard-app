@@ -85,7 +85,7 @@ export class MailController {
 
     if (!this.mailService.isConfigured()) {
       throw new ServiceUnavailableException(
-        'SMTP is not configured in backend/.env.',
+        'Email provider (Brevo or SMTP) is not configured in backend/.env.',
       );
     }
 
