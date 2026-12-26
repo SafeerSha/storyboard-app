@@ -79,6 +79,7 @@ export function StoryEditor({
   isTeamApproved,
   approving,
   layout = "sidebar",
+  embedded = false,
 }: {
   story: (GeneratedStory | Story) & {
     raw_requirement?: string | null;
@@ -102,6 +103,7 @@ export function StoryEditor({
   isTeamApproved?: boolean;
   approving?: boolean;
   layout?: "sidebar" | "standalone";
+  embedded?: boolean;
 }) {
   const normalizeStory = (s: any): StoryFormState => ({
     ...s,
@@ -526,7 +528,13 @@ export function StoryEditor({
   );
 
   return (
-    <div className="rounded-[18px] border border-[rgba(15,23,42,0.08)] bg-white p-4 sm:p-7 shadow-[0_8px_30px_rgba(15,23,42,0.055)] space-y-5 sm:space-y-6">
+    <div
+      className={
+        embedded
+          ? "space-y-5 sm:space-y-6"
+          : "rounded-[18px] border border-[rgba(15,23,42,0.08)] bg-white p-4 sm:p-7 shadow-[0_8px_30px_rgba(15,23,42,0.055)] space-y-5 sm:space-y-6"
+      }
+    >
       {/* Header */}
       <div className="flex items-start justify-between gap-4 border-b border-[rgba(15,23,42,0.06)] pb-4">
         <div className="min-w-0">
@@ -640,14 +648,16 @@ export function StoryEditor({
               <Bot size={13} />
               <span className="hidden sm:inline">AI Agent Prompt</span>
             </button>
-            <button
-              type="button"
-              onClick={onCancel}
-              aria-label="Close story editor"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]/30 hover:text-[#0F172A] transition"
-            >
-              <X size={16} />
-            </button>
+            {!embedded && (
+              <button
+                type="button"
+                onClick={onCancel}
+                aria-label="Close story editor"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]/30 hover:text-[#0F172A] transition"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
         )}
       </div>

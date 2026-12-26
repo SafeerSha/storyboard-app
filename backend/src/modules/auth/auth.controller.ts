@@ -1,13 +1,16 @@
 import { Body, Controller, Get, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { CurrentActor, Public } from '../../common/decorators/auth.decorators.js';
+import { AllowedActors, CurrentActor, Public } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
+  ChangePasswordRequestOtpDto,
   LoginDto,
+  RegisterDto,
   RequestOtpDto,
   ResetPasswordDto,
   VerifyOtpDto,
   VerifyResetTokenDto,
+  VerifySignupOtpDto,
 } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
 
@@ -43,6 +46,29 @@ export class AuthController {
   }
 
   @Public()
+  @Post('register')
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
+  }
+
+  @Public()
+  @Post('register/verify-otp')
+  async verifySignupOtp(
+    @Body() dto: VerifySignupOtpDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.verifySignupOtp(dto);
+    res.cookie('storyboard_session', result.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax' as const,
+      maxAge: 24 * 60 * 60 * 1000,
+      path: '/',
+    });
+    return result;
+  }
+
+  @Public()
   @Post('logout')
   logout(@Res({ passthrough: true }) res: Response) {
     const clearOpts = {
@@ -62,9 +88,13 @@ export class AuthController {
     return this.authService.me(actor);
   }
 
+  @AllowedActors('freelancer', 'super_admin')
   @Post('change-password/request-otp')
-  requestChangePasswordOtp(@Body() dto: RequestOtpDto) {
-    return this.authService.requestOtp(dto);
+  requestChangePasswordOtp(
+    @CurrentActor() actor: AuthActor,
+    @Body() dto: ChangePasswordRequestOtpDto,
+  ) {
+    return this.authService.requestChangePasswordOtp(actor, dto);
   }
 
   @Public()

@@ -13,6 +13,7 @@ import { AllowedActors, CurrentActor } from '../../common/decorators/auth.decora
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
   AcceptOrgInviteDto,
+  AddOrgMemberDto,
   CreateOrganizationDto,
   CreateOrgInviteDto,
   UpdateMyReqlyIdDto,
@@ -86,6 +87,23 @@ export class OrganizationsController {
     @CurrentActor() actor: AuthActor,
   ) {
     return this.organizationsService.lookupMember(orgId, q ?? '', actor);
+  }
+
+  @Post(':orgId/members')
+  addMember(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Body() dto: AddOrgMemberDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.organizationsService.addMember(orgId, dto, actor);
+  }
+
+  @Post(':orgId/leave')
+  leave(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.organizationsService.leaveOrganization(orgId, actor);
   }
 
   @Post(':orgId/invites')

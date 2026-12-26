@@ -19,6 +19,7 @@ import { RemunerationModule } from './modules/remuneration/remuneration.module.j
 import { PortalsModule } from './modules/portals/portals.module.js';
 import { WorkspaceModule } from './modules/workspace/workspace.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
+import { McpTokensModule } from './modules/mcp-tokens/mcp-tokens.module.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { OrganizationsModule } from './modules/organizations/organizations.modul
     PortalsModule,
     WorkspaceModule,
     OrganizationsModule,
+    McpTokensModule,
   ],
   controllers: [AppController],
   providers: [

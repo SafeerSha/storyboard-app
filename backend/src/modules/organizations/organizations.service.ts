@@ -11,6 +11,7 @@ import { OrganizationAccessService } from '../../common/auth/organization-access
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   AcceptOrgInviteDto,
+  AddOrgMemberDto,
   CreateOrganizationDto,
   CreateOrgInviteDto,
   UpdateMyReqlyIdDto,
@@ -99,15 +100,19 @@ export class OrganizationsService {
       const orgs = await this.prisma.organization.findMany({
         orderBy: { createdAt: 'desc' },
         include: {
+          members: {
+            where: { userId: actor.id, status: 'active' },
+            select: { role: true },
+          },
           _count: { select: { members: true, projects: true } },
         },
       });
       return {
-        organizations: orgs.map((o) => ({
+        organizations: orgs.map(({ members, _count, ...o }) => ({
           ...o,
-          role: 'owner',
-          memberCount: o._count.members,
-          projectCount: o._count.projects,
+          role: members[0]?.role ?? null,
+          memberCount: _count.members,
+          projectCount: _count.projects,
         })),
       };
     }
@@ -207,9 +212,22 @@ export class OrganizationsService {
   }
 
   async remove(orgId: string, actor: AuthActor) {
-    await this.orgAccess.assertOrgOwner(orgId, actor);
+    const access = await this.orgAccess.assertOrgOwner(orgId, actor);
+
+    const projectCount = await this.prisma.project.count({
+      where: { organizationId: orgId },
+    });
+    if (projectCount > 0) {
+      throw new BadRequestException(
+        `Cannot delete this organization while it has ${projectCount} linked project${projectCount === 1 ? '' : 's'}. Move or remove those projects first.`,
+      );
+    }
+
     await this.prisma.organization.delete({ where: { id: orgId } });
-    await this.recordAudit('org.deleted', actor, orgId);
+    await this.recordAudit('org.deleted', actor, orgId, {
+      slug: access.organization.slug,
+      name: access.organization.name,
+    });
     return { deleted: true };
   }
 
@@ -236,46 +254,214 @@ export class OrganizationsService {
   }
 
   /**
-   * GitHub/GitLab-style exact-match lookup by @reqlyId or exact email.
-   * Never exposes a user's email when looked up by @reqlyId, and never allows wildcard browsing.
+   * Lookup active REQly users by exact email or partial @reqlyId (min 2 chars, capped at 8).
+   * Never exposes a user's email address in lookup results.
    */
   async lookupMember(orgId: string, rawQuery: string, actor: AuthActor) {
     await this.orgAccess.assertOrgAdmin(orgId, actor);
     const q = rawQuery.trim();
-    if (!q || q.length < 3) {
-      return { found: false, user: null };
+    if (!q) {
+      return { found: false, user: null, users: [] };
     }
 
     const isEmail = q.includes('@') && !q.startsWith('@');
-    const profile = isEmail
-      ? await this.prisma.freelancerProfile.findUnique({
-          where: { email: q.toLowerCase() },
-          select: { id: true, reqlyId: true, name: true, status: true },
-        })
-      : await this.prisma.freelancerProfile.findUnique({
-          where: { reqlyId: this.normalizeReqlyId(q) },
-          select: { id: true, reqlyId: true, name: true, status: true },
-        });
 
-    if (!profile || profile.status !== 'active') {
-      return { found: false, user: null };
-    }
+    if (isEmail) {
+      const profile = await this.prisma.freelancerProfile.findUnique({
+        where: { email: q.toLowerCase() },
+        select: { id: true, reqlyId: true, name: true, status: true },
+      });
 
-    const membership = await this.prisma.organizationMember.findUnique({
-      where: { organizationId_userId: { organizationId: orgId, userId: profile.id } },
-      select: { id: true, role: true, status: true },
-    });
+      if (!profile || profile.status !== 'active') {
+        return { found: false, user: null, users: [] };
+      }
 
-    return {
-      found: true,
-      user: {
+      const membership = await this.prisma.organizationMember.findUnique({
+        where: { organizationId_userId: { organizationId: orgId, userId: profile.id } },
+        select: { id: true, role: true, status: true },
+      });
+
+      const user = {
         id: profile.id,
         reqlyId: profile.reqlyId,
         name: profile.name || profile.reqlyId || 'REQly User',
         alreadyMember: Boolean(membership && membership.status === 'active'),
-        currentRole: membership?.role ?? null,
+        currentRole: membership?.status === 'active' ? membership.role : null,
+      };
+
+      return { found: true, user, users: [user] };
+    }
+
+    const needle = this.normalizeReqlyId(q);
+    if (needle.length < 2) {
+      return { found: false, user: null, users: [] };
+    }
+
+    const profiles = await this.prisma.freelancerProfile.findMany({
+      where: {
+        status: 'active',
+        reqlyId: { contains: needle, mode: 'insensitive' },
+      },
+      select: { id: true, reqlyId: true, name: true },
+      orderBy: { reqlyId: 'asc' },
+      take: 8,
+    });
+
+    if (profiles.length === 0) {
+      return { found: false, user: null, users: [] };
+    }
+
+    const memberships = await this.prisma.organizationMember.findMany({
+      where: {
+        organizationId: orgId,
+        userId: { in: profiles.map((p) => p.id) },
+      },
+      select: { userId: true, role: true, status: true },
+    });
+    const membershipByUserId = new Map(memberships.map((m) => [m.userId, m]));
+
+    const users = profiles
+      .map((profile) => {
+        const m = membershipByUserId.get(profile.id);
+        return {
+          id: profile.id,
+          reqlyId: profile.reqlyId,
+          name: profile.name || profile.reqlyId || 'REQly User',
+          alreadyMember: Boolean(m && m.status === 'active'),
+          currentRole: m?.status === 'active' ? m.role : null,
+        };
+      })
+      .sort((a, b) => {
+        const aExact = a.reqlyId?.toLowerCase() === needle ? 0 : 1;
+        const bExact = b.reqlyId?.toLowerCase() === needle ? 0 : 1;
+        if (aExact !== bExact) return aExact - bExact;
+        return (a.reqlyId ?? '').localeCompare(b.reqlyId ?? '');
+      });
+
+    return {
+      found: true,
+      user: users[0],
+      users,
+    };
+  }
+
+  async addMember(orgId: string, dto: AddOrgMemberDto, actor: AuthActor) {
+    const access = await this.orgAccess.assertOrgAdmin(orgId, actor);
+    const role = dto.role ?? 'member';
+
+    if (role === 'admin' && !access.isSuperAdmin && access.role !== 'owner') {
+      throw new ForbiddenException('Only organization owner or super admin can add admins');
+    }
+
+    const rawUserId = dto.userId?.trim() || '';
+    const rawEmail = dto.email?.trim().toLowerCase() || '';
+    const rawReqlyId = dto.reqlyId ? this.normalizeReqlyId(dto.reqlyId) : '';
+
+    if (!rawUserId && !rawEmail && !rawReqlyId) {
+      throw new BadRequestException('Please specify a userId, @reqlyId, or email.');
+    }
+
+    const targetUser = rawUserId
+      ? await this.prisma.freelancerProfile.findUnique({
+          where: { id: rawUserId },
+          select: { id: true, reqlyId: true, name: true, status: true },
+        })
+      : rawEmail
+        ? await this.prisma.freelancerProfile.findUnique({
+            where: { email: rawEmail },
+            select: { id: true, reqlyId: true, name: true, status: true },
+          })
+        : await this.prisma.freelancerProfile.findUnique({
+            where: { reqlyId: rawReqlyId },
+            select: { id: true, reqlyId: true, name: true, status: true },
+          });
+
+    if (!targetUser || targetUser.status !== 'active') {
+      throw new NotFoundException('No active REQly user found with that ID or email.');
+    }
+
+    const existing = await this.prisma.organizationMember.findUnique({
+      where: {
+        organizationId_userId: { organizationId: orgId, userId: targetUser.id },
+      },
+      select: { id: true, status: true },
+    });
+
+    if (existing?.status === 'active') {
+      throw new ConflictException('User is already an active member of this organization.');
+    }
+
+    const membership = await this.prisma.organizationMember.upsert({
+      where: {
+        organizationId_userId: { organizationId: orgId, userId: targetUser.id },
+      },
+      create: {
+        organizationId: orgId,
+        userId: targetUser.id,
+        role,
+        status: 'active',
+      },
+      update: {
+        role,
+        status: 'active',
+      },
+    });
+
+    await this.prisma.notification
+      .create({
+        data: {
+          userId: targetUser.id,
+          title: `Added to ${access.organization.name}`,
+          message: `${actor.name} added you to ${access.organization.name} as ${role}.`,
+          type: 'organization_member_added',
+          link: '/organizations',
+        },
+      })
+      .catch(() => undefined);
+
+    await this.recordAudit('org.member_added', actor, orgId, {
+      memberId: membership.id,
+      userId: targetUser.id,
+      role,
+    });
+
+    return {
+      added: true,
+      member: {
+        id: membership.id,
+        userId: membership.userId,
+        role: membership.role,
+        status: membership.status,
+        createdAt: membership.createdAt,
+        user: {
+          id: targetUser.id,
+          reqlyId: targetUser.reqlyId,
+          name: targetUser.name || targetUser.reqlyId || 'Member',
+        },
       },
     };
+  }
+
+  async leaveOrganization(orgId: string, actor: AuthActor) {
+    const access = await this.orgAccess.assertOrgMember(orgId, actor);
+
+    if (access.role === 'owner') {
+      throw new ForbiddenException('Organization owners cannot leave the organization.');
+    }
+
+    if (!access.membership) {
+      throw new BadRequestException('You are not a member of this organization.');
+    }
+
+    await this.prisma.organizationMember.delete({
+      where: { id: access.membership.id },
+    });
+
+    await this.recordAudit('org.member_left', actor, orgId, {
+      memberId: access.membership.id,
+    });
+
+    return { left: true };
   }
 
   async listMembers(orgId: string, actor: AuthActor) {

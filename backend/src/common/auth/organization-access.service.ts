@@ -18,17 +18,23 @@ export class OrganizationAccessService {
       throw new NotFoundException('Organization not found');
     }
 
+    const membership = await this.prisma.organizationMember.findUnique({
+      where: { organizationId_userId: { organizationId: orgId, userId: actor.id } },
+    });
+
     if (this.isSuperAdmin(actor)) {
-      return { organization: org, role: 'owner' as OrgRole, isSuperAdmin: true };
+      const activeMembership = membership?.status === 'active' ? membership : null;
+      return {
+        organization: org,
+        membership: activeMembership,
+        role: (activeMembership?.role as OrgRole | undefined) ?? null,
+        isSuperAdmin: true,
+      };
     }
 
     if (actor.actorType !== 'freelancer') {
       throw new ForbiddenException('Only organization members can access this workspace');
     }
-
-    const membership = await this.prisma.organizationMember.findUnique({
-      where: { organizationId_userId: { organizationId: orgId, userId: actor.id } },
-    });
 
     if (!membership || membership.status !== 'active') {
       throw new ForbiddenException('You do not have access to this organization');

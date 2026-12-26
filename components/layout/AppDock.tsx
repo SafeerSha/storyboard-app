@@ -150,24 +150,6 @@ export function AppDock({
             >
               <StoryBoardLogoMark size={36} />
             </Link>
-
-            {/* Hover Tooltip (Above) */}
-            {hoveredId === "brand" && (
-              <div
-                role="tooltip"
-                className="absolute bottom-full mb-3.5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center"
-              >
-                <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-2xl whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
-                  {brand.label}
-                  {brand.badge && (
-                    <span className="ml-1.5 rounded-md bg-[#F97316]/30 px-1.5 py-0.5 text-[10px] font-extrabold text-[#FEF3C7] border border-[#F97316]/40">
-                      {brand.badge}
-                    </span>
-                  )}
-                </div>
-                <div className="w-2 h-1 border-x-4 border-x-transparent border-t-4 border-t-zinc-900" />
-              </div>
-            )}
           </div>
         )}
 

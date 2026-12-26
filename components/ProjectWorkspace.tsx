@@ -201,6 +201,7 @@ export function ProjectWorkspace({
   const [storyTypeFilter, setStoryTypeFilter] = useState<"all" | StoryType>("all");
   const [collapsedEpicIds, setCollapsedEpicIds] = useState<Record<string, boolean>>({});
   const [drawerEpicId, setDrawerEpicId] = useState<string | null>(null);
+  const [drawerStoryId, setDrawerStoryId] = useState<string | null>(null);
   const [mobileBarExpanded, setMobileBarExpanded] = useState(false);
 
   // Quick Manual Story Creation Modal (Feature / Bug / Improvement under a Module)
@@ -859,6 +860,16 @@ export function ProjectWorkspace({
       );
     } catch {
       toast.error("Unable to copy prompt", "Please copy the epic ID manually.");
+    }
+  }
+
+  async function copyStoryMcpPrompt(story: Story) {
+    const prompt = `Fetch story ${story.id} with get_story_details and implement it. Mark the story in_development when starting and completed once done and verified.`;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      toast.success(`MCP prompt copied for "${story.title}"`);
+    } catch {
+      toast.error("Unable to copy prompt", "Please copy the story ID manually.");
     }
   }
 
@@ -1724,96 +1735,181 @@ export function ProjectWorkspace({
             ? uncategorizedStories
             : filteredStories.filter((s) => s.epic_id === drawerEpicId)
         );
+        const activeDrawerStory = drawerStoryId
+          ? stories.find((s) => s.id === drawerStoryId) ?? null
+          : null;
+        const closeDrawer = () => {
+          setDrawerStoryId(null);
+          setDrawerEpicId(null);
+        };
         return (
           <div className="fixed inset-0 z-50 flex justify-end">
             <div
-              className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
-              onClick={() => setDrawerEpicId(null)}
+              className="fixed inset-0 bg-black/65 backdrop-blur-sm transition-opacity"
+              onClick={closeDrawer}
             />
             <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-[#26211D] bg-[#080706] shadow-2xl animate-in slide-in-from-right duration-200">
-              <div className="flex items-start justify-between gap-3 border-b border-[#26211D] bg-[#12100E]/90 px-5 py-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#F97316]">
-                      {isUncat ? "Uncategorized" : "Module"}
-                    </span>
-                    <span className="rounded-full border border-[#26211D] bg-[#1A1614] px-2 py-0.5 text-[11px] font-semibold text-zinc-200 tabular-nums">
-                      {drawerStories.length} {drawerStories.length === 1 ? "story" : "stories"}
-                    </span>
-                  </div>
-                  <h3 className="mt-1 text-base sm:text-lg font-semibold text-white truncate">
-                    {isUncat ? "Uncategorized Stories" : activeEpic?.name}
-                  </h3>
-                  {!isUncat && activeEpic?.description && (
-                    <p className="mt-1 text-xs text-zinc-400 line-clamp-2">
-                      {activeEpic.description}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {!isUncat && activeEpic && (
-                    <>
+              {activeDrawerStory ? (
+                <>
+                  <div className="flex items-center justify-between gap-3 border-b border-[#26211D] bg-[#12100E]/90 px-5 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() => setDrawerStoryId(null)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#1A1614] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-[#F97316]/45 hover:text-white transition cursor-pointer"
+                    >
+                      <ArrowLeft size={13} />
+                      <span>Back to stories</span>
+                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
                       <Button
                         variant="secondary"
                         size="sm"
                         leftIcon={<Copy size={13} />}
-                        onClick={() => copyEpicMcpPrompt(activeEpic.id, activeEpic.name)}
-                        title="Copy MCP coding prompt for this module"
+                        onClick={() => copyStoryMcpPrompt(activeDrawerStory)}
+                        title="Copy MCP coding prompt for this story"
                       >
-                        MCP Prompt
+                        Story MCP Prompt
                       </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        leftIcon={<Plus size={13} />}
-                        onClick={() => {
-                          setDrawerEpicId(null);
-                          openAddStoryModal(activeEpic.id, "manual");
-                        }}
+                      <Link
+                        href={`/project/${projectId}/stories/${activeDrawerStory.id}`}
+                        onClick={closeDrawer}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#F97316]/40 bg-[#F97316]/15 px-3 text-xs font-semibold text-[#FB923C] hover:bg-[#F97316]/25 hover:text-white transition"
+                        title="Open full story page"
                       >
-                        Story
-                      </Button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setDrawerEpicId(null)}
-                    aria-label="Close module drawer"
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-[#26211D] bg-[#1A1614] text-zinc-300 hover:text-white cursor-pointer"
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
-                {drawerStories.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#26211D] bg-[#12100E]/50 p-8 text-center">
-                    <p className="text-sm font-medium text-zinc-300">No stories in this module yet</p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      Add a story manually or generate scope with AI.
-                    </p>
+                        <ExternalLink size={13} />
+                        <span>Open</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={closeDrawer}
+                        aria-label="Close drawer"
+                        className="grid h-8 w-8 place-items-center rounded-lg border border-[#26211D] bg-[#1A1614] text-zinc-300 hover:text-white cursor-pointer"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
                   </div>
-                ) : (
-                  drawerStories.map((story, idx) => (
-                    <StoryCard
-                      key={story.id || `story-${idx}`}
-                      story={story}
-                      isSelected={editing?.id === story.id}
-                      openFeedbackCount={feedbackCounts[story.id] || 0}
-                      creatorName={projectTeamMembers.find((tm) => tm.id === story.created_by_id)?.name}
-                      tasksCount={taskCountsByStory[story.id]}
-                      completedTasksCount={completedTaskCountsByStory[story.id]}
-                      onStatusChange={(s, newStatus) => handleStoryStatusChange(s.id, newStatus)}
-                      onDelete={(s) => deleteStory(s.id)}
-                      onClick={() => {
-                        setDrawerEpicId(null);
-                        router.push(`/project/${projectId}/stories/${story.id}`);
+                  <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                    <StoryEditor
+                      story={activeDrawerStory}
+                      epics={epics}
+                      viewerType="freelancer"
+                      isReviewer={true}
+                      embedded={true}
+                      onCancel={() => setDrawerStoryId(null)}
+                      onFeedbackChange={handleFeedbackChange}
+                      onStatusChange={(newStatus) =>
+                        handleStoryStatusChange(activeDrawerStory.id, newStatus)
+                      }
+                      onSave={async (updated) => {
+                        await updateStory(activeDrawerStory.id, {
+                          title: updated.title,
+                          description: updated.description,
+                          story_type: (updated as any).story_type,
+                          acceptance_criteria: updated.acceptance_criteria,
+                          assumptions: updated.assumptions,
+                          clarifications: updated.clarifications,
+                          raw_requirement: updated.raw_requirement,
+                          epic_id: updated.epic_id,
+                          reviewer_ids: updated.reviewer_ids,
+                          status: updated.status,
+                          feature_branch: updated.feature_branch ?? null,
+                          pull_request_url: updated.pull_request_url ?? null,
+                        });
+                      }}
+                      onCreateEpic={openCreateEpic}
+                      onDelete={async () => {
+                        await deleteStory(activeDrawerStory.id);
+                        setDrawerStoryId(null);
                       }}
                     />
-                  ))
-                )}
-              </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-3 border-b border-[#26211D] bg-[#12100E]/90 px-5 py-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#F97316]">
+                          {isUncat ? "Uncategorized" : "Module"}
+                        </span>
+                        <span className="rounded-full border border-[#26211D] bg-[#1A1614] px-2 py-0.5 text-[11px] font-semibold text-zinc-200 tabular-nums">
+                          {drawerStories.length} {drawerStories.length === 1 ? "story" : "stories"}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 text-base sm:text-lg font-semibold text-white truncate">
+                        {isUncat ? "Uncategorized Stories" : activeEpic?.name}
+                      </h3>
+                      {!isUncat && activeEpic?.description && (
+                        <p className="mt-1 text-xs text-zinc-400 line-clamp-2">
+                          {activeEpic.description}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!isUncat && activeEpic && (
+                        <>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Copy size={13} />}
+                            onClick={() => copyEpicMcpPrompt(activeEpic.id, activeEpic.name)}
+                            title="Copy MCP coding prompt for this module"
+                          >
+                            MCP Prompt
+                          </Button>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            leftIcon={<Plus size={13} />}
+                            onClick={() => {
+                              closeDrawer();
+                              openAddStoryModal(activeEpic.id, "manual");
+                            }}
+                          >
+                            Story
+                          </Button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={closeDrawer}
+                        aria-label="Close module drawer"
+                        className="grid h-8 w-8 place-items-center rounded-lg border border-[#26211D] bg-[#1A1614] text-zinc-300 hover:text-white cursor-pointer"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
+                    {drawerStories.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-[#26211D] bg-[#12100E]/50 p-8 text-center">
+                        <p className="text-sm font-medium text-zinc-300">No stories in this module yet</p>
+                        <p className="mt-1 text-xs text-zinc-500">
+                          Add a story manually or generate scope with AI.
+                        </p>
+                      </div>
+                    ) : (
+                      drawerStories.map((story, idx) => (
+                        <StoryCard
+                          key={story.id || `story-${idx}`}
+                          story={story}
+                          isSelected={editing?.id === story.id}
+                          openFeedbackCount={feedbackCounts[story.id] || 0}
+                          creatorName={projectTeamMembers.find((tm) => tm.id === story.created_by_id)?.name}
+                          tasksCount={taskCountsByStory[story.id]}
+                          completedTasksCount={completedTaskCountsByStory[story.id]}
+                          onCopyMcpPrompt={copyStoryMcpPrompt}
+                          onStatusChange={(s, newStatus) => handleStoryStatusChange(s.id, newStatus)}
+                          onDelete={(s) => deleteStory(s.id)}
+                          onClick={() => setDrawerStoryId(story.id)}
+                        />
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
             </aside>
           </div>
         );

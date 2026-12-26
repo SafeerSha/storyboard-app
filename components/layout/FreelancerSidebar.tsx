@@ -64,7 +64,7 @@ export function FreelancerSidebar({
                 ? "collaborator"
                 : resolvedUser.role || data?.actorType || "freelancer"
             );
-            setUserNameState(resolvedUser.name || resolvedUser.email?.split("@")[0] || "Freelancer");
+            setUserNameState(resolvedUser.name || resolvedUser.email?.split("@")[0] || "REQly User");
           }
         })
         .catch(() => {
@@ -131,8 +131,13 @@ export function FreelancerSidebar({
       ? userEmail.split("@")[0]
       : userRole === "super_admin"
       ? "Super Admin"
-      : "Freelancer");
-  const roleDisplay = userRole === "super_admin" ? "Super Admin" : "Freelancer";
+      : "REQly User");
+  const roleDisplay =
+    userRole === "super_admin"
+      ? "Super Admin"
+      : userRole === "collaborator"
+      ? "Collaborator"
+      : "REQly User";
   const userInitials = userName
     ? userName.slice(0, 2).toUpperCase()
     : userEmail
@@ -284,7 +289,7 @@ export function FreelancerSidebar({
           href: "/users",
           icon: ShieldCheck,
           isActive: isUsersActive,
-          description: "Manage platform users, freelancers & project access",
+          description: "Manage platform users & project access",
         },
         {
           id: "sheet-settings-item",
@@ -574,7 +579,7 @@ export function FreelancerSidebar({
                 Signed in as
               </p>
               <p className="truncate text-xs font-medium text-zinc-100">
-                {userEmail || "freelancer@reqly.io"}
+                {userEmail || "user@reqly.io"}
               </p>
             </div>
             <button

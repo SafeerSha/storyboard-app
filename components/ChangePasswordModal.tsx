@@ -167,8 +167,8 @@ export function ChangePasswordModal({
   // Step 3: Update Password
   async function handleUpdatePassword(e: React.FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      setError("Password must be at least 6 characters long.");
+    if (newPassword.length < 8) {
+      setError("Password must be at least 8 characters long.");
       return;
     }
 
@@ -237,7 +237,7 @@ export function ChangePasswordModal({
     >
       <div className="space-y-4">
         {error && (
-          <div className="rounded-xl bg-rose-50/80 border border-rose-200/80 p-3 text-xs text-[#E11D48] animate-in fade-in duration-150">
+          <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-300 animate-in fade-in duration-150">
             {error}
           </div>
         )}
@@ -289,7 +289,7 @@ export function ChangePasswordModal({
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#F8F6FA] border border-[rgba(15,23,42,0.06)] p-3 text-xs text-[#334155] flex items-start gap-2">
+            <div className="rounded-xl bg-[#1A1614] border border-[#26211D] p-3 text-xs text-stone-300 flex items-start gap-2">
               <ShieldCheck size={16} className="text-[#F97316] shrink-0 mt-0.5" />
               <span>
                 After verifying your current password, REQly will send a 6-digit confirmation code to your email.
@@ -390,11 +390,11 @@ export function ChangePasswordModal({
                   type={showNewPassword ? "text" : "password"}
                   required
                   autoFocus
-                  minLength={6}
+                  minLength={8}
                   disabled={loading}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder="At least 8 characters"
                   className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.11)] bg-white pl-10 pr-10 text-sm text-[#0F172A] placeholder-[#64748B] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] disabled:opacity-60"
                 />
                 <button
@@ -420,7 +420,7 @@ export function ChangePasswordModal({
                 <input
                   type={showNewPassword ? "text" : "password"}
                   required
-                  minLength={6}
+                  minLength={8}
                   disabled={loading}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -447,7 +447,7 @@ export function ChangePasswordModal({
         {/* STEP 4: SUCCESS */}
         {step === "SUCCESS" && (
           <div className="flex flex-col items-center text-center py-4 space-y-4">
-            <div className="grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">
+            <div className="grid h-14 w-14 place-items-center rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
               <CheckCircle2 size={32} />
             </div>
 

@@ -9,6 +9,7 @@ import {
   Check,
   LogOut,
   Mail,
+  Plug,
   Plus,
   Save,
   Send,
@@ -17,7 +18,6 @@ import {
   User,
   Users,
   KeyRound,
-  UploadCloud,
 } from "lucide-react";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -27,10 +27,10 @@ import { ChangePasswordModal } from "@/components/ChangePasswordModal";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
 import { RemunerationClient } from "@/app/(dashboard)/remuneration/RemunerationClient";
-import { MediaUploadZone } from "@/components/media/MediaUploadZone";
+import { McpServerTab } from "@/components/settings/McpServerTab";
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<"general" | "remuneration" | "quotations">("general");
+  const [activeTab, setActiveTab] = useState<"general" | "remuneration" | "quotations" | "mcp">("general");
   const [email, setEmail] = useState<string | null>(null);
   const [role, setRole] = useState<string>("freelancer");
   const [name, setName] = useState<string>("");
@@ -53,9 +53,13 @@ export default function SettingsPage() {
 
   function generatePassword() {
     const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*";
-    let p = "";
-    for (let i = 0; i < 10; i++) p += chars[Math.floor(Math.random() * chars.length)];
-    return p;
+    const bytes = new Uint32Array(12);
+    if (typeof window !== "undefined" && window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 0xffffffff);
+    }
+    return Array.from(bytes, (b) => chars[b % chars.length]).join("");
   }
 
   async function handleCreateFreelancer(e: React.FormEvent) {
@@ -76,7 +80,7 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create account.");
-      toast.success("Freelancer account created successfully");
+      toast.success("REQly user account created successfully");
       setCreatedFreelancerCreds({
         name: newFreelancerName.trim(),
         email: newFreelancerEmail.trim().toLowerCase(),
@@ -153,16 +157,18 @@ export default function SettingsPage() {
         setActiveTab("remuneration");
       } else if (tabParam === "quotations" || tabParam === "sent_quotations") {
         setActiveTab("quotations");
+      } else if (tabParam === "mcp" || tabParam === "mcp-server") {
+        setActiveTab("mcp");
       }
     }
 
     fetch("/api/auth/me")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.authenticated && data?.user) {
-          setEmail(data.user.email);
-          setRole(data.user.role);
-          setName(data.user.name);
+        if (data?.user) {
+          setEmail(data.user.email || null);
+          setRole(data.user.role || data.actorType || "freelancer");
+          setName(data.user.name || data.user.fullName || "");
         }
       })
       .catch(() => {
@@ -174,7 +180,7 @@ export default function SettingsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  function handleTabChange(tab: "general" | "remuneration" | "quotations") {
+  function handleTabChange(tab: "general" | "remuneration" | "quotations" | "mcp") {
     setActiveTab(tab);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -194,11 +200,23 @@ export default function SettingsPage() {
     window.location.href = "/login";
   }
 
-  const roleTitle = role === "super_admin" ? "Super Admin Account" : "Freelancer Account";
+  const roleTitle = role === "super_admin" ? "Super Admin Account" : "REQly User";
   const roleSubtitle =
     role === "super_admin"
       ? "Authenticated workspace primary administrator"
-      : "Authenticated workspace freelancer";
+      : "Signed in to your REQly account";
+  const displayLabel = name.trim() || fullName.trim() || roleTitle;
+  const avatarInitials = (name.trim() || fullName.trim() || email || "R")
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("") || "R";
+  const previewFrom =
+    emailFrom.trim() ||
+    (fullName.trim()
+      ? `${fullName.trim()} <your-email@reqly.in>`
+      : "Your Name <your-email@reqly.in>");
 
   return (
     <div>
@@ -210,58 +228,57 @@ export default function SettingsPage() {
             ? "Calculate project effort, rate models, and expected remuneration."
             : activeTab === "quotations"
               ? "Track sent quotations, client review decisions, negotiation discussions, and revocations."
-              : "Account preferences and system configurations."
+              : activeTab === "mcp"
+                ? "Generate a personal token and connect REQly MCP to your coding agent."
+                : "Account preferences and system configurations."
         }
-        maxWidth={activeTab === "remuneration" || activeTab === "quotations" ? "max-w-5xl" : "max-w-4xl"}
+        maxWidth="max-w-[1440px]"
       />
 
-      <main
-        className={`mx-auto px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6 transition-all duration-200 ${activeTab === "remuneration" || activeTab === "quotations" ? "max-w-5xl" : "max-w-4xl"
-          }`}
-      >
+      <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 space-y-5 transition-all duration-200">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-[#E2E8F0] pb-4 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div className="flex items-center gap-2 border-b border-[#26211D] pb-4 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] -mx-4 px-4 sm:mx-0 sm:px-0">
           <button
             type="button"
             onClick={() => handleTabChange("general")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "general"
-              ? "bg-[#F97316] text-white shadow-sm"
-              : "bg-white/80 border border-[#E2E8F0] text-[#334155] hover:bg-white hover:text-[#0F172A]"
+            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "general"
+              ? "bg-[#F97316] text-white shadow-[0_4px_16px_rgba(249,115,22,0.3)]"
+              : "bg-[#12100E] border border-[#26211D] text-stone-300 hover:bg-[#1A1614] hover:border-[#F97316]/40 hover:text-white"
               }`}
           >
-            <User size={15} className={activeTab === "general" ? "text-white" : "text-[#64748B]"} />
+            <User size={15} className={activeTab === "general" ? "text-white" : "text-stone-400"} />
             <span>Account & Workspace</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleTabChange("remuneration")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "remuneration"
-              ? "bg-[#F97316] text-white shadow-sm"
-              : "bg-white/80 border border-[#E2E8F0] text-[#334155] hover:bg-white hover:text-[#0F172A]"
+            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "remuneration"
+              ? "bg-[#F97316] text-white shadow-[0_4px_16px_rgba(249,115,22,0.3)]"
+              : "bg-[#12100E] border border-[#26211D] text-stone-300 hover:bg-[#1A1614] hover:border-[#F97316]/40 hover:text-white"
               }`}
           >
             <Calculator
               size={15}
               className={activeTab === "remuneration" ? "text-white" : "text-[#F97316]"}
             />
-            <span>Invoice Generator</span>
+            <span>Quotation Estimator</span>
             <span
               className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${activeTab === "remuneration"
                 ? "bg-[#C2410C] text-white"
-                : "bg-[rgba(249,115,22,0.10)] text-[#C2410C] border border-[rgba(249,115,22,0.18)]"
+                : "bg-[#F97316]/15 text-[#FDBA74] border border-[#F97316]/25"
                 }`}
             >
-              Estimator
+              AI
             </span>
           </button>
 
           <button
             type="button"
             onClick={() => handleTabChange("quotations")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "quotations"
-              ? "bg-[#F97316] text-white shadow-sm"
-              : "bg-white/80 border border-[#E2E8F0] text-[#334155] hover:bg-white hover:text-[#0F172A]"
+            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "quotations"
+              ? "bg-[#F97316] text-white shadow-[0_4px_16px_rgba(249,115,22,0.3)]"
+              : "bg-[#12100E] border border-[#26211D] text-stone-300 hover:bg-[#1A1614] hover:border-[#F97316]/40 hover:text-white"
               }`}
           >
             <Send
@@ -272,301 +289,281 @@ export default function SettingsPage() {
             <span
               className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${activeTab === "quotations"
                 ? "bg-[#C2410C] text-white"
-                : "bg-[rgba(249,115,22,0.10)] text-[#C2410C] border border-[rgba(249,115,22,0.18)]"
+                : "bg-[#F97316]/15 text-[#FDBA74] border border-[#F97316]/25"
                 }`}
             >
               Proposals
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => handleTabChange("mcp")}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "mcp"
+              ? "bg-[#F97316] text-white shadow-[0_4px_16px_rgba(249,115,22,0.3)]"
+              : "bg-[#12100E] border border-[#26211D] text-stone-300 hover:bg-[#1A1614] hover:border-[#F97316]/40 hover:text-white"
+              }`}
+          >
+            <Plug
+              size={15}
+              className={activeTab === "mcp" ? "text-white" : "text-[#F97316]"}
+            />
+            <span>MCP Server</span>
+          </button>
         </div>
 
         {/* Tab Content */}
-        {activeTab === "remuneration" || activeTab === "quotations" ? (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-5">
-                <div className="flex items-start sm:items-center gap-3.5">
-                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.18)] text-[#C2410C] shrink-0 shadow-xs">
-                    {activeTab === "quotations" ? <Send size={20} /> : <Calculator size={20} />}
-                  </div>
-                  <div>
-                    <h2 className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight">
-                      {activeTab === "quotations" ? "Sent Quotations & Client Proposals" : "Project Remuneration Estimator"}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-[#334155] mt-0.5">
-                      {activeTab === "quotations"
-                        ? "Track sent quotations, client review decisions, negotiation threads, and recall or edit proposals."
-                        : "Estimate story effort, calculate expected earnings, and export estimates to PDF & Excel."}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-6">
-                <RemunerationClient
-                  activeView={activeTab === "quotations" ? "quotations" : "calculator"}
-                  onViewChange={(view) => handleTabChange(view === "quotations" ? "quotations" : "remuneration")}
-                />
-              </div>
-            </div>
+        {activeTab === "mcp" ? (
+          <McpServerTab />
+        ) : activeTab === "remuneration" || activeTab === "quotations" ? (
+          <div className="animate-in fade-in duration-200">
+            <RemunerationClient
+              activeView={activeTab === "quotations" ? "quotations" : "calculator"}
+              onViewChange={(view) => handleTabChange(view === "quotations" ? "quotations" : "remuneration")}
+            />
           </div>
         ) : (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            {/* Account Profile Card */}
-            <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0 shadow-xs">
-                  <User size={17} />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">
-                    {roleTitle}
-                  </h3>
-                  <p className="text-xs text-[#334155]">{roleSubtitle}</p>
-                </div>
-              </div>
-
-              <div className="space-y-4 max-w-md">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1">
-                    Email Address
-                  </label>
-                  <p className="text-sm font-semibold text-[#0F172A]">
-                    {loading ? "Loading account..." : email || "freelancer@storyboard"}
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1">
-                    Authentication Method
-                  </label>
-                  <div className="flex items-center gap-2 text-xs text-[#4D4959]">
-                    <CheckCircle2 size={14} className="text-[#059669]" />
-                    <span>Supabase Secure Auth Session</span>
+          <div className="space-y-5 animate-in fade-in duration-200">
+            {/* Compact Full-Width Account Banner */}
+            <section className="rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div className="flex items-start sm:items-center gap-4 min-w-0">
+                  <div className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[#F97316]/25 to-[#EA580C]/10 border border-[#F97316]/35 text-[#FDBA74] text-lg font-bold tracking-tight shrink-0">
+                    {avatarInitials}
+                  </div>
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base sm:text-lg font-semibold text-white tracking-tight truncate">
+                        {displayLabel}
+                      </h2>
+                      <span className="inline-flex items-center rounded-md bg-[#F97316]/15 border border-[#F97316]/25 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#FDBA74]">
+                        {role === "super_admin" ? "Super Admin" : "REQly User"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-stone-400">{roleSubtitle}</p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5">
+                      <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-stone-200 break-all">
+                        <Mail size={13} className="text-stone-400 shrink-0" />
+                        {loading ? "Loading account..." : email || "user@reqly"}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-xs text-emerald-400">
+                        <CheckCircle2 size={13} className="shrink-0" />
+                        Secure Auth Session
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="pt-2">
+                <div className="flex items-center gap-2.5 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-[#26211D]">
                   <Button
                     variant="danger"
                     size="sm"
                     leftIcon={<LogOut size={14} />}
                     onClick={handleSignOut}
                   >
-                    Sign out of Reqly
+                    Sign out of REQly
                   </Button>
                 </div>
               </div>
             </section>
 
-            {/* Security & Password Card */}
-            <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0 shadow-xs">
-                  <KeyRound size={17} />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">
-                    Security & Password
-                  </h3>
-                  <p className="text-xs text-[#334155]">Manage your account login credentials</p>
-                </div>
-              </div>
-
-              <div className="space-y-4 max-w-md">
-                <p className="text-xs text-[#585365] leading-relaxed">
-                  To protect your account, changing your password requires entering a 6-digit one-time verification code sent to your registered email address ({email || "your account email"}).
-                </p>
-
-                <div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    leftIcon={<KeyRound size={14} className="text-[#F97316]" />}
-                    onClick={() => setShowChangePassword(true)}
-                    disabled={loading || !email}
-                  >
-                    Change Password
-                  </Button>
-                </div>
-              </div>
-            </section>
-
-            {/* Email & Notifications Card */}
-            <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0 shadow-xs">
-                  <Mail size={17} />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">
-                    Email & Notifications
-                  </h3>
-                  <p className="text-xs text-[#334155]">Configure the sender identity for outgoing email notifications</p>
-                </div>
-              </div>
-
-              <div className="space-y-4 max-w-lg">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                    Display Name
-                  </label>
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Your Name"
-                    disabled={settingsLoading}
-                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder-[#B8B4C2] focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-all disabled:opacity-50"
-                  />
-                  <p className="mt-1 text-[11px] text-[#64748B]">
-                    Your name as it appears in sent emails
-                  </p>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                    Email From Address
-                  </label>
-                  <input
-                    type="text"
-                    value={emailFrom}
-                    onChange={(e) => setEmailFrom(e.target.value)}
-                    placeholder='e.g. Your Name <your-email@reqly.in>'
-                    disabled={settingsLoading}
-                    className="w-full rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-sm text-[#0F172A] placeholder-[#B8B4C2] focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-all disabled:opacity-50 font-mono text-xs"
-                  />
-                  <p className="mt-1 text-[11px] text-[#64748B]">
-                    The &quot;From&quot; header on quotation emails, discussion notifications, and recall notices. Format: <code className="bg-[#F4F1F9] px-1 py-0.5 rounded text-[10px]">Name &lt;email@domain.com&gt;</code>
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-3 pt-1">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    leftIcon={settingsSaved ? <CheckCircle2 size={14} /> : <Save size={14} />}
-                    onClick={handleSaveEmailSettings}
-                    disabled={settingsSaving || settingsLoading}
-                  >
-                    {settingsSaving ? "Saving..." : settingsSaved ? "Saved" : "Save Email Settings"}
-                  </Button>
-                  {settingsSaved && (
-                    <span className="text-xs text-[#059669] font-medium animate-in fade-in duration-300">
-                      ✓ Settings updated
-                    </span>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* AI Engine Card — Super Admin Only */}
-            {role === "super_admin" && (
-              <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
-                <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0">
-                    <Bot size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">
-                      AI Requirements Engine
-                    </h3>
-                    <p className="text-xs text-[#334155]">Powered by Google Gemini</p>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:gap-4 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[#E2E8F0] bg-white/70 p-4 shadow-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-[#64748B] font-medium">Model</span>
-                      <Badge variant="approved" size="sm" showIcon={false}>
-                        Active
-                      </Badge>
+            {/* Primary Settings Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              {/* Email Sender Identity Card */}
+              <section className="lg:col-span-7 rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#26211D] pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#F97316]/15 border border-[#F97316]/25 text-[#FB923C] shrink-0">
+                        <Mail size={17} />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-semibold text-white tracking-tight">
+                          Email Sender Identity
+                        </h3>
+                        <p className="text-xs text-stone-400">
+                          Configure the name and &quot;From&quot; address used on outgoing emails
+                        </p>
+                      </div>
                     </div>
-                    <p className="mt-2 text-sm font-semibold text-[#0F172A]">Gemini 2.5 Flash</p>
-                    <p className="mt-1 text-xs text-[#334155]">Fast structured JSON output schema</p>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {settingsSaved && (
+                        <span className="text-xs text-emerald-400 font-medium animate-in fade-in duration-300">
+                          ✓ Saved
+                        </span>
+                      )}
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={settingsSaved ? <CheckCircle2 size={14} /> : <Save size={14} />}
+                        onClick={handleSaveEmailSettings}
+                        disabled={settingsSaving || settingsLoading}
+                      >
+                        {settingsSaving ? "Saving..." : settingsSaved ? "Saved" : "Save Email Settings"}
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#E2E8F0] bg-white/70 p-4 shadow-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-[#64748B] font-medium">Features</span>
-                      <Sparkles size={14} className="text-[#F97316]" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
+                        Display Name
+                      </label>
+                      <input
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Your Name"
+                        disabled={settingsLoading}
+                        className="w-full rounded-xl border border-[#26211D] bg-[#1A1614] px-3.5 py-2.5 text-sm text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-all disabled:opacity-50"
+                      />
+                      <p className="mt-1.5 text-[11px] text-stone-400">
+                        Your name as it appears in sent emails
+                      </p>
                     </div>
-                    <p className="mt-2 text-sm font-semibold text-[#0F172A]">Story Decomposition</p>
-                    <p className="mt-1 text-xs text-[#334155]">Criteria, assumptions & Epic correction</p>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
+                        Email From Address
+                      </label>
+                      <input
+                        type="text"
+                        value={emailFrom}
+                        onChange={(e) => setEmailFrom(e.target.value)}
+                        placeholder="e.g. Your Name <your-email@reqly.in>"
+                        disabled={settingsLoading}
+                        className="w-full rounded-xl border border-[#26211D] bg-[#1A1614] px-3.5 py-2.5 text-xs font-mono text-white placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-all disabled:opacity-50"
+                      />
+                      <p className="mt-1.5 text-[11px] text-stone-400">
+                        Format: <code className="bg-[#1A1614] border border-[#26211D] px-1 py-0.5 rounded text-[10px] text-stone-300">Name &lt;email@domain.com&gt;</code>
+                      </p>
+                    </div>
                   </div>
+                </div>
+
+                <div className="rounded-xl border border-[#26211D] bg-[#1A1614]/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      Outgoing &quot;From&quot; Preview
+                    </p>
+                    <p className="mt-0.5 font-mono text-xs text-stone-200 truncate">
+                      {previewFrom}
+                    </p>
+                  </div>
+                  <span className="text-[11px] text-stone-400 shrink-0">
+                    Quotations, discussions &amp; recalls
+                  </span>
                 </div>
               </section>
-            )}
 
-            {/* Security Architecture Card — Super Admin Only */}
-            {role === "super_admin" && (
-              <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
-                <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                  <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#E3F4ED] border border-[#C5E8DB] text-[#059669] shrink-0">
-                    <ShieldCheck size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">
-                      Role & Session Isolation
-                    </h3>
-                    <p className="text-xs text-[#334155]">Client vs Team vs Admin Boundary</p>
-                  </div>
-                </div>
-
-                <p className="text-xs sm:text-sm text-[#4D4959] leading-relaxed max-w-2xl">
-                  Freelancers authenticate via Supabase Auth. Clients authenticate via custom, project-scoped 6-digit credential PINs. Team members authenticate via assigned user sessions. All API routes enforce strict role boundaries and project authorization.
-                </p>
-              </section>
-            )}
-
-            {/* Media & Asset Uploads Card (Story 2) */}
-            <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
-              <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-[#C2410C] shrink-0 shadow-xs">
-                  <UploadCloud size={17} />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">
-                    Media & Asset Uploads
-                  </h3>
-                  <p className="text-xs text-[#334155]">Upload project visual assets, screenshots, and walkthrough videos</p>
-                </div>
-              </div>
-
-              <div className="max-w-2xl">
-                <p className="text-xs text-[#585365] mb-4 leading-relaxed">
-                  Upload project assets, epic mockups, or video demonstrations. Supports PNG, JPG, WebP, GIF, SVG (up to 15MB) and MP4, WebM, MOV (up to 100MB) with automatic format validation and instant playback preview.
-                </p>
-                <MediaUploadZone
-                  onUploadComplete={(result) => {
-                    toast.success("Media asset uploaded successfully", result.fileName);
-                  }}
-                />
-              </div>
-            </section>
-
-            {/* Super Admin Only — User Management Card */}
-            {role === "super_admin" && (
-              <section className="rounded-2xl border border-[#D4B896] bg-[#FBF8F3]/90 p-5 sm:p-6 shadow-card backdrop-blur-xl space-y-4">
-                <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-[rgba(249,115,22,0.12)] border border-[rgba(249,115,22,0.25)] text-[#C2410C] shrink-0 shadow-xs">
-                      <Users size={17} />
+              {/* Security & Password Card */}
+              <section className="lg:col-span-5 rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3 border-b border-[#26211D] pb-4">
+                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#F97316]/15 border border-[#F97316]/25 text-[#FB923C] shrink-0">
+                      <KeyRound size={17} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base font-semibold text-[#0F172A] tracking-tight">User Management</h3>
-                        <span className="inline-flex items-center rounded-md bg-[rgba(249,115,22,0.12)] border border-[rgba(249,115,22,0.25)] px-2 py-0.5 text-[10px] font-semibold text-[#C2410C]">
-                          Super Admin Only
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#334155]">Create and manage freelancer workspace accounts</p>
+                      <h3 className="text-base font-semibold text-white tracking-tight">
+                        Security & Password
+                      </h3>
+                      <p className="text-xs text-stone-400">Manage your account login credentials</p>
                     </div>
                   </div>
+
+                  <p className="text-xs sm:text-sm text-stone-400 leading-relaxed">
+                    To protect your account, changing your password requires a 6-digit one-time verification code sent to{" "}
+                    <span className="text-stone-200 font-medium">{email || "your account email"}</span>.
+                  </p>
+                </div>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-full"
+                  leftIcon={<KeyRound size={14} className="text-[#F97316]" />}
+                  onClick={() => setShowChangePassword(true)}
+                  disabled={loading || !email}
+                >
+                  Change Password
+                </Button>
+              </section>
+            </div>
+
+            {/* Super Admin Only Row */}
+            {role === "super_admin" && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+                {/* AI Engine Card */}
+                <section className="rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center gap-3 border-b border-[#26211D] pb-4">
+                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#F97316]/15 border border-[#F97316]/25 text-[#FB923C] shrink-0">
+                      <Bot size={18} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-semibold text-white tracking-tight">
+                        AI Requirements Engine
+                      </h3>
+                      <p className="text-xs text-stone-400">Powered by Google Gemini</p>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                    <div className="rounded-xl border border-[#26211D] bg-[#1A1614]/70 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-stone-400 font-medium">Model</span>
+                        <Badge variant="approved" size="sm" showIcon={false}>
+                          Active
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-sm font-semibold text-white">Gemini 2.5 Flash</p>
+                      <p className="mt-1 text-[11px] text-stone-400">Structured JSON output schema</p>
+                    </div>
+
+                    <div className="rounded-xl border border-[#26211D] bg-[#1A1614]/70 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-stone-400 font-medium">Features</span>
+                        <Sparkles size={14} className="text-[#F97316]" />
+                      </div>
+                      <p className="mt-2 text-sm font-semibold text-white">Story Decomposition</p>
+                      <p className="mt-1 text-[11px] text-stone-400">Criteria, assumptions &amp; Epics</p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* User Management Card */}
+                <section className="rounded-2xl border border-[#F97316]/30 bg-[#16120E] p-5 sm:p-6 flex flex-col justify-between gap-4">
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3 border-b border-[#26211D] pb-4 min-w-0">
+                      <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#F97316]/15 border border-[#F97316]/30 text-[#FB923C] shrink-0">
+                        <Users size={17} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-semibold text-white tracking-tight">
+                            User Management
+                          </h3>
+                          <span className="inline-flex items-center rounded-md bg-[#F97316]/15 border border-[#F97316]/30 px-2 py-0.5 text-[10px] font-semibold text-[#FDBA74]">
+                            Super Admin
+                          </span>
+                        </div>
+                        <p className="text-xs text-stone-400">
+                          Create REQly user workspace accounts
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-dashed border-[#F97316]/30 bg-[#F97316]/5 p-3.5">
+                      <p className="text-xs text-stone-300 leading-relaxed">
+                        REQly user accounts have access to their own organizations, projects, clients, inbox, and settings — but cannot access team member management or other users&apos; data.
+                      </p>
+                    </div>
+                  </div>
+
                   <Button
                     variant="primary"
                     size="sm"
+                    className="w-full"
                     leftIcon={<Plus size={14} />}
                     onClick={() => {
                       setNewFreelancerName("");
@@ -576,16 +573,29 @@ export default function SettingsPage() {
                       setShowCreateFreelancer(true);
                     }}
                   >
-                    Add Freelancer
+                    Add User
                   </Button>
-                </div>
+                </section>
 
-                <div className="rounded-xl border border-dashed border-[#D4B896] bg-[rgba(249,115,22,0.04)] p-4">
-                  <p className="text-xs text-[#334155] leading-relaxed">
-                    Freelancer accounts have access to their own projects, clients, inbox, and settings — but cannot access team member management or other users' data. Only Super Admins can create new freelancer accounts.
+                {/* Role & Session Isolation Card */}
+                <section className="rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 space-y-3">
+                  <div className="flex items-center gap-3 border-b border-[#26211D] pb-4">
+                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 shrink-0">
+                      <ShieldCheck size={18} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-semibold text-white tracking-tight">
+                        Role & Session Isolation
+                      </h3>
+                      <p className="text-xs text-stone-400">Client vs Team vs Admin Boundary</p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-stone-400 leading-relaxed">
+                    REQly users authenticate via email &amp; password. Clients authenticate via project-scoped 6-digit PINs. Team members authenticate via assigned user sessions. All API routes enforce strict role boundaries and project authorization.
                   </p>
-                </div>
-              </section>
+                </section>
+              </div>
             )}
           </div>
         )}
@@ -595,8 +605,8 @@ export default function SettingsPage() {
       <Modal
         isOpen={showCreateFreelancer}
         onClose={() => setShowCreateFreelancer(false)}
-        title="Add Freelancer Account"
-        description="Create a new freelancer workspace account with Supabase Auth access."
+        title="Add REQly User Account"
+        description="Create a new REQly user account."
         footer={
           <>
             <Button variant="outline" type="button" onClick={() => setShowCreateFreelancer(false)}>
@@ -679,8 +689,8 @@ export default function SettingsPage() {
       <Modal
         isOpen={Boolean(createdFreelancerCreds)}
         onClose={() => setCreatedFreelancerCreds(null)}
-        title="Freelancer Account Created"
-        description="Share these credentials with the freelancer to grant them access."
+        title="REQly User Account Created"
+        description="Share these credentials with the user to grant them access."
         footer={
           <Button variant="primary" onClick={() => setCreatedFreelancerCreds(null)}>
             Done

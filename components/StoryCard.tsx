@@ -3,6 +3,7 @@
 import React from "react";
 import {
   CheckCircle2,
+  Copy,
   MessageSquare,
   CheckSquare,
   Plus,
@@ -30,6 +31,7 @@ interface StoryCardProps {
   completedTasksCount?: number;
   onCreateTask?: (story: Story) => void;
   onEditGitLinks?: (story: Story, field: StoryGitLinkField) => void;
+  onCopyMcpPrompt?: (story: Story) => void;
   onStatusChange?: (story: Story, newStatus: StoryStatus) => void;
   onDelete?: (story: Story) => void;
   onClick?: () => void;
@@ -44,6 +46,7 @@ export function StoryCard({
   completedTasksCount,
   onCreateTask,
   onEditGitLinks,
+  onCopyMcpPrompt,
   onStatusChange,
   onDelete,
   onClick,
@@ -245,6 +248,20 @@ export function StoryCard({
             </select>
           ) : (
             <Badge variant={statusVariant} size="sm" className="shrink-0" />
+          )}
+          {onCopyMcpPrompt && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopyMcpPrompt(story);
+              }}
+              aria-label={`Copy MCP prompt for ${story.title}`}
+              title="Copy MCP prompt for this story"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-transparent text-zinc-400 hover:border-[#F97316]/35 hover:bg-[#F97316]/10 hover:text-[#FB923C] transition cursor-pointer"
+            >
+              <Copy size={13} />
+            </button>
           )}
           {onDelete && (
             <button

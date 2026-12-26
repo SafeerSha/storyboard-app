@@ -18,7 +18,7 @@ model FreelancerProfile {
   email        String   @unique
   passwordHash String?  @map("password_hash")
   role         String   @default("freelancer") // 'super_admin' | 'freelancer'
-  status       String   @default("active")     // 'active' | 'disabled'
+  status       String   @default("active")     // 'active' | 'disabled' | 'pending_verification'
   emailFrom    String?  @map("email_from")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -30,8 +30,45 @@ model FreelancerProfile {
   createdOrganizations    Organization[]       @relation("OrgCreator")
   organizationMemberships OrganizationMember[]
   sentOrganizationInvites OrganizationInvite[] @relation("OrgInviteSender")
+  mcpTokens               McpToken[]
 
   @@map("freelancer_profiles")
+}
+
+model McpToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  name       String
+  prefix     String
+  tokenHash  String    @unique @map("token_hash")
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user FreelancerProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_mcp_tokens_user")
+  @@map("mcp_tokens")
+}
+
+model EmailJob {
+  id          String    @id @default(uuid()) @db.Uuid
+  toEmail     String    @map("to_email")
+  subject     String
+  textBody    String    @map("text_body")
+  htmlBody    String?   @map("html_body")
+  status      String    @default("pending") // 'pending' | 'processing' | 'sent' | 'failed'
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5) @map("max_attempts")
+  nextRunAt   DateTime  @default(now()) @map("next_run_at") @db.Timestamptz
+  lastError   String?   @map("last_error")
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([status, nextRunAt], map: "idx_email_jobs_status_next_run")
+  @@map("email_jobs")
 }
 
 // ============================================================================

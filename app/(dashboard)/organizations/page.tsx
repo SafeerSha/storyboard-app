@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  AtSign,
   Building2,
   Check,
   Copy,
   FolderKanban,
   Loader2,
+  LogOut,
   Plus,
-  Search,
   Trash2,
   UserPlus,
   Users,
@@ -23,7 +24,7 @@ interface OrganizationItem {
   name: string;
   slug: string;
   status: string;
-  role: string;
+  role: string | null;
   memberCount: number;
   projectCount: number;
 }
@@ -57,6 +58,14 @@ interface LookupUser {
   currentRole?: string | null;
 }
 
+function formatOrgRole(role?: string | null): string {
+  if (role === "admin") return "Partner";
+  if (role === "owner") return "Owner";
+  if (role === "member") return "Member";
+  if (role === "viewer") return "Viewer";
+  return role ?? "";
+}
+
 export default function OrganizationsPage() {
   const [orgs, setOrgs] = useState<OrganizationItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -78,17 +87,36 @@ export default function OrganizationsPage() {
   const [pendingInvites, setPendingInvites] = useState<OrgInvite[]>([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
 
-  // Lookup & invite
+  // Search & add member
   const [lookupQuery, setLookupQuery] = useState("");
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupAttempted, setLookupAttempted] = useState(false);
-  const [lookupResult, setLookupResult] = useState<LookupUser | null>(null);
-  const [inviteRole, setInviteRole] = useState<"member" | "viewer" | "admin">("member");
-  const [inviting, setInviting] = useState(false);
+  const [lookupResults, setLookupResults] = useState<LookupUser[]>([]);
+  const [selectedCandidate, setSelectedCandidate] = useState<LookupUser | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [inviteRole, setInviteRole] = useState<"member" | "admin">("member");
+  const [adding, setAdding] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  // Leave org modal
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  // Member role update
+  const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
+
+  // Delete org modal
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirmName, setDeleteConfirmName] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const selectedOrg = orgs.find((o) => o.id === selectedOrgId) ?? null;
   const canManageSelected =
     selectedOrg?.role === "owner" || selectedOrg?.role === "admin";
+  const canLeaveSelected = Boolean(
+    selectedOrg && selectedOrg.role && selectedOrg.role !== "owner"
+  );
+  const canDeleteSelected = selectedOrg?.role === "owner";
 
   async function fetchInitial() {
     setLoading(true);
@@ -144,10 +172,81 @@ export default function OrganizationsPage() {
     if (selectedOrgId) {
       fetchMembers(selectedOrgId);
       setLookupQuery("");
-      setLookupResult(null);
+      setLookupResults([]);
+      setSelectedCandidate(null);
       setLookupAttempted(false);
+      setDropdownOpen(false);
     }
   }, [selectedOrgId]);
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  const trimmedQuery = lookupQuery.trim();
+  const queryLooksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedQuery);
+  const inputIsEmailMode = trimmedQuery.includes("@");
+
+  useEffect(() => {
+    if (!selectedOrgId || !canManageSelected) return;
+    const isExactSelection =
+      selectedCandidate &&
+      ((selectedCandidate.reqlyId &&
+        selectedCandidate.reqlyId.toLowerCase() === trimmedQuery.toLowerCase()) ||
+        selectedCandidate.name.toLowerCase() === trimmedQuery.toLowerCase());
+    if (isExactSelection) return;
+
+    const readyToSearch = inputIsEmailMode
+      ? queryLooksLikeEmail
+      : trimmedQuery.length >= 2;
+
+    if (!readyToSearch) {
+      setLookupResults([]);
+      setLookupAttempted(false);
+      setLookingUp(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLookingUp(true);
+      try {
+        const qParam = inputIsEmailMode ? trimmedQuery : `@${trimmedQuery}`;
+        const res = await fetch(
+          `/api/organizations/${selectedOrgId}/member-lookup?q=${encodeURIComponent(qParam)}`,
+          { signal: controller.signal }
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Search failed");
+        const list = Array.isArray(data.users)
+          ? (data.users as LookupUser[])
+          : data.found && data.user
+            ? [data.user as LookupUser]
+            : [];
+        setLookupResults(list);
+        setLookupAttempted(true);
+        setDropdownOpen(true);
+      } catch (err) {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          setLookupResults([]);
+          setLookupAttempted(true);
+        }
+      } finally {
+        setLookingUp(false);
+      }
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [selectedOrgId, canManageSelected, trimmedQuery, inputIsEmailMode, queryLooksLikeEmail, selectedCandidate]);
 
   async function handleCreateOrg(e: React.FormEvent) {
     e.preventDefault();
@@ -213,50 +312,122 @@ export default function OrganizationsPage() {
     }
   }
 
-  async function handleLookup(e: React.FormEvent) {
+  async function handleAddMember(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedOrgId || !lookupQuery.trim()) return;
-    setLookingUp(true);
-    setLookupAttempted(false);
-    setLookupResult(null);
-    try {
-      const res = await fetch(
-        `/api/organizations/${selectedOrgId}/member-lookup?q=${encodeURIComponent(lookupQuery.trim())}`
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Lookup failed");
-      setLookupResult(data.found ? (data.user as LookupUser) : null);
-      setLookupAttempted(true);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Lookup failed");
-    } finally {
-      setLookingUp(false);
-    }
-  }
-
-  async function handleSendInvite(target: { reqlyId?: string; email?: string }) {
     if (!selectedOrgId) return;
-    setInviting(true);
+
+    const payload: {
+      userId?: string;
+      reqlyId?: string;
+      email?: string;
+      role: "member" | "admin";
+    } = { role: inviteRole };
+
+    if (selectedCandidate) {
+      if (selectedCandidate.alreadyMember) {
+        toast.error("User is already a member of this organization");
+        return;
+      }
+      payload.userId = selectedCandidate.id;
+    } else if (queryLooksLikeEmail) {
+      payload.email = trimmedQuery;
+    } else if (trimmedQuery.length >= 2) {
+      payload.reqlyId = trimmedQuery;
+    } else {
+      return;
+    }
+
+    setAdding(true);
     try {
-      const res = await fetch(`/api/organizations/${selectedOrgId}/invites`, {
+      const res = await fetch(`/api/organizations/${selectedOrgId}/members`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...target, role: inviteRole }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || data.message || "Failed to send invite");
-      toast.success("Invitation sent");
+      if (!res.ok) throw new Error(data.error || data.message || "Failed to add member");
+
+      const addedName = data?.member?.user?.name || "Member";
+      toast.success(`${addedName} added to organization`);
       setLookupQuery("");
-      setLookupResult(null);
+      setLookupResults([]);
+      setSelectedCandidate(null);
       setLookupAttempted(false);
+      setDropdownOpen(false);
       fetchMembers(selectedOrgId);
+      setOrgs((prev) =>
+        prev.map((o) =>
+          o.id === selectedOrgId ? { ...o, memberCount: o.memberCount + 1 } : o
+        )
+      );
     } catch (err) {
       toast.error(
-        "Unable to send invite",
+        "Unable to add member",
         err instanceof Error ? err.message : undefined
       );
     } finally {
-      setInviting(false);
+      setAdding(false);
+    }
+  }
+
+  async function handleDeleteOrg(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedOrgId || !selectedOrg) return;
+    if (selectedOrg.projectCount > 0) {
+      toast.error("Cannot delete organization with linked projects");
+      return;
+    }
+    if (deleteConfirmName.trim() !== selectedOrg.name.trim()) {
+      toast.error("Organization name does not match");
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/organizations/${selectedOrgId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || "Failed to delete organization");
+      const deletedName = selectedOrg.name;
+      const remaining = orgs.filter((o) => o.id !== selectedOrgId);
+      setOrgs(remaining);
+      setSelectedOrgId(remaining[0]?.id ?? null);
+      setDeleteOpen(false);
+      setDeleteConfirmName("");
+      toast.success(`Organization "${deletedName}" deleted`);
+    } catch (err) {
+      toast.error(
+        "Unable to delete organization",
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function handleLeaveOrg() {
+    if (!selectedOrgId || !selectedOrg) return;
+    setLeaving(true);
+    try {
+      const res = await fetch(`/api/organizations/${selectedOrgId}/leave`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || "Failed to leave organization");
+      const leavingName = selectedOrg.name;
+      const remaining = orgs.filter((o) => o.id !== selectedOrgId);
+      setOrgs(remaining);
+      setSelectedOrgId(remaining[0]?.id ?? null);
+      setLeaveOpen(false);
+      toast.success(`You left "${leavingName}"`);
+    } catch (err) {
+      toast.error(
+        "Unable to leave organization",
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setLeaving(false);
     }
   }
 
@@ -274,6 +445,31 @@ export default function OrganizationsPage() {
     }
   }
 
+  async function handleUpdateMemberRole(memberId: string, newRole: "member" | "admin") {
+    if (!selectedOrgId) return;
+    setUpdatingMemberId(memberId);
+    try {
+      const res = await fetch(`/api/organizations/${selectedOrgId}/members/${memberId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: newRole }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || "Failed to update role");
+      setMembers((prev) =>
+        prev.map((m) => (m.id === memberId ? { ...m, role: newRole } : m))
+      );
+      toast.success(`Role updated to ${formatOrgRole(newRole)}`);
+    } catch (err) {
+      toast.error(
+        "Unable to update role",
+        err instanceof Error ? err.message : undefined
+      );
+    } finally {
+      setUpdatingMemberId(null);
+    }
+  }
+
   async function handleRemoveMember(memberId: string) {
     if (!selectedOrgId) return;
     try {
@@ -284,6 +480,13 @@ export default function OrganizationsPage() {
       if (!res.ok) throw new Error(data.error || data.message || "Failed to remove member");
       setMembers((prev) => prev.filter((m) => m.id !== memberId));
       toast.success("Member removed");
+      setOrgs((prev) =>
+        prev.map((o) =>
+          o.id === selectedOrgId
+            ? { ...o, memberCount: Math.max(0, o.memberCount - 1) }
+            : o
+        )
+      );
     } catch (err) {
       toast.error(
         "Unable to remove member",
@@ -291,9 +494,6 @@ export default function OrganizationsPage() {
       );
     }
   }
-
-  const trimmedQuery = lookupQuery.trim();
-  const queryLooksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedQuery);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -420,9 +620,11 @@ export default function OrganizationsPage() {
                         {org.slug}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-md border border-[#26211D] bg-[#080706] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#FB923C]">
-                      {org.role}
-                    </span>
+                    {org.role && (
+                      <span className="shrink-0 rounded-md border border-[#26211D] bg-[#080706] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#FB923C]">
+                        {formatOrgRole(org.role)}
+                      </span>
+                    )}
                   </div>
                   <div className="mt-3 flex items-center gap-4 text-[11px] text-zinc-400">
                     <span className="inline-flex items-center gap-1">
@@ -440,111 +642,203 @@ export default function OrganizationsPage() {
           {/* Selected Org Members & Invites */}
           {selectedOrg && (
             <div className="rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 space-y-6">
-              <div>
-                <h2 className="text-lg font-semibold text-zinc-100">{selectedOrg.name}</h2>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Manage members and pending invitations for this organization.
-                </p>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-zinc-100">{selectedOrg.name}</h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    {canManageSelected
+                      ? "Add members by @reqlyId or email, and manage workspace access."
+                      : "Members of this organization."}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {canDeleteSelected && (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      leftIcon={<Trash2 size={13} />}
+                      onClick={() => {
+                        setDeleteConfirmName("");
+                        setDeleteOpen(true);
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  )}
+                  {canLeaveSelected && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<LogOut size={13} />}
+                      onClick={() => setLeaveOpen(true)}
+                    >
+                      Leave
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {canManageSelected && (
                 <div className="rounded-xl border border-[#26211D] bg-[#080706] p-4 space-y-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                    Find & Invite Member
+                    Find & Add Member
                   </p>
-                  <form onSubmit={handleLookup} className="flex flex-col sm:flex-row gap-2">
-                    <div className="relative flex-1">
-                      <Search
+                  <form onSubmit={handleAddMember} className="flex flex-col sm:flex-row gap-2">
+                    <div ref={searchBoxRef} className="relative flex-1">
+                      <AtSign
                         size={14}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-white pointer-events-none"
                       />
                       <input
                         type="text"
                         value={lookupQuery}
-                        onChange={(e) => {
-                          setLookupQuery(e.target.value);
-                          setLookupAttempted(false);
-                          setLookupResult(null);
+                        onFocus={() => {
+                          if (lookupResults.length > 0 || lookupAttempted) {
+                            setDropdownOpen(true);
+                          }
                         }}
-                        placeholder="Enter exact @reqlyId or email address..."
-                        className="h-10 w-full rounded-xl border border-[#26211D] bg-[#12100E] pl-9 pr-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") setDropdownOpen(false);
+                        }}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const cleaned = raw.startsWith("@") ? raw.replace(/^@+/, "") : raw;
+                          setLookupQuery(cleaned);
+                          setSelectedCandidate(null);
+                          setLookupAttempted(false);
+                        }}
+                        placeholder={inputIsEmailMode ? "email@example.com" : "reqlyId or email"}
+                        autoComplete="off"
+                        className="h-10 w-full rounded-xl border border-[#26211D] bg-[#12100E] pl-9 pr-8 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
                       />
+                      {lookingUp && (
+                        <Loader2
+                          size={14}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-zinc-500"
+                        />
+                      )}
+
+                      {dropdownOpen && (lookupResults.length > 0 || (lookupAttempted && !lookingUp)) && (
+                        <div className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-[#26211D] bg-[#12100E] shadow-xl">
+                          {lookupResults.length > 0 ? (
+                            <ul className="max-h-60 overflow-y-auto divide-y divide-[#26211D]/70">
+                              {lookupResults.map((user) => (
+                                <li key={user.id}>
+                                  <button
+                                    type="button"
+                                    disabled={user.alreadyMember}
+                                    onClick={() => {
+                                      setSelectedCandidate(user);
+                                      setLookupQuery(user.reqlyId ?? user.name);
+                                      setDropdownOpen(false);
+                                    }}
+                                    className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left transition ${
+                                      user.alreadyMember
+                                        ? "opacity-60 cursor-not-allowed"
+                                        : "hover:bg-[#1A1614] cursor-pointer"
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate text-sm font-medium text-zinc-100">
+                                        {user.name}
+                                      </p>
+                                      {user.reqlyId && (
+                                        <p className="truncate font-mono text-xs text-[#FB923C]">
+                                          @{user.reqlyId}
+                                        </p>
+                                      )}
+                                    </div>
+                                    {user.alreadyMember ? (
+                                      <span className="shrink-0 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                                        Already member ({formatOrgRole(user.currentRole)})
+                                      </span>
+                                    ) : (
+                                      <span className="shrink-0 text-[11px] font-medium text-zinc-400">
+                                        Select
+                                      </span>
+                                    )}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="px-3 py-2.5 text-xs text-zinc-400">
+                              No active REQly user found for{" "}
+                              <span className="font-mono text-zinc-200">
+                                {inputIsEmailMode ? trimmedQuery : `@${trimmedQuery}`}
+                              </span>
+                              .
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <select
+                      aria-label="Member role"
                       value={inviteRole}
                       onChange={(e) =>
-                        setInviteRole(e.target.value as "member" | "viewer" | "admin")
+                        setInviteRole(e.target.value as "member" | "admin")
                       }
                       className="h-10 rounded-xl border border-[#26211D] bg-[#12100E] px-3 text-xs font-semibold text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
                     >
                       <option value="member">Member</option>
-                      <option value="viewer">Viewer</option>
-                      {selectedOrg.role === "owner" && <option value="admin">Admin</option>}
+                      {selectedOrg.role === "owner" && <option value="admin">Partner</option>}
                     </select>
                     <Button
                       type="submit"
-                      variant="secondary"
+                      variant="primary"
                       size="md"
-                      isLoading={lookingUp}
-                      disabled={lookupQuery.trim().length < 3}
+                      isLoading={adding}
+                      leftIcon={<UserPlus size={14} />}
+                      disabled={
+                        selectedCandidate
+                          ? selectedCandidate.alreadyMember
+                          : inputIsEmailMode
+                            ? !queryLooksLikeEmail
+                            : trimmedQuery.length < 2
+                      }
                     >
-                      Lookup
+                      Add
                     </Button>
                   </form>
 
-                  {lookupResult && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#12100E] p-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-zinc-100 truncate">
-                          {lookupResult.name}
-                        </p>
-                        {lookupResult.reqlyId && (
-                          <p className="font-mono text-xs text-[#FB923C]">
-                            @{lookupResult.reqlyId}
+                  {selectedCandidate && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#F97316]/40 bg-[#1A1614] px-3.5 py-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#F97316]/15 text-[#FB923C]">
+                          <Check size={14} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-zinc-100">
+                            {selectedCandidate.name}
+                            {selectedCandidate.reqlyId && (
+                              <span className="ml-1.5 font-mono text-xs text-[#FB923C]">
+                                @{selectedCandidate.reqlyId}
+                              </span>
+                            )}
                           </p>
-                        )}
+                          <p className="text-[11px] text-zinc-400">
+                            Selected — will be added as{" "}
+                            <span className="font-semibold text-zinc-200">
+                              {formatOrgRole(inviteRole)}
+                            </span>
+                            . Click <span className="font-semibold text-[#FB923C]">Add</span> to confirm.
+                          </p>
+                        </div>
                       </div>
-                      {lookupResult.alreadyMember ? (
-                        <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-400">
-                          Already member ({lookupResult.currentRole})
-                        </span>
-                      ) : (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          isLoading={inviting}
-                          leftIcon={<UserPlus size={13} />}
-                          onClick={() =>
-                            handleSendInvite(
-                              lookupResult.reqlyId
-                                ? { reqlyId: lookupResult.reqlyId }
-                                : { email: trimmedQuery }
-                            )
-                          }
-                        >
-                          Invite
-                        </Button>
-                      )}
-                    </div>
-                  )}
-
-                  {lookupAttempted && !lookupResult && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-[#12100E] p-3">
-                      <p className="text-xs text-zinc-400">
-                        No active REQly user found for{" "}
-                        <span className="font-mono text-zinc-200">{trimmedQuery}</span>.
-                      </p>
-                      {queryLooksLikeEmail && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          isLoading={inviting}
-                          leftIcon={<UserPlus size={13} />}
-                          onClick={() => handleSendInvite({ email: trimmedQuery })}
-                        >
-                          Send email invite
-                        </Button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedCandidate(null);
+                          setLookupQuery("");
+                        }}
+                        title="Clear selection"
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-zinc-400 hover:bg-[#12100E] hover:text-zinc-100 cursor-pointer"
+                      >
+                        <X size={14} />
+                      </button>
                     </div>
                   )}
                 </div>
@@ -576,9 +870,32 @@ export default function OrganizationsPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="rounded-md border border-[#26211D] bg-[#12100E] px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
-                            {m.role}
-                          </span>
+                          {selectedOrg.role === "owner" && m.role !== "owner" ? (
+                            <select
+                              aria-label={`Change role for ${m.user.name}`}
+                              value={m.role}
+                              disabled={updatingMemberId === m.id}
+                              onChange={(e) =>
+                                handleUpdateMemberRole(
+                                  m.id,
+                                  e.target.value as "member" | "admin"
+                                )
+                              }
+                              className="h-7 rounded-md border border-[#26211D] bg-[#12100E] px-2 text-[10px] font-semibold uppercase text-zinc-200 focus:border-[#F97316] focus:outline-none disabled:opacity-50 cursor-pointer"
+                            >
+                              {m.role === "viewer" && (
+                                <option value="viewer" disabled>
+                                  Viewer
+                                </option>
+                              )}
+                              <option value="member">Member</option>
+                              <option value="admin">Partner</option>
+                            </select>
+                          ) : (
+                            <span className="rounded-md border border-[#26211D] bg-[#12100E] px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
+                              {formatOrgRole(m.role)}
+                            </span>
+                          )}
                           {canManageSelected && m.role !== "owner" && (
                             <button
                               type="button"
@@ -611,7 +928,7 @@ export default function OrganizationsPage() {
                         <div className="min-w-0">
                           <p className="truncate text-xs font-medium text-zinc-200">{inv.email}</p>
                           <p className="text-[11px] text-zinc-500">
-                            Role: {inv.role}
+                            Role: {formatOrgRole(inv.role)}
                             {inv.reqlyId ? ` • @${inv.reqlyId}` : ""}
                           </p>
                         </div>
@@ -631,6 +948,130 @@ export default function OrganizationsPage() {
           )}
         </div>
       )}
+
+      {/* Delete Organization Modal */}
+      <Modal
+        isOpen={deleteOpen}
+        onClose={() => {
+          if (!deleting) {
+            setDeleteOpen(false);
+            setDeleteConfirmName("");
+          }
+        }}
+        title="Delete Organization"
+        description={
+          selectedOrg
+            ? `Permanently delete "${selectedOrg.name}". This action cannot be undone.`
+            : undefined
+        }
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              disabled={deleting}
+              onClick={() => {
+                setDeleteOpen(false);
+                setDeleteConfirmName("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger-solid"
+              size="md"
+              type="submit"
+              form="delete-org-form"
+              isLoading={deleting}
+              disabled={
+                !selectedOrg ||
+                selectedOrg.projectCount > 0 ||
+                deleteConfirmName.trim() !== selectedOrg.name.trim()
+              }
+            >
+              Delete Organization
+            </Button>
+          </>
+        }
+      >
+        <form id="delete-org-form" onSubmit={handleDeleteOrg} className="space-y-4">
+          {selectedOrg && selectedOrg.projectCount > 0 ? (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+              This organization still has{" "}
+              <span className="font-semibold">
+                {selectedOrg.projectCount} linked project{selectedOrg.projectCount === 1 ? "" : "s"}
+              </span>
+              . Move or remove those projects before deleting this organization.
+            </div>
+          ) : (
+            <>
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                Deleting this organization will remove{" "}
+                <span className="font-semibold">
+                  {selectedOrg?.memberCount ?? 0} member{(selectedOrg?.memberCount ?? 0) === 1 ? "" : "s"}
+                </span>{" "}
+                and any pending invites.
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Type{" "}
+                  <span className="font-mono normal-case text-zinc-100">
+                    {selectedOrg?.name}
+                  </span>{" "}
+                  to confirm
+                </label>
+                <input
+                  type="text"
+                  autoComplete="off"
+                  value={deleteConfirmName}
+                  onChange={(e) => setDeleteConfirmName(e.target.value)}
+                  placeholder={selectedOrg?.name}
+                  className="h-10 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-rose-500 focus:outline-none"
+                />
+              </div>
+            </>
+          )}
+        </form>
+      </Modal>
+
+      {/* Leave Organization Modal */}
+      <Modal
+        isOpen={leaveOpen}
+        onClose={() => !leaving && setLeaveOpen(false)}
+        title="Leave Organization"
+        description={
+          selectedOrg
+            ? `Are you sure you want to leave "${selectedOrg.name}"? You will lose access to this organization until someone adds you again.`
+            : undefined
+        }
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              disabled={leaving}
+              onClick={() => setLeaveOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              type="button"
+              isLoading={leaving}
+              onClick={handleLeaveOrg}
+            >
+              Leave Organization
+            </Button>
+          </>
+        }
+      >
+        <p className="text-xs text-zinc-400">
+          Organization owners cannot leave their own organization.
+        </p>
+      </Modal>
 
       {/* Create Organization Modal */}
       <Modal
@@ -674,7 +1115,7 @@ export default function OrganizationsPage() {
               maxLength={120}
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="e.g. Xmiravo Studio"
+              placeholder="e.g. Acme Studio"
               className="h-10 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
             />
           </div>
@@ -687,7 +1128,7 @@ export default function OrganizationsPage() {
               maxLength={50}
               value={newSlug}
               onChange={(e) => setNewSlug(e.target.value)}
-              placeholder="e.g. xmiravo-studio"
+              placeholder="e.g. acme-studio"
               className="h-10 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 font-mono text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
             />
           </div>

@@ -31,6 +31,18 @@ const SIZE_MAP = {
   xl: { icon: 56, text: "text-2xl", badge: "text-xs" },
 };
 
+const EASTER_EGG_MESSAGES = [
+  "Zero bugs… probably.",
+  "Requirements → Delivery → Coffee.",
+  "Ship it.",
+  "Built for builders.",
+  "Plot twist: the spec changed.",
+];
+
+const HOURLY_PEEK_MS = 60 * 60 * 1000;
+const AUTO_PEEK_DURATION_MS = 4500;
+const AUTO_PEEK_STORAGE_KEY = "reqly_logo_last_peek_at";
+
 /**
  * Reqly Signature Vector Logo Mark — Concept C: Modular Aperture Core
  * Interlocking titanium & champagne-gold brackets framing a diamond core.
@@ -47,17 +59,132 @@ export function ReqlyLogoMark({
 }) {
   const rawId = React.useId();
   const id = rawId.replace(/[^a-zA-Z0-9-_]/g, "");
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const [hovered, setHovered] = React.useState(false);
+  const [autoPeek, setAutoPeek] = React.useState(false);
+  const [eggMessage, setEggMessage] = React.useState<string | null>(null);
+  const [placeBelow, setPlaceBelow] = React.useState(false);
+  const holdTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoHideTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const msgIndexRef = React.useRef(0);
+
+  const isActive = hovered || autoPeek;
+
+  const pickMessage = React.useCallback(() => {
+    const hour = new Date().getHours();
+    if (hour >= 0 && hour < 5) {
+      return "Still shipping? Respect. ✦";
+    }
+    const msg = EASTER_EGG_MESSAGES[msgIndexRef.current % EASTER_EGG_MESSAGES.length];
+    msgIndexRef.current += 1;
+    return msg;
+  }, []);
+
+  const updateTooltipPlacement = React.useCallback(() => {
+    if (containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      setPlaceBelow(rect.top < 80);
+    }
+  }, []);
+
+  const handleMouseEnter = () => {
+    setHovered(true);
+    updateTooltipPlacement();
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = setTimeout(() => {
+      setEggMessage(pickMessage());
+    }, 350);
+  };
+
+  const handleMouseLeave = () => {
+    setHovered(false);
+    if (!autoPeek) setEggMessage(null);
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  };
+
+  React.useEffect(() => {
+    const triggerHourlyPeek = () => {
+      if (typeof document === "undefined") return;
+      if (document.visibilityState !== "visible" || !document.hasFocus()) return;
+
+      const now = Date.now();
+      try {
+        const last = Number(window.localStorage.getItem(AUTO_PEEK_STORAGE_KEY) || "0");
+        if (last && now - last < HOURLY_PEEK_MS) return;
+        window.localStorage.setItem(AUTO_PEEK_STORAGE_KEY, String(now));
+      } catch {
+        // Ignore storage errors (e.g. restricted browser contexts)
+      }
+
+      updateTooltipPlacement();
+      setAutoPeek(true);
+      setEggMessage(pickMessage());
+
+      if (autoHideTimerRef.current) clearTimeout(autoHideTimerRef.current);
+      autoHideTimerRef.current = setTimeout(() => {
+        setAutoPeek(false);
+        setEggMessage(null);
+      }, AUTO_PEEK_DURATION_MS);
+    };
+
+    const interval = setInterval(triggerHourlyPeek, 60 * 1000);
+
+    return () => {
+      clearInterval(interval);
+      if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+      if (autoHideTimerRef.current) clearTimeout(autoHideTimerRef.current);
+    };
+  }, [pickMessage, updateTooltipPlacement]);
 
   return (
     <div
+      ref={containerRef}
       style={{ width: size, height: size }}
-      className={`relative shrink-0 select-none transition-transform duration-200 group-hover:scale-[1.03] ${className}`}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      className={`relative shrink-0 select-none transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+        isActive ? "scale-[1.22]" : "scale-100"
+      } ${className}`}
     >
+      {/* Glowing radial aura ring on hover or hourly peek */}
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute -inset-2 rounded-full bg-[radial-gradient(circle,rgba(249,115,22,0.45)_0%,rgba(249,115,22,0.12)_50%,transparent_72%)] transition-all duration-300 ${
+          isActive ? "scale-125 opacity-100" : "scale-75 opacity-0"
+        }`}
+      />
+
+      {/* Hidden hover / hourly Easter egg tooltip */}
+      {eggMessage && (
+        <div
+          role="tooltip"
+          className={`pointer-events-none absolute z-50 whitespace-nowrap rounded-lg border border-[#F97316]/50 bg-[#12100E]/95 px-2.5 py-1 text-[10px] font-semibold text-[#FDBA74] shadow-[0_8px_24px_rgba(249,115,22,0.28)] backdrop-blur-md animate-in fade-in duration-150 ${
+            placeBelow
+              ? "left-0 top-full mt-3 slide-in-from-top-1"
+              : "left-1/2 bottom-full mb-3 -translate-x-1/2 slide-in-from-bottom-1"
+          }`}
+        >
+          {eggMessage}
+          <span
+            className={`absolute border-4 border-transparent ${
+              placeBelow
+                ? "left-3 bottom-full border-b-[#F97316]/50"
+                : "left-1/2 top-full -translate-x-1/2 border-t-[#F97316]/50"
+            }`}
+          />
+        </div>
+      )}
+
       <svg
         viewBox="0 0 32 32"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="h-full w-full drop-shadow-xs"
+        className={`relative h-full w-full overflow-visible transition-[filter] duration-300 ${
+          isActive ? "drop-shadow-[0_0_12px_rgba(249,115,22,0.75)]" : "drop-shadow-xs"
+        }`}
         aria-hidden="true"
       >
         <defs>
@@ -153,15 +280,43 @@ export function ReqlyLogoMark({
 
         {/* 2. Modular Aperture Core */}
         <g filter={`url(#ap-drop-${id})`}>
+          {/* Sparkle burst dots radiating from corners on hover */}
+          {[
+            { cx: 4, cy: 4, tx: -5, ty: -5, fill: "#FDBA74" },
+            { cx: 28, cy: 4, tx: 5, ty: -5, fill: "#FFFFFF" },
+            { cx: 4, cy: 28, tx: -5, ty: 5, fill: "#FFFFFF" },
+            { cx: 28, cy: 28, tx: 5, ty: 5, fill: "#F97316" },
+          ].map((s, i) => (
+            <circle
+              key={i}
+              cx={s.cx}
+              cy={s.cy}
+              r={isActive ? 1.8 : 0}
+              fill={s.fill}
+              style={{
+                opacity: isActive ? 1 : 0,
+                transform: isActive ? `translate(${s.tx}px, ${s.ty}px)` : "translate(0px, 0px)",
+                transition: "all 420ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+              }}
+            />
+          ))}
           {/* Top-left interlocking bracket */}
           <path
             d="M5.5 17.5V8C5.5 6.61929 6.61929 5.5 8 5.5H20.5L15.5 10.5H10.5V17.5H5.5Z"
             fill={bg === "white" ? "#27272A" : `url(#ap-titanium-${id})`}
+            style={{
+              transform: isActive ? "translate(-3.5px, -3.5px)" : "translate(0px, 0px)",
+              transition: "transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+            }}
           />
           {/* Bottom-right interlocking gold bracket */}
           <path
             d="M26.5 14.5V24C26.5 25.3807 25.3807 26.5 24 26.5H11.5L16.5 21.5H21.5V14.5H26.5Z"
             fill={`url(#ap-gold-${id})`}
+            style={{
+              transform: isActive ? "translate(3.5px, 3.5px)" : "translate(0px, 0px)",
+              transition: "transform 360ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+            }}
           />
           {/* Center rotated diamond nucleus */}
           <rect
@@ -170,8 +325,12 @@ export function ReqlyLogoMark({
             width="5.6"
             height="5.6"
             rx="1.2"
-            transform="rotate(45 16 16)"
             fill={`url(#ap-core-${id})`}
+            style={{
+              transformOrigin: "16px 16px",
+              transform: isActive ? "rotate(225deg) scale(1.38)" : "rotate(45deg) scale(1)",
+              transition: "transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+            }}
           />
         </g>
       </svg>

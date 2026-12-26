@@ -278,6 +278,13 @@ export function RemunerationClient({
   const [deploymentRate, setDeploymentRate] = useState<number>(1000);
   const [estimateLabel, setEstimateLabel] = useState<string>("");
   const [customPrompt, setCustomPrompt] = useState<string>("");
+  const [showCustomPrompt, setShowCustomPrompt] = useState<boolean>(false);
+
+  // Freelancer quotation terms (UI-level quote framing)
+  const [quoteValidityDays, setQuoteValidityDays] = useState<number>(14);
+  const [paymentTerms, setPaymentTerms] = useState<string>("50/50 Split");
+  const [taxPercentage, setTaxPercentage] = useState<number>(0);
+  const [discountPercentage, setDiscountPercentage] = useState<number>(0);
   
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [estimateData, setEstimateData] = useState<any>(null);
@@ -537,6 +544,10 @@ export function RemunerationClient({
     }
     if (hourlyRate <= 0) {
       toast.error("Enter a valid hourly rate greater than 0.");
+      return;
+    }
+    if (includeDeployment && deploymentHours <= 0) {
+      toast.error("Enter valid Deployment & DevOps hours greater than 0.");
       return;
     }
 
@@ -1429,519 +1440,782 @@ export function RemunerationClient({
            CALCULATOR VIEW
            ========================================================== */
         <div className="space-y-6">
-          {/* Controls Card */}
-          <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm space-y-6">
-            {/* Top: Project, Base Rate, Currency */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-              <div className="col-span-1 md:col-span-2 space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-700">Project</label>
-                <select
-                  value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
-                >
-                  <option value="">Select Project</option>
-                  {projects.map(p => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-              </div>
-          
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-zinc-700">
-              {customRatesEnabled ? "Base Rate" : "Hourly Rate"}
-            </label>
-            <input
-              type="number"
-              min="0"
-              value={hourlyRate}
-              onChange={(e) => handleBaseRateChange(parseFloat(e.target.value) || 0)}
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
-            />
-          </div>
-          
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-zinc-700">Currency</label>
-            <select
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
-            >
-              <option value="INR">INR (₹)</option>
-              <option value="USD">USD ($)</option>
-              <option value="EUR">EUR (€)</option>
-              <option value="GBP">GBP (£)</option>
-              <option value="CAD">CAD (C$)</option>
-              <option value="AUD">AUD (A$)</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Milestone / Phase Label */}
-        <div className="pt-2 border-t border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-[#F97316]" />
-              <label className="text-xs font-bold uppercase tracking-wider text-zinc-700">
-                Milestone / Phase Label
-              </label>
-              <span className="text-[10px] font-normal text-zinc-400">(Optional)</span>
-            </div>
-            <p className="text-xs text-zinc-500">
-              Identify this estimate (e.g. Phase 1, Phase 2, MVP) for exports and client emails.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[190px] max-w-xs">
-              <input
-                type="text"
-                placeholder="e.g. Phase 1, MVP, Phase 2..."
-                value={estimateLabel}
-                onChange={(e) => setEstimateLabel(e.target.value)}
-                className="w-full rounded-lg border border-zinc-200 px-3 py-1.5 text-xs text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20"
-              />
-              {estimateLabel && (
-                <button
-                  type="button"
-                  onClick={() => setEstimateLabel("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 text-xs font-bold"
-                  title="Clear label"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 mt-2 sm:mt-0">
-              {["Phase 1", "Phase 2", "Phase 3", "MVP", "Milestone 1"].map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setEstimateLabel(chip)}
-                  className={`text-[11px] font-medium px-2 py-1 rounded-md border transition-colors ${
-                    estimateLabel === chip
-                      ? "border-[#F97316] bg-[#F97316]/10 text-[#8c6b2d] font-semibold"
-                      : "border-zinc-200 hover:border-zinc-300 bg-zinc-50 text-zinc-600"
-                  }`}
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Custom AI Instructions */}
-        <div className="pt-4 border-t border-zinc-100 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="space-y-0.5 sm:max-w-[240px]">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#F97316]" />
-              <label className="text-xs font-bold uppercase tracking-wider text-zinc-700">
-                Custom AI Instructions
-              </label>
-              <span className="text-[10px] font-normal text-zinc-400">(Optional)</span>
-            </div>
-            <p className="text-xs text-zinc-500">
-              Add specific instructions for the AI estimator (e.g. "Assume complex integrations", "Keep tests minimal").
-            </p>
-          </div>
-          <div className="flex-1 w-full sm:max-w-md xl:max-w-lg">
-            <textarea
-              placeholder="Enter custom instructions to inject into the AI prompt..."
-              value={customPrompt}
-              onChange={(e) => setCustomPrompt(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-xs sm:text-sm text-zinc-900 focus:border-[#F97316] focus:ring-1 focus:ring-[#F97316]/20 min-h-[64px] resize-y"
-            />
-          </div>
-        </div>
-
-        {/* Work Scope Selector */}
-        <div className="space-y-2 pt-2 border-t border-zinc-100">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">
-              Work Scope
-            </label>
-            <span className="text-xs text-zinc-400">
-              Choose the implementation domain for this engagement
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Frontend Only */}
-            <button
-              type="button"
-              onClick={() => handleScopeChange("frontend")}
-              className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
-                workScope === "frontend"
-                  ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316] shadow-sm"
-                  : "border-zinc-200 hover:border-zinc-300 bg-white"
-              }`}
-            >
-              <div
-                className={`p-2 rounded-lg shrink-0 ${
-                  workScope === "frontend"
-                    ? "bg-[#F97316] text-white"
-                    : "bg-zinc-100 text-zinc-500"
-                }`}
-              >
-                <Code2 className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-zinc-900">Frontend Only</p>
-                  {workScope === "frontend" && (
-                    <span className="h-2 w-2 rounded-full bg-[#F97316]" />
-                  )}
-                </div>
-                <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
-                  UI, client state, interaction, responsiveness
-                </p>
-              </div>
-            </button>
-
-            {/* Backend Only */}
-            <button
-              type="button"
-              onClick={() => handleScopeChange("backend")}
-              className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
-                workScope === "backend"
-                  ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316] shadow-sm"
-                  : "border-zinc-200 hover:border-zinc-300 bg-white"
-              }`}
-            >
-              <div
-                className={`p-2 rounded-lg shrink-0 ${
-                  workScope === "backend"
-                    ? "bg-[#F97316] text-white"
-                    : "bg-zinc-100 text-zinc-500"
-                }`}
-              >
-                <Server className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-zinc-900">Backend Only</p>
-                  {workScope === "backend" && (
-                    <span className="h-2 w-2 rounded-full bg-[#F97316]" />
-                  )}
-                </div>
-                <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
-                  APIs, business logic, authentication & services
-                </p>
-              </div>
-            </button>
-
-            {/* Full Stack (Both) */}
-            <button
-              type="button"
-              onClick={() => handleScopeChange("both")}
-              className={`relative flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
-                workScope === "both"
-                  ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316] shadow-sm"
-                  : "border-zinc-200 hover:border-zinc-300 bg-white"
-              }`}
-            >
-              <div
-                className={`p-2 rounded-lg shrink-0 ${
-                  workScope === "both"
-                    ? "bg-[#F97316] text-white"
-                    : "bg-zinc-100 text-zinc-500"
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-zinc-900">Full Stack (Both)</p>
-                  {workScope === "both" && (
-                    <span className="h-2 w-2 rounded-full bg-[#F97316]" />
-                  )}
-                </div>
-                <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
-                  End-to-end client UI and backend services
-                </p>
-              </div>
-            </button>
-          </div>
-        </div>
-
-        {/* Additional Architecture & Services: DB Design, Unit Testing, and Deployment */}
-        <div className="space-y-2 pt-2 border-t border-zinc-100">
-          <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">
-            Architecture & Add-on Services
-          </label>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Database Design */}
-            <div
-              onClick={() => handleDbDesignToggle(!includeDbDesign)}
-              className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
-                includeDbDesign
-                  ? "border-[#F97316] bg-[#F97316]/[0.04] ring-1 ring-[#F97316]/40"
-                  : "border-zinc-200 bg-white hover:border-zinc-300 opacity-80"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={includeDbDesign}
-                onChange={(e) => handleDbDesignToggle(e.target.checked)}
-                onClick={(e) => e.stopPropagation()}
-                className="mt-1 rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <Database className="w-4 h-4 text-[#F97316]" />
-                  <p className="text-sm font-semibold text-zinc-900">Database Design</p>
-                </div>
-                <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
-                  Schema modeling, migrations & index optimization
-                </p>
-              </div>
-            </div>
-
-            {/* Unit Testing */}
-            <div
-              onClick={() => handleUnitTestingToggle(!includeUnitTesting)}
-              className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
-                includeUnitTesting
-                  ? "border-[#F97316] bg-[#F97316]/[0.04] ring-1 ring-[#F97316]/40"
-                  : "border-zinc-200 bg-white hover:border-zinc-300 opacity-80"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={includeUnitTesting}
-                onChange={(e) => handleUnitTestingToggle(e.target.checked)}
-                onClick={(e) => e.stopPropagation()}
-                className="mt-1 rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <TestTubes className="w-4 h-4 text-[#F97316]" />
-                    <p className="text-sm font-semibold text-zinc-900">Unit Testing</p>
+          {/* 2-Column Estimator Configuration Workspace */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Left Column: Step-by-step Configuration */}
+            <div className="lg:col-span-8 space-y-3.5">
+              {/* Step 01: Engagement Setup */}
+              <section className="rounded-2xl border border-[#26211D] bg-[#12100E] p-4 space-y-3.5">
+                <div className="flex items-center gap-2.5 border-b border-[#26211D] pb-2.5">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#F97316]/15 border border-[#F97316]/30 text-[10px] font-bold text-[#FB923C] shrink-0">
+                    01
+                  </span>
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <h2 className="text-sm font-semibold text-white tracking-tight">
+                      Engagement Setup
+                    </h2>
+                    <p className="text-[11px] text-stone-400">
+                      Project, billing rate, currency &amp; optional phase label
+                    </p>
                   </div>
-                  {includeUnitTesting && (
-                    <div
-                      className="flex items-center gap-1"
-                      onClick={(e) => e.stopPropagation()}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-6 space-y-1">
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      Project
+                    </label>
+                    <select
+                      value={selectedProjectId}
+                      onChange={(e) => setSelectedProjectId(e.target.value)}
+                      className="w-full rounded-lg border border-[#26211D] bg-[#1A1614] px-3 py-2 text-xs sm:text-sm text-white focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/25 transition"
                     >
-                      <select
-                        value={unitTestIntensity}
-                        onChange={(e) => handleUnitTestIntensityChange(e.target.value as UnitTestIntensity)}
-                        className="rounded border border-zinc-200 bg-white px-2 py-0.5 text-xs font-semibold text-zinc-800 focus:border-[#F97316] focus:outline-none cursor-pointer"
-                        title="Select test coverage intensity (Lean is recommended for realistic minimum hours)"
-                      >
-                        <option value="lean">Lean (12%)</option>
-                        <option value="standard">Standard (18%)</option>
-                        <option value="comprehensive">Full (25%)</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
-                <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
-                  {unitTestIntensity === "lean"
-                    ? "Lean: essential happy paths & validations (0.5h–1.5h/story)"
-                    : unitTestIntensity === "standard"
-                    ? "Standard: core logic & boundary test cases"
-                    : "Full: comprehensive test suites & edge cases"}
-                </p>
-              </div>
-            </div>
-
-            {/* Deployment & DevOps */}
-            <div
-              onClick={() => setIncludeDeployment(!includeDeployment)}
-              className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
-                includeDeployment
-                  ? "border-[#F97316] bg-[#F97316]/[0.04] ring-1 ring-[#F97316]/40"
-                  : "border-zinc-200 bg-white hover:border-zinc-300 opacity-80"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={includeDeployment}
-                onChange={(e) => setIncludeDeployment(e.target.checked)}
-                onClick={(e) => e.stopPropagation()}
-                className="mt-1 rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <Rocket className="w-4 h-4 text-[#F97316]" />
-                    <p className="text-sm font-semibold text-zinc-900">Deployment & DevOps</p>
+                      <option value="">Select Project</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  {includeDeployment && (
+
+                  <div className="sm:col-span-3 space-y-1">
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      {customRatesEnabled ? "Base Rate" : "Hourly Rate"}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={hourlyRate}
+                      onChange={(e) => handleBaseRateChange(parseFloat(e.target.value) || 0)}
+                      className="w-full rounded-lg border border-[#26211D] bg-[#1A1614] px-3 py-2 text-xs sm:text-sm font-medium text-white focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/25 transition"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3 space-y-1">
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      Currency
+                    </label>
+                    <select
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value)}
+                      className="w-full rounded-lg border border-[#26211D] bg-[#1A1614] px-3 py-2 text-xs sm:text-sm text-white focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/25 transition"
+                    >
+                      <option value="INR">INR (₹)</option>
+                      <option value="USD">USD ($)</option>
+                      <option value="EUR">EUR (€)</option>
+                      <option value="GBP">GBP (£)</option>
+                      <option value="CAD">CAD (C$)</option>
+                      <option value="AUD">AUD (A$)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Milestone / Phase Label */}
+                <div className="pt-3 border-t border-[#26211D] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-stone-300">
+                      <Tag className="w-3 h-3 text-[#F97316]" />
+                      Milestone / Phase Label
+                      <span className="text-[10px] font-normal normal-case text-stone-500">
+                        (Optional)
+                      </span>
+                    </label>
+                    <span className="text-[11px] text-stone-500">
+                      Shown on exports &amp; client emails
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        type="text"
+                        placeholder="e.g. Phase 1, MVP, Phase 2..."
+                        value={estimateLabel}
+                        onChange={(e) => setEstimateLabel(e.target.value)}
+                        className="w-full rounded-lg border border-[#26211D] bg-[#1A1614] px-3 py-1.5 pr-7 text-xs sm:text-sm text-white placeholder-stone-500 focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/25 transition"
+                      />
+                      {estimateLabel && (
+                        <button
+                          type="button"
+                          onClick={() => setEstimateLabel("")}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white text-sm font-bold leading-none"
+                          title="Clear label"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {["MVP", "Phase 1", "Phase 2"].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setEstimateLabel(chip)}
+                          className={`text-[11px] font-medium px-2 py-1 rounded-md border transition-colors ${
+                            estimateLabel === chip
+                              ? "border-[#F97316] bg-[#F97316]/15 text-[#FDBA74] font-semibold"
+                              : "border-[#26211D] bg-[#1A1614] text-stone-400 hover:border-stone-600 hover:text-stone-200"
+                          }`}
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Step 02: Scope & Add-on Services */}
+              <section className="rounded-2xl border border-[#26211D] bg-[#12100E] p-4 space-y-3.5">
+                <div className="flex items-center gap-2.5 border-b border-[#26211D] pb-2.5">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#F97316]/15 border border-[#F97316]/30 text-[10px] font-bold text-[#FB923C] shrink-0">
+                    02
+                  </span>
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <h2 className="text-sm font-semibold text-white tracking-tight">
+                      Work Scope &amp; Add-on Services
+                    </h2>
+                    <p className="text-[11px] text-stone-400">
+                      Implementation domain and optional deliverables
+                    </p>
+                  </div>
+                </div>
+
+                {/* Work Scope Selector */}
+                <div className="space-y-2">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                    Work Scope
+                  </label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {/* Frontend Only */}
+                    <button
+                      type="button"
+                      onClick={() => handleScopeChange("frontend")}
+                      className={`relative flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl border text-left transition-all ${
+                        workScope === "frontend"
+                          ? "border-[#F97316] bg-[#F97316]/10 ring-1 ring-[#F97316]/40"
+                          : "border-[#26211D] bg-[#1A1614]/70 hover:border-stone-600 hover:bg-[#1A1614]"
+                      }`}
+                    >
+                      <div
+                        className={`p-1.5 rounded-lg shrink-0 ${
+                          workScope === "frontend"
+                            ? "bg-[#F97316] text-white"
+                            : "bg-[#26211D] text-stone-400"
+                        }`}
+                      >
+                        <Code2 className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <p className="text-xs sm:text-sm font-semibold text-white">Frontend Only</p>
+                          {workScope === "frontend" && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-stone-400 mt-0.5 leading-snug">
+                          UI, state &amp; responsiveness
+                        </p>
+                      </div>
+                    </button>
+
+                    {/* Backend Only */}
+                    <button
+                      type="button"
+                      onClick={() => handleScopeChange("backend")}
+                      className={`relative flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl border text-left transition-all ${
+                        workScope === "backend"
+                          ? "border-[#F97316] bg-[#F97316]/10 ring-1 ring-[#F97316]/40"
+                          : "border-[#26211D] bg-[#1A1614]/70 hover:border-stone-600 hover:bg-[#1A1614]"
+                      }`}
+                    >
+                      <div
+                        className={`p-1.5 rounded-lg shrink-0 ${
+                          workScope === "backend"
+                            ? "bg-[#F97316] text-white"
+                            : "bg-[#26211D] text-stone-400"
+                        }`}
+                      >
+                        <Server className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <p className="text-xs sm:text-sm font-semibold text-white">Backend Only</p>
+                          {workScope === "backend" && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-stone-400 mt-0.5 leading-snug">
+                          APIs, logic &amp; auth services
+                        </p>
+                      </div>
+                    </button>
+
+                    {/* Full Stack (Both) */}
+                    <button
+                      type="button"
+                      onClick={() => handleScopeChange("both")}
+                      className={`relative flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl border text-left transition-all ${
+                        workScope === "both"
+                          ? "border-[#F97316] bg-[#F97316]/10 ring-1 ring-[#F97316]/40"
+                          : "border-[#26211D] bg-[#1A1614]/70 hover:border-stone-600 hover:bg-[#1A1614]"
+                      }`}
+                    >
+                      <div
+                        className={`p-1.5 rounded-lg shrink-0 ${
+                          workScope === "both"
+                            ? "bg-[#F97316] text-white"
+                            : "bg-[#26211D] text-stone-400"
+                        }`}
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <p className="text-xs sm:text-sm font-semibold text-white">Full Stack (Both)</p>
+                          {workScope === "both" && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-stone-400 mt-0.5 leading-snug">
+                          End-to-end UI &amp; backend
+                        </p>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Additional Architecture & Services */}
+                <div className="space-y-2 pt-3 border-t border-[#26211D]">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                    Architecture &amp; Add-on Services
+                  </label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {/* Database Design */}
                     <div
-                      className="flex items-center gap-1"
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={() => handleDbDesignToggle(!includeDbDesign)}
+                      className={`flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl border cursor-pointer transition-all ${
+                        includeDbDesign
+                          ? "border-[#F97316] bg-[#F97316]/10 ring-1 ring-[#F97316]/30"
+                          : "border-[#26211D] bg-[#1A1614]/70 hover:border-stone-600 hover:bg-[#1A1614]"
+                      }`}
                     >
                       <input
-                        type="number"
-                        min="1"
-                        max="100"
-                        value={deploymentHours}
-                        onChange={(e) => setDeploymentHours(parseFloat(e.target.value) || 0)}
-                        className="w-14 rounded border border-zinc-200 px-1.5 py-0.5 text-xs text-right font-semibold text-zinc-900 focus:border-[#F97316]"
+                        type="checkbox"
+                        checked={includeDbDesign}
+                        onChange={(e) => handleDbDesignToggle(e.target.checked)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-0.5 rounded border-stone-600 accent-[#F97316]"
                       />
-                      <span className="text-[11px] text-zinc-500 font-medium">hrs</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <Database className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
+                          <p className="text-xs sm:text-sm font-semibold text-white">Database Design</p>
+                        </div>
+                        <p className="text-[11px] text-stone-400 mt-0.5 leading-snug">
+                          Schema, migrations &amp; indexes
+                        </p>
+                      </div>
                     </div>
-                  )}
+
+                    {/* Unit Testing */}
+                    <div
+                      onClick={() => handleUnitTestingToggle(!includeUnitTesting)}
+                      className={`flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl border cursor-pointer transition-all ${
+                        includeUnitTesting
+                          ? "border-[#F97316] bg-[#F97316]/10 ring-1 ring-[#F97316]/30"
+                          : "border-[#26211D] bg-[#1A1614]/70 hover:border-stone-600 hover:bg-[#1A1614]"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={includeUnitTesting}
+                        onChange={(e) => handleUnitTestingToggle(e.target.checked)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-0.5 rounded border-stone-600 accent-[#F97316]"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <TestTubes className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
+                          <p className="text-xs sm:text-sm font-semibold text-white truncate">Unit Testing</p>
+                        </div>
+                        {includeUnitTesting && (
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={unitTestIntensity}
+                              onChange={(e) => handleUnitTestIntensityChange(e.target.value as UnitTestIntensity)}
+                              className="w-full rounded-md border border-[#26211D] bg-[#12100E] px-2 py-1 text-[11px] font-semibold text-stone-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
+                              title="Select test coverage intensity (Lean is recommended for realistic minimum hours)"
+                            >
+                              <option value="lean">Lean (12%)</option>
+                              <option value="standard">Standard (18%)</option>
+                              <option value="comprehensive">Full (25%)</option>
+                            </select>
+                          </div>
+                        )}
+                        <p className="text-[11px] text-stone-400 leading-snug">
+                          {unitTestIntensity === "lean"
+                            ? "Happy paths (0.5h–1.5h/story)"
+                            : unitTestIntensity === "standard"
+                            ? "Core logic & boundaries"
+                            : "Full suites & edge cases"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Deployment & DevOps */}
+                    <div
+                      onClick={() => setIncludeDeployment(!includeDeployment)}
+                      className={`flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl border cursor-pointer transition-all ${
+                        includeDeployment
+                          ? "border-[#F97316] bg-[#F97316]/10 ring-1 ring-[#F97316]/30"
+                          : "border-[#26211D] bg-[#1A1614]/70 hover:border-stone-600 hover:bg-[#1A1614]"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={includeDeployment}
+                        onChange={(e) => setIncludeDeployment(e.target.checked)}
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-0.5 rounded border-stone-600 accent-[#F97316]"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Rocket className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
+                          <p className="text-xs sm:text-sm font-semibold text-white truncate">Deployment &amp; DevOps</p>
+                        </div>
+                        {includeDeployment && (
+                          <div
+                            className="flex items-center gap-1.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              type="number"
+                              min="1"
+                              max="100"
+                              value={deploymentHours}
+                              onChange={(e) => setDeploymentHours(parseFloat(e.target.value) || 0)}
+                              className="w-14 rounded-md border border-[#26211D] bg-[#12100E] px-2 py-0.5 text-[11px] text-right font-semibold text-white focus:border-[#F97316] focus:outline-none"
+                            />
+                            <span className="text-[11px] text-stone-400 font-medium">hrs</span>
+                          </div>
+                        )}
+                        <p className="text-[11px] text-stone-400 leading-snug">
+                          Cloud, CI/CD &amp; SSL rollout
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <p className="text-xs text-zinc-500 mt-0.5 leading-snug">
-                  Cloud provisioning, CI/CD pipeline & domain/SSL rollout
+              </section>
+
+              {/* Step 03: Quotation Terms, Rates & AI Guidance */}
+              <section className="rounded-2xl border border-[#26211D] bg-[#12100E] p-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-2 border-b border-[#26211D] pb-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#F97316]/15 border border-[#F97316]/30 text-[10px] font-bold text-[#FB923C] shrink-0">
+                      03
+                    </span>
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <h2 className="text-sm font-semibold text-white tracking-tight">
+                        Quotation Terms &amp; Pricing
+                      </h2>
+                      <p className="text-[11px] text-stone-400">
+                        Validity, payment terms, tax, discount &amp; optional buffer
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomPrompt((prev) => !prev)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#FDBA74] hover:text-white transition shrink-0"
+                  >
+                    <Sparkles className="w-3 h-3 text-[#F97316]" />
+                    {showCustomPrompt || customPrompt.trim() ? "Hide AI Note" : "+ AI Note"}
+                  </button>
+                </div>
+
+                {/* Quotation Terms Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      Quote Validity
+                    </label>
+                    <select
+                      value={quoteValidityDays}
+                      onChange={(e) => setQuoteValidityDays(parseInt(e.target.value, 10) || 14)}
+                      className="w-full rounded-lg border border-[#26211D] bg-[#1A1614] px-3 py-1.5 text-xs sm:text-sm text-white focus:border-[#F97316] focus:outline-none"
+                    >
+                      <option value={7}>Valid for 7 days</option>
+                      <option value={14}>Valid for 14 days</option>
+                      <option value={30}>Valid for 30 days</option>
+                      <option value={60}>Valid for 60 days</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                      Payment Terms
+                    </label>
+                    <select
+                      value={paymentTerms}
+                      onChange={(e) => setPaymentTerms(e.target.value)}
+                      className="w-full rounded-lg border border-[#26211D] bg-[#1A1614] px-3 py-1.5 text-xs sm:text-sm text-white focus:border-[#F97316] focus:outline-none"
+                    >
+                      <option value="50/50 Split">50% upfront / 50% on delivery</option>
+                      <option value="30/40/30 Split">30% / 40% / 30% milestones</option>
+                      <option value="100% Delivery">100% on delivery</option>
+                      <option value="Net 15">Net 15</option>
+                      <option value="Net 30">Net 30</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Tax, Discount, Contingency & Custom Rates */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2.5 border-t border-[#26211D]">
+                  <div className="flex items-center justify-between gap-1.5 rounded-lg border border-[#26211D] bg-[#1A1614]/70 px-2.5 py-1.5">
+                    <label htmlFor="taxToggle" className="flex items-center gap-1.5 text-[11px] font-semibold text-stone-200 cursor-pointer whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        id="taxToggle"
+                        checked={taxPercentage > 0}
+                        onChange={(e) => setTaxPercentage(e.target.checked ? 18 : 0)}
+                        className="rounded border-stone-600 accent-[#F97316]"
+                      />
+                      Tax/GST
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min="0"
+                        max="50"
+                        disabled={taxPercentage <= 0}
+                        value={taxPercentage}
+                        onChange={(e) => setTaxPercentage(parseFloat(e.target.value) || 0)}
+                        className="w-12 rounded border border-[#26211D] bg-[#12100E] px-1.5 py-0.5 text-[11px] text-right font-semibold text-white disabled:opacity-40 focus:border-[#F97316] focus:outline-none"
+                      />
+                      <span className="text-[11px] text-stone-400">%</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-1.5 rounded-lg border border-[#26211D] bg-[#1A1614]/70 px-2.5 py-1.5">
+                    <label htmlFor="discountToggle" className="flex items-center gap-1.5 text-[11px] font-semibold text-stone-200 cursor-pointer whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        id="discountToggle"
+                        checked={discountPercentage > 0}
+                        onChange={(e) => setDiscountPercentage(e.target.checked ? 10 : 0)}
+                        className="rounded border-stone-600 accent-[#F97316]"
+                      />
+                      Discount
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min="0"
+                        max="90"
+                        disabled={discountPercentage <= 0}
+                        value={discountPercentage}
+                        onChange={(e) => setDiscountPercentage(parseFloat(e.target.value) || 0)}
+                        className="w-12 rounded border border-[#26211D] bg-[#12100E] px-1.5 py-0.5 text-[11px] text-right font-semibold text-white disabled:opacity-40 focus:border-[#F97316] focus:outline-none"
+                      />
+                      <span className="text-[11px] text-stone-400">%</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-1.5 rounded-lg border border-[#26211D] bg-[#1A1614]/70 px-2.5 py-1.5">
+                    <label htmlFor="contingency" className="flex items-center gap-1.5 text-[11px] font-semibold text-stone-200 cursor-pointer whitespace-nowrap" title="Internal risk buffer rolled into estimate hours">
+                      <input
+                        type="checkbox"
+                        id="contingency"
+                        checked={contingencyPercentage > 0}
+                        onChange={(e) => setContingencyPercentage(e.target.checked ? 10 : 0)}
+                        className="rounded border-stone-600 accent-[#F97316]"
+                      />
+                      Buffer
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        disabled={contingencyPercentage <= 0}
+                        value={contingencyPercentage}
+                        onChange={(e) => setContingencyPercentage(parseFloat(e.target.value) || 0)}
+                        className="w-12 rounded border border-[#26211D] bg-[#12100E] px-1.5 py-0.5 text-[11px] text-right font-semibold text-white disabled:opacity-40 focus:border-[#F97316] focus:outline-none"
+                      />
+                      <span className="text-[11px] text-stone-400">%</span>
+                    </div>
+                  </div>
+
+                  <label
+                    htmlFor="customRates"
+                    className="flex items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#1A1614]/70 px-2.5 py-1.5 cursor-pointer hover:border-stone-600 transition"
+                  >
+                    <input
+                      type="checkbox"
+                      id="customRates"
+                      checked={customRatesEnabled}
+                      onChange={(e) => handleCustomRatesToggle(e.target.checked)}
+                      className="rounded border-stone-600 accent-[#F97316]"
+                    />
+                    <span className="text-[11px] font-semibold text-stone-200 flex items-center gap-1 whitespace-nowrap">
+                      <SlidersHorizontal className="w-3 h-3 text-[#F97316]" />
+                      Role rates
+                    </span>
+                  </label>
+                </div>
+
+                {/* Collapsible Custom AI Instructions */}
+                {(showCustomPrompt || customPrompt.trim()) && (
+                  <div className="space-y-1 pt-2 border-t border-[#26211D] animate-in fade-in duration-200">
+                    <label className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-stone-300">
+                      <Sparkles className="w-3 h-3 text-[#F97316]" />
+                      Custom AI Instructions
+                      <span className="text-[10px] font-normal normal-case text-stone-500">
+                        (Internal only — not shown to client)
+                      </span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder='e.g. "Assume complex third-party integrations", "Keep tests minimal", "Reuse existing auth"...'
+                      value={customPrompt}
+                      onChange={(e) => setCustomPrompt(e.target.value)}
+                      className="w-full rounded-lg border border-[#26211D] bg-[#1A1614] px-3 py-2 text-xs sm:text-sm text-white placeholder-stone-500 focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/25 min-h-[52px] resize-y transition"
+                    />
+                  </div>
+                )}
+
+                {customRatesEnabled && (
+                  <div className="p-4 bg-[#1A1614]/80 rounded-xl border border-[#26211D] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 animate-in fade-in duration-200">
+                    {workScope !== "backend" && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-stone-400 flex items-center gap-1">
+                          <Code2 className="w-3 h-3 text-[#F97316]" />
+                          Frontend Rate ({currency})
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={frontendRate}
+                          onChange={(e) => setFrontendRate(parseFloat(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-[#26211D] bg-[#12100E] px-2.5 py-1.5 text-xs text-white font-semibold focus:border-[#F97316] focus:outline-none"
+                        />
+                      </div>
+                    )}
+
+                    {workScope !== "frontend" && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-stone-400 flex items-center gap-1">
+                          <Server className="w-3 h-3 text-[#F97316]" />
+                          Backend Rate ({currency})
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={backendRate}
+                          onChange={(e) => setBackendRate(parseFloat(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-[#26211D] bg-[#12100E] px-2.5 py-1.5 text-xs text-white font-semibold focus:border-[#F97316] focus:outline-none"
+                        />
+                      </div>
+                    )}
+
+                    {includeDbDesign && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-stone-400 flex items-center gap-1">
+                          <Database className="w-3 h-3 text-[#F97316]" />
+                          DB Design Rate ({currency})
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={dbDesignRate}
+                          onChange={(e) => setDbDesignRate(parseFloat(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-[#26211D] bg-[#12100E] px-2.5 py-1.5 text-xs text-white font-semibold focus:border-[#F97316] focus:outline-none"
+                        />
+                      </div>
+                    )}
+
+                    {includeUnitTesting && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-stone-400 flex items-center gap-1">
+                          <TestTubes className="w-3 h-3 text-[#F97316]" />
+                          Unit Testing Rate ({currency})
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={unitTestingRate}
+                          onChange={(e) => setUnitTestingRate(parseFloat(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-[#26211D] bg-[#12100E] px-2.5 py-1.5 text-xs text-white font-semibold focus:border-[#F97316] focus:outline-none"
+                        />
+                      </div>
+                    )}
+
+                    {includeDeployment && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-stone-400 flex items-center gap-1">
+                          <Rocket className="w-3 h-3 text-[#F97316]" />
+                          Deployment Rate ({currency})
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={deploymentRate}
+                          onChange={(e) => setDeploymentRate(parseFloat(e.target.value) || 0)}
+                          className="w-full rounded-lg border border-[#26211D] bg-[#12100E] px-2.5 py-1.5 text-xs text-white font-semibold focus:border-[#F97316] focus:outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {/* Right Column: Sticky Estimate Configuration Summary & Primary CTA */}
+            <aside className="lg:col-span-4 lg:sticky lg:top-24 rounded-2xl border border-[#26211D] bg-[#12100E] p-4 space-y-3.5">
+              <div className="flex items-center justify-between gap-2 border-b border-[#26211D] pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#F97316]/15 border border-[#F97316]/25 text-[#FB923C] shrink-0">
+                    <Calculator className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-white leading-tight">Estimate Summary</h3>
+                    <p className="text-[11px] text-stone-400">Live preview</p>
+                  </div>
+                </div>
+                <span className="rounded-full border border-[#26211D] bg-[#1A1614] px-2 py-0.5 text-[10px] font-semibold text-stone-300">
+                  {currency}
+                </span>
+              </div>
+
+              <dl className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-stone-400">Project</dt>
+                  <dd
+                    className={`font-semibold text-right truncate max-w-[180px] ${
+                      selectedProjectObj ? "text-white" : "text-amber-400"
+                    }`}
+                  >
+                    {selectedProjectObj ? selectedProjectObj.name : "Not selected"}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-stone-400">Milestone</dt>
+                  <dd className="font-medium text-stone-200 text-right truncate max-w-[180px]">
+                    {estimateLabel.trim() || "General estimate"}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-stone-400">Work Scope</dt>
+                  <dd className="font-semibold text-white">
+                    {workScope === "frontend"
+                      ? "Frontend Only"
+                      : workScope === "backend"
+                      ? "Backend Only"
+                      : "Full Stack (Both)"}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-stone-400">
+                    {customRatesEnabled && estimateData ? "Blended Rate" : "Base Rate"}
+                  </dt>
+                  <dd className={`font-semibold ${hourlyRate <= 0 ? "text-amber-400" : "text-white"}`}>
+                    {formatter.format(customRatesEnabled && estimateData ? effectiveHourlyRate : hourlyRate)}/hr
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-stone-400">Risk Buffer</dt>
+                  <dd className="font-semibold text-stone-200">
+                    {contingencyPercentage > 0 ? `+${contingencyPercentage}%` : "None"}
+                  </dd>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-stone-400">Validity / Terms</dt>
+                  <dd className="font-medium text-stone-200 text-right">
+                    {quoteValidityDays}d · {paymentTerms}
+                  </dd>
+                </div>
+
+                {(taxPercentage > 0 || discountPercentage > 0) && (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-stone-400">Tax / Discount</dt>
+                    <dd className="font-medium text-stone-200 text-right">
+                      {taxPercentage > 0 ? `+${taxPercentage}% tax` : "No tax"}
+                      {discountPercentage > 0 ? ` · -${discountPercentage}%` : ""}
+                    </dd>
+                  </div>
+                )}
+
+                <div className="pt-2 border-t border-[#26211D] space-y-2">
+                  <dt className="text-stone-400">Included Services</dt>
+                  <dd className="flex flex-wrap gap-1.5">
+                    {includeDbDesign && (
+                      <span className="rounded-md border border-[#F97316]/30 bg-[#F97316]/10 px-2 py-0.5 text-[11px] font-medium text-[#FDBA74]">
+                        Database Design
+                      </span>
+                    )}
+                    {includeUnitTesting && (
+                      <span className="rounded-md border border-[#F97316]/30 bg-[#F97316]/10 px-2 py-0.5 text-[11px] font-medium text-[#FDBA74]">
+                        Unit Testing ·{" "}
+                        {unitTestIntensity === "lean"
+                          ? "Lean"
+                          : unitTestIntensity === "standard"
+                          ? "Standard"
+                          : "Full"}
+                      </span>
+                    )}
+                    {includeDeployment && (
+                      <span className="rounded-md border border-[#F97316]/30 bg-[#F97316]/10 px-2 py-0.5 text-[11px] font-medium text-[#FDBA74]">
+                        DevOps · {deploymentHours}h
+                      </span>
+                    )}
+                    {!includeDbDesign && !includeUnitTesting && !includeDeployment && (
+                      <span className="text-[11px] text-stone-500">Core implementation only</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="pt-2 border-t border-[#26211D] space-y-2.5">
+                {!selectedProjectId ? (
+                  <p className="text-[11px] text-amber-400/90 leading-snug">
+                    Select a project in Step 01 to run AI remuneration estimation.
+                  </p>
+                ) : hourlyRate <= 0 ? (
+                  <p className="text-[11px] text-amber-400/90 leading-snug">
+                    Enter an hourly rate greater than 0.
+                  </p>
+                ) : includeDeployment && deploymentHours <= 0 ? (
+                  <p className="text-[11px] text-amber-400/90 leading-snug">
+                    Enter Deployment &amp; DevOps hours greater than 0.
+                  </p>
+                ) : null}
+                <Button
+                  variant="primary"
+                  className="w-full"
+                  leftIcon={<Sparkles className="w-4 h-4" />}
+                  onClick={handleAnalyze}
+                  isLoading={isAnalyzing}
+                  disabled={!selectedProjectId || hourlyRate <= 0 || (includeDeployment && deploymentHours <= 0)}
+                >
+                  {isAnalyzing ? "Analyzing Project..." : "Estimate Remuneration"}
+                </Button>
+                <p className="text-[11px] text-center text-stone-500">
+                  Generates story-level effort breakdown ready for PDF &amp; Excel export.
                 </p>
               </div>
-            </div>
+            </aside>
           </div>
-        </div>
-
-        {/* Rate Dependency / Customized Discipline Rates */}
-        <div className="pt-2 border-t border-zinc-100">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="customRates"
-                checked={customRatesEnabled}
-                onChange={(e) => handleCustomRatesToggle(e.target.checked)}
-                className="rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
-              />
-              <label htmlFor="customRates" className="text-xs font-semibold text-zinc-700 cursor-pointer flex items-center gap-1.5">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#F97316]" />
-                Customize hourly rates per discipline
-              </label>
-            </div>
-
-            {customRatesEnabled && (
-              <span className="text-xs font-medium text-[#C2410C] bg-[#F97316]/10 px-2.5 py-0.5 rounded-full">
-                Blended Effective Rate: {formatter.format(effectiveHourlyRate)}/hr
-              </span>
-            )}
-          </div>
-
-          {customRatesEnabled && (
-            <div className="mt-3 p-4 bg-zinc-50/80 rounded-xl border border-zinc-200/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 animate-in fade-in duration-200">
-              {/* Frontend Rate */}
-              {workScope !== "backend" && (
-                <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <Code2 className="w-3 h-3 text-[#F97316]" />
-                    Frontend Rate ({currency})
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={frontendRate}
-                    onChange={(e) => setFrontendRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
-                  />
-                </div>
-              )}
-
-              {/* Backend Rate */}
-              {workScope !== "frontend" && (
-                <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <Server className="w-3 h-3 text-[#F97316]" />
-                    Backend Rate ({currency})
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={backendRate}
-                    onChange={(e) => setBackendRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
-                  />
-                </div>
-              )}
-
-              {/* DB Design Rate */}
-              {includeDbDesign && (
-                <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <Database className="w-3 h-3 text-[#F97316]" />
-                    DB Design Rate ({currency})
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={dbDesignRate}
-                    onChange={(e) => setDbDesignRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
-                  />
-                </div>
-              )}
-
-              {/* Unit Testing Rate */}
-              {includeUnitTesting && (
-                <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <TestTubes className="w-3 h-3 text-[#F97316]" />
-                    Unit Testing Rate ({currency})
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={unitTestingRate}
-                    onChange={(e) => setUnitTestingRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
-                  />
-                </div>
-              )}
-
-              {/* Deployment Rate */}
-              {includeDeployment && (
-                <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-zinc-600 flex items-center gap-1">
-                    <Rocket className="w-3 h-3 text-[#F97316]" />
-                    Deployment Rate ({currency})
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={deploymentRate}
-                    onChange={(e) => setDeploymentRate(parseFloat(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs text-zinc-900 font-semibold focus:border-[#F97316]"
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Bottom Bar: Contingency & Analyze Button */}
-        <div className="pt-2 flex flex-wrap items-center justify-between gap-4 border-t border-zinc-100">
-          <div className="flex items-center gap-2">
-            <input 
-              type="checkbox" 
-              id="contingency" 
-              checked={contingencyPercentage > 0}
-              onChange={(e) => setContingencyPercentage(e.target.checked ? 10 : 0)}
-              className="rounded border-zinc-300 text-[#F97316] focus:ring-[#F97316]"
-            />
-            <label htmlFor="contingency" className="text-sm text-zinc-700">Include contingency</label>
-            {contingencyPercentage > 0 && (
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={contingencyPercentage}
-                onChange={(e) => setContingencyPercentage(parseFloat(e.target.value) || 0)}
-                className="w-16 rounded border border-zinc-200 px-2 py-1 text-xs text-zinc-900 ml-2 font-semibold"
-              />
-            )}
-            <span className="text-sm text-zinc-500">%</span>
-          </div>
-
-          <Button
-            variant="primary"
-            onClick={handleAnalyze}
-            isLoading={isAnalyzing}
-          >
-            {isAnalyzing ? "Analyzing Project..." : "Estimate Remuneration"}
-          </Button>
-        </div>
-      </div>
 
       {/* Results Section */}
       {estimateData && (

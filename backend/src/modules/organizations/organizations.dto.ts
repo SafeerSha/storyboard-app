@@ -2,6 +2,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   MinLength,
@@ -51,6 +52,26 @@ export class UpdateOrganizationDto {
 }
 
 export class CreateOrgInviteDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  reqlyId?: string;
+
+  @IsOptional()
+  @IsIn(['admin', 'member', 'viewer'])
+  role?: 'admin' | 'member' | 'viewer';
+}
+
+export class AddOrgMemberDto {
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(200)

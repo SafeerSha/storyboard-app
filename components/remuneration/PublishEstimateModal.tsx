@@ -76,8 +76,6 @@ export function PublishEstimateModal({
           data.clients.forEach((c: ProjectClient) => {
             if (c.email) {
               preloadedEmails[c.id] = c.email;
-            } else if (c.name.toLowerCase().includes("amal")) {
-              preloadedEmails[c.id] = "amajobm@gmail.com";
             }
           });
 
