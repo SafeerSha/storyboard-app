@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getBackendBaseUrl, nestFetchJson } from "@/lib/backend-server";
 import {
   generateQuotationPublishedEmail,
   QuotationPublishedEmailProps,
@@ -94,16 +95,16 @@ export async function getDefaultFromEmail(): Promise<string> {
     console.warn("[Email Service] Could not fetch email_from from DB, using fallback:", err);
   }
 
-  return process.env.SMTP_USER || "noreply@example.com";
+  return process.env.EMAIL_FROM || process.env.SMTP_USER || "no-reply@xmiravo.com";
 }
 
 /**
  * Create a reusable nodemailer SMTP transporter.
- * Defaults to Gmail SMTP if SMTP_HOST is not explicitly set.
+ * Defaults to Zoho Mail SMTP (India) if SMTP_HOST is not explicitly set.
  */
 function createTransporter() {
-  const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = parseInt(process.env.SMTP_PORT || "587", 10);
+  const host = process.env.SMTP_HOST || "smtp.zoho.in";
+  const port = parseInt(process.env.SMTP_PORT || "465", 10);
   const secure = port === 465; // true for 465 (SSL), false for 587 (STARTTLS)
 
   return nodemailer.createTransport({
@@ -131,8 +132,6 @@ export async function sendEmail({
   replyTo,
   attachments,
 }: SendEmailOptions): Promise<SendEmailResult> {
-  const smtpUser = process.env.SMTP_USER;
-  const smtpPass = process.env.SMTP_PASS;
   const sanitizedCustomFrom = customFrom ? customFrom.replace(/[\r\n]/g, "").trim() : undefined;
   const resolvedFrom = sanitizedCustomFrom || (await getDefaultFromEmail());
   const from = resolvedFrom.includes("<") ? resolvedFrom : `"REQly" <${resolvedFrom}>`;
@@ -144,6 +143,58 @@ export async function sendEmail({
     console.warn("[Email Service] No valid recipients provided, skipping send.");
     return { success: false, error: "No valid recipient email provided." };
   }
+
+  // Prefer NestJS backend mailer so SMTP credentials live solely in backend/.env
+  const backendBaseUrl = getBackendBaseUrl();
+  if (backendBaseUrl) {
+    try {
+      const nameMatch = resolvedFrom.match(/^\s*"?([^"<]+?)"?\s*<[^>]+>\s*$/);
+      const fromName = nameMatch ? nameMatch[1].trim() : undefined;
+      const serializedAttachments =
+        attachments && attachments.length > 0
+          ? attachments.map((a) => ({
+              filename: a.filename,
+              contentBase64: Buffer.isBuffer(a.content)
+                ? a.content.toString("base64")
+                : Buffer.from(a.content).toString("base64"),
+              contentType: a.contentType,
+            }))
+          : undefined;
+
+      const result = await nestFetchJson<{ ok?: boolean; id?: string }>("/api/mail/send", {
+        method: "POST",
+        body: {
+          to: recipientList,
+          subject: sanitizedSubject,
+          html,
+          text: text || undefined,
+          fromName,
+          replyTo: sanitizedReplyTo,
+          attachments: serializedAttachments,
+        },
+      });
+
+      if (result.ok) {
+        return {
+          success: true,
+          id: result.data?.id,
+        };
+      }
+
+      return {
+        success: false,
+        error: result.error || `Backend mail request failed (${result.status})`,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err.message || "Failed to send email via backend",
+      };
+    }
+  }
+
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPass = process.env.SMTP_PASS;
 
   // Graceful development mode fallback
   if (!smtpUser || !smtpPass) {

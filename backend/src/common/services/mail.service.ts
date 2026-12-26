@@ -56,8 +56,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   private getTransporter(): Transporter {
     if (!this.transporter) {
-      const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
-      const port = Number(process.env.SMTP_PORT || '587');
+      const host = process.env.SMTP_HOST?.trim() || 'smtp.zoho.in';
+      const port = Number(process.env.SMTP_PORT || '465');
       this.transporter = nodemailer.createTransport({
         host,
         port,
@@ -77,29 +77,62 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     return this.transporter;
   }
 
+  private resolveFromAddress(fromName?: string): string | undefined {
+    const rawFrom = (process.env.EMAIL_FROM || process.env.SMTP_USER || '').trim();
+    if (!rawFrom) return undefined;
+    if (!fromName) return rawFrom;
+    const cleanName = fromName.replace(/[\r\n"<>]/g, '').trim();
+    if (!cleanName) return rawFrom;
+    const emailMatch = rawFrom.match(/<([^>]+)>/);
+    const emailAddress = emailMatch ? emailMatch[1].trim() : rawFrom;
+    return `"${cleanName}" <${emailAddress}>`;
+  }
+
+  async sendMailWithInfo(options: {
+    to: string | string[];
+    subject: string;
+    text: string;
+    html?: string;
+    fromName?: string;
+    replyTo?: string;
+    attachments?: Array<{
+      filename: string;
+      content: Buffer | string;
+      contentType?: string;
+    }>;
+  }): Promise<{ sent: boolean; messageId?: string }> {
+    if (!this.isConfigured()) {
+      this.logger.warn(
+        `SMTP not configured; skipped email "${options.subject}"`,
+      );
+      return { sent: false };
+    }
+
+    const sanitizedSubject = options.subject.replace(/[\r\n]/g, ' ').trim();
+    const sanitizedReplyTo = options.replyTo
+      ? options.replyTo.replace(/[\r\n]/g, '').trim()
+      : undefined;
+    const info = await this.getTransporter().sendMail({
+      from: this.resolveFromAddress(options.fromName),
+      to: Array.isArray(options.to) ? options.to.join(', ') : options.to,
+      subject: sanitizedSubject,
+      text: options.text,
+      html: options.html,
+      replyTo: sanitizedReplyTo,
+      attachments: options.attachments,
+    });
+
+    return { sent: true, messageId: info.messageId };
+  }
+
   async sendMail(options: {
     to: string;
     subject: string;
     text: string;
     html?: string;
   }): Promise<boolean> {
-    if (!this.isConfigured()) {
-      this.logger.warn(
-        `SMTP not configured; skipped email "${options.subject}"`,
-      );
-      return false;
-    }
-
-    const sanitizedSubject = options.subject.replace(/[\r\n]/g, ' ').trim();
-    await this.getTransporter().sendMail({
-      from: process.env.EMAIL_FROM || process.env.SMTP_USER,
-      to: options.to,
-      subject: sanitizedSubject,
-      text: options.text,
-      html: options.html,
-    });
-
-    return true;
+    const result = await this.sendMailWithInfo(options);
+    return result.sent;
   }
 
   async enqueueEmail(options: {
