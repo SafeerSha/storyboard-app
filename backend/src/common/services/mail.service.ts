@@ -50,21 +50,14 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private isBrevoConfigured(): boolean {
-    return Boolean(process.env.BREVO_API_KEY?.trim());
-  }
-
   isConfigured(): boolean {
-    return (
-      this.isBrevoConfigured() ||
-      Boolean(process.env.SMTP_USER && process.env.SMTP_PASS)
-    );
+    return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
   }
 
   private getTransporter(): Transporter {
     if (!this.transporter) {
-      const host = process.env.SMTP_HOST?.trim() || 'smtp.zoho.in';
-      const port = Number(process.env.SMTP_PORT || '465');
+      const host = process.env.SMTP_HOST?.trim() || 'smtp-relay.brevo.com';
+      const port = Number(process.env.SMTP_PORT || '587');
       this.transporter = nodemailer.createTransport({
         host,
         port,
@@ -84,24 +77,6 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     return this.transporter;
   }
 
-  private parseSender(fromName?: string): { name: string; email: string } {
-    const rawFrom = (
-      process.env.EMAIL_FROM ||
-      process.env.SMTP_USER ||
-      'no-reply@xmiravo.com'
-    ).trim();
-    const match = rawFrom.match(/^\s*"?([^"<]+?)"?\s*<([^>]+)>\s*$/);
-    const parsedName = match ? match[1].trim() : undefined;
-    const email = (match ? match[2] : rawFrom).replace(/[\r\n<>]/g, '').trim();
-    const cleanOverride = fromName?.replace(/[\r\n"<>]/g, '').trim();
-    const name =
-      cleanOverride ||
-      parsedName ||
-      process.env.BREVO_SENDER_NAME?.trim() ||
-      'REQly';
-    return { name, email };
-  }
-
   private resolveFromAddress(fromName?: string): string | undefined {
     const rawFrom = (process.env.EMAIL_FROM || process.env.SMTP_USER || '').trim();
     if (!rawFrom) return undefined;
@@ -111,76 +86,6 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     const emailMatch = rawFrom.match(/<([^>]+)>/);
     const emailAddress = emailMatch ? emailMatch[1].trim() : rawFrom;
     return `"${cleanName}" <${emailAddress}>`;
-  }
-
-  private async sendViaBrevo(options: {
-    to: string | string[];
-    subject: string;
-    text: string;
-    html?: string;
-    fromName?: string;
-    replyTo?: string;
-    attachments?: Array<{
-      filename: string;
-      content: Buffer | string;
-      contentType?: string;
-    }>;
-  }): Promise<{ sent: boolean; messageId?: string }> {
-    const apiKey = process.env.BREVO_API_KEY?.trim();
-    if (!apiKey) {
-      throw new Error('BREVO_API_KEY is not configured.');
-    }
-
-    const recipients = (Array.isArray(options.to) ? options.to : [options.to])
-      .map((email) => email.trim())
-      .filter(Boolean)
-      .map((email) => ({ email }));
-
-    const payload: Record<string, unknown> = {
-      sender: this.parseSender(options.fromName),
-      to: recipients,
-      subject: options.subject,
-    };
-
-    if (options.html) payload.htmlContent = options.html;
-    if (options.text) payload.textContent = options.text;
-    if (options.replyTo) payload.replyTo = { email: options.replyTo };
-    if (options.attachments && options.attachments.length > 0) {
-      payload.attachment = options.attachments.map((att) => ({
-        name: att.filename.replace(/[\r\n]/g, '').trim(),
-        content: Buffer.isBuffer(att.content)
-          ? att.content.toString('base64')
-          : Buffer.from(att.content).toString('base64'),
-      }));
-    }
-
-    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/json',
-        'api-key': apiKey,
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(10_000),
-    });
-
-    const rawBody = await res.text();
-    if (!res.ok) {
-      throw new Error(
-        `Brevo API error (${res.status}): ${rawBody.slice(0, 300)}`,
-      );
-    }
-
-    let messageId: string | undefined;
-    try {
-      const parsed = JSON.parse(rawBody) as { messageId?: string };
-      messageId = parsed.messageId;
-    } catch {
-      // Non-JSON 2xx response is still considered accepted
-    }
-
-    return { sent: true, messageId };
   }
 
   async sendMailWithInfo(options: {
@@ -198,7 +103,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   }): Promise<{ sent: boolean; messageId?: string }> {
     if (!this.isConfigured()) {
       this.logger.warn(
-        `Email provider not configured; skipped email "${options.subject}"`,
+        `SMTP not configured; skipped email "${options.subject}"`,
       );
       return { sent: false };
     }
@@ -207,14 +112,6 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     const sanitizedReplyTo = options.replyTo
       ? options.replyTo.replace(/[\r\n]/g, '').trim()
       : undefined;
-
-    if (this.isBrevoConfigured()) {
-      return this.sendViaBrevo({
-        ...options,
-        subject: sanitizedSubject,
-        replyTo: sanitizedReplyTo,
-      });
-    }
 
     const info = await this.getTransporter().sendMail({
       from: this.resolveFromAddress(options.fromName),
