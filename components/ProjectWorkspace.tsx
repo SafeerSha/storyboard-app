@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -75,6 +76,7 @@ type ProjectWorkspaceProps = {
   projectName: string;
   projectDescription?: string;
   projectStatus?: string;
+  initialOrganization?: { id: string; name: string; slug: string } | null;
   initialStories: Story[];
   initialEpics: Epic[];
   initialNotes?: ProjectNote[];
@@ -88,6 +90,7 @@ export function ProjectWorkspace({
   projectName,
   projectDescription,
   projectStatus = "active",
+  initialOrganization = null,
   initialStories,
   initialEpics,
   initialNotes,
@@ -127,6 +130,21 @@ export function ProjectWorkspace({
   >([]);
   const [loadingCompanyTeam, setLoadingCompanyTeam] = useState(false);
   const [togglingMemberId, setTogglingMemberId] = useState<string | null>(null);
+
+  // Inline Organization assignment popover state
+  const [projectOrg, setProjectOrg] = useState<{ id: string; name: string; slug: string } | null>(
+    initialOrganization
+  );
+  const [orgPopoverOpen, setOrgPopoverOpen] = useState(false);
+  const [availableOrgs, setAvailableOrgs] = useState<
+    Array<{ id: string; name: string; slug: string; role?: string | null }>
+  >([]);
+  const [loadingOrgs, setLoadingOrgs] = useState(false);
+  const [updatingOrg, setUpdatingOrg] = useState(false);
+
+  useEffect(() => {
+    setProjectOrg(initialOrganization ?? null);
+  }, [initialOrganization]);
 
   const handleNoteConversionComplete = useCallback(
     (result: { epic: Epic; stories: Story[]; note: ProjectNote }) => {
@@ -319,6 +337,64 @@ export function ProjectWorkspace({
       // Silently catch
     }
   }, [projectId]);
+
+  const openOrgPopover = useCallback(async () => {
+    const nextOpen = !orgPopoverOpen;
+    setOrgPopoverOpen(nextOpen);
+    if (!nextOpen || loadingOrgs) return;
+    setLoadingOrgs(true);
+    try {
+      const res = await fetch("/api/organizations");
+      if (!res.ok) return;
+      const data = await res.json();
+      const orgList = Array.isArray(data.organizations)
+        ? data.organizations
+        : Array.isArray(data)
+        ? data
+        : [];
+      setAvailableOrgs(
+        orgList.map((o: any) => ({
+          id: String(o.id),
+          name: String(o.name),
+          slug: String(o.slug ?? ""),
+          role: o.role ?? null,
+        }))
+      );
+    } catch {
+      // Non-blocking
+    } finally {
+      setLoadingOrgs(false);
+    }
+  }, [orgPopoverOpen, loadingOrgs]);
+
+  const handleSetProjectOrganization = useCallback(
+    async (nextOrg: { id: string; name: string; slug: string } | null) => {
+      setUpdatingOrg(true);
+      try {
+        const res = await fetch(`/api/projects/${projectId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ organizationId: nextOrg ? nextOrg.id : null }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update organization");
+        }
+        setProjectOrg(nextOrg);
+        setOrgPopoverOpen(false);
+        toast.success(
+          nextOrg
+            ? `Added project to "${nextOrg.name}"`
+            : "Removed project from organization"
+        );
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to update organization");
+      } finally {
+        setUpdatingOrg(false);
+      }
+    },
+    [projectId]
+  );
 
   const openTeamPopover = useCallback(async () => {
     const nextOpen = !teamPopoverOpen;
@@ -946,6 +1022,112 @@ export function ProjectWorkspace({
         backLabel="Projects"
         actions={
           <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+            {viewerType === "freelancer" && (
+              <div className="relative">
+                <Button
+                  variant="secondary"
+                  className="h-9 sm:h-10 px-3 text-xs sm:text-sm justify-center whitespace-nowrap shadow-2xs"
+                  leftIcon={<Building2 size={13} className="shrink-0" />}
+                  onClick={openOrgPopover}
+                  title={
+                    projectOrg
+                      ? `Organization: ${projectOrg.name} (click to change or remove)`
+                      : "Add project to an organization"
+                  }
+                >
+                  <span className="max-w-[120px] truncate">
+                    {projectOrg ? projectOrg.name : "Organization"}
+                  </span>
+                </Button>
+
+                {orgPopoverOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setOrgPopoverOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#26211D] bg-[#141210] p-3 shadow-2xl z-40">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#26211D]">
+                        <div>
+                          <div className="text-xs font-bold text-white">Organization</div>
+                          <div className="text-[11px] text-[#A8A29E]">
+                            Add this project to an organization or remove it
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setOrgPopoverOpen(false)}
+                          className="p-1 rounded-lg text-[#A8A29E] hover:text-white hover:bg-[#1F1B18] cursor-pointer"
+                          aria-label="Close organization popover"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+
+                      <div className="max-h-60 overflow-y-auto space-y-1">
+                        {loadingOrgs ? (
+                          <div className="py-4 text-center text-xs text-[#A8A29E]">
+                            Loading organizations...
+                          </div>
+                        ) : availableOrgs.length === 0 ? (
+                          <div className="py-3 text-center text-xs text-[#A8A29E]">
+                            No organizations found.{" "}
+                            <Link
+                              href="/organizations"
+                              className="text-[#FB923C] underline hover:text-[#F97316]"
+                            >
+                              Create one
+                            </Link>
+                          </div>
+                        ) : (
+                          availableOrgs.map((org) => {
+                            const isCurrent = projectOrg?.id === org.id;
+                            return (
+                              <button
+                                key={org.id}
+                                type="button"
+                                disabled={updatingOrg || isCurrent}
+                                onClick={() => handleSetProjectOrganization(org)}
+                                className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer disabled:opacity-70 ${
+                                  isCurrent
+                                    ? "bg-[rgba(249,115,22,0.16)] text-white font-semibold"
+                                    : "hover:bg-[#1F1B18] text-[#E7E5E4]"
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="truncate">{org.name}</div>
+                                  {org.slug && (
+                                    <div className="text-[10px] text-[#A8A29E] truncate">
+                                      /{org.slug}
+                                    </div>
+                                  )}
+                                </div>
+                                {isCurrent && (
+                                  <Check size={14} className="text-[#FB923C] shrink-0" />
+                                )}
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {projectOrg && (
+                        <div className="pt-2 mt-2 border-t border-[#26211D]">
+                          <button
+                            type="button"
+                            disabled={updatingOrg}
+                            onClick={() => handleSetProjectOrganization(null)}
+                            className="w-full rounded-xl px-2.5 py-2 text-left text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition cursor-pointer disabled:opacity-60"
+                          >
+                            Remove from organization
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
             {viewerType === "freelancer" && (
               <div className="relative">
                 <Button

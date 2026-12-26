@@ -96,8 +96,50 @@ export class TasksService {
     return { tasks };
   }
 
+  private async assertAssigneesBelongToProjectOrg(
+    projectId: string,
+    assigneeIds: Array<string | null | undefined>,
+  ): Promise<void> {
+    const uniqueIds = [
+      ...new Set(assigneeIds.filter((id): id is string => Boolean(id && id.trim()))),
+    ];
+    if (uniqueIds.length === 0) return;
+
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { organizationId: true },
+    });
+    if (!project?.organizationId) return;
+
+    const activeMembers = await this.prisma.organizationMember.findMany({
+      where: {
+        organizationId: project.organizationId,
+        userId: { in: uniqueIds },
+        status: 'active',
+      },
+      select: { userId: true },
+    });
+
+    const allowedIds = new Set(activeMembers.map((m) => m.userId));
+    const disallowed = uniqueIds.find((id) => !allowedIds.has(id));
+    if (disallowed) {
+      throw new ForbiddenException(
+        'Only active members of the project organization can be assigned to tasks.',
+      );
+    }
+  }
+
   async create(dto: CreateTaskDto, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(dto.projectId, actor);
+
+    const requestedAssigneeIds = [
+      dto.assigneeId,
+      ...(Array.isArray(dto.assignees)
+        ? dto.assignees.map((a) => (a as { id?: string } | null)?.id)
+        : []),
+    ];
+    await this.assertAssigneesBelongToProjectOrg(dto.projectId, requestedAssigneeIds);
+
     const created = await this.prisma.task.create({
       data: {
         projectId: dto.projectId,
@@ -247,6 +289,9 @@ export class TasksService {
     };
 
     if (Array.isArray(dto.assignees)) {
+      const requestedIds = dto.assignees.map((a) => (a as { id?: string } | null)?.id);
+      await this.assertAssigneesBelongToProjectOrg(existing.projectId, requestedIds);
+
       const primary = dto.assignees[0] as
         | { id?: string; type?: string; name?: string; email?: string | null }
         | undefined;
@@ -257,6 +302,9 @@ export class TasksService {
       data.assigneeEmail = primary?.email ?? null;
     } else if (assigneeId !== undefined) {
       const normalizedId = assigneeId || null;
+      if (normalizedId) {
+        await this.assertAssigneesBelongToProjectOrg(existing.projectId, [normalizedId]);
+      }
       const normalizedType = normalizedId ? (assigneeType ?? null) : null;
       const normalizedName = normalizedId ? (assigneeName ?? null) : null;
       const normalizedEmail = normalizedId ? (assigneeEmail ?? null) : null;
@@ -318,6 +366,10 @@ export class TasksService {
         throw new BadRequestException('projectId is required for batch task creation.');
       }
       await this.projectAccess.assertProjectAccess(projectId, actor);
+      const batchAssigneeIds = dto.tasks.map(
+        (t) => t.assigneeId ?? t.assignee_id ?? t.assignee?.id ?? null,
+      );
+      await this.assertAssigneesBelongToProjectOrg(projectId, batchAssigneeIds);
       const storyId = dto.storyId ?? dto.story_id ?? null;
 
       const createdTasks = await this.prisma.$transaction(

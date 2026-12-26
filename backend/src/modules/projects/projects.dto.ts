@@ -23,6 +23,14 @@ export class CreateProjectDto {
   @IsOptional()
   @IsUUID()
   owner_id?: string;
+
+  @IsOptional()
+  @IsUUID()
+  organizationId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  organization_id?: string | null;
 }
 
 export class UpdateProjectDto {
@@ -41,6 +49,14 @@ export class UpdateProjectDto {
   @IsOptional()
   @IsUUID()
   owner_id?: string;
+
+  @IsOptional()
+  @IsUUID()
+  organizationId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  organization_id?: string | null;
 }
 
 export class AddProjectTeamMemberDto {

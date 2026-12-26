@@ -21,6 +21,8 @@ export default function ProjectPage() {
     name: string;
     description?: string | null;
     status?: string | null;
+    organizationId?: string | null;
+    organization?: { id: string; name: string; slug: string } | null;
   } | null>(null);
   const [epics, setEpics] = useState<Epic[]>([]);
   const [stories, setStories] = useState<Story[]>([]);
@@ -59,6 +61,8 @@ export default function ProjectPage() {
           name: String(projData.name ?? ""),
           description: projData.description ?? null,
           status: projData.status ?? "active",
+          organizationId: projData.organizationId ?? projData.organization_id ?? null,
+          organization: projData.organization ?? null,
         });
 
         const rawEpics = Array.isArray(projData.epics) ? projData.epics : [];
@@ -136,6 +140,7 @@ export default function ProjectPage() {
       projectName={project.name}
       projectDescription={project.description || undefined}
       projectStatus={project.status || "active"}
+      initialOrganization={project.organization ?? null}
       initialEpics={epics}
       initialStories={stories}
       initialNotes={notes}

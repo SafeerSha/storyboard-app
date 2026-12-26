@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import { OrganizationAccessService } from '../../common/auth/organization-access.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   CreateProjectDto,
@@ -18,29 +19,38 @@ export class ProjectsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
+    private readonly orgAccess: OrganizationAccessService,
   ) {}
 
   async list(actor: AuthActor) {
     const isSuperAdmin =
       actor.actorType === 'super_admin' || actor.role === 'super_admin';
 
+    const orgInclude = {
+      organization: { select: { id: true, name: true, slug: true } },
+    } as const;
+
     let projects;
     if (isSuperAdmin) {
       projects = await this.prisma.project.findMany({
+        include: orgInclude,
         orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
       });
     } else if (actor.actorType === 'team_user') {
       projects = await this.prisma.project.findMany({
         where: { projectTeamMembers: { some: { teamUserId: actor.id } } },
+        include: orgInclude,
         orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
       });
     } else if (actor.actorType === 'client' && actor.projectId) {
       projects = await this.prisma.project.findMany({
         where: { id: actor.projectId },
+        include: orgInclude,
       });
     } else {
       projects = await this.prisma.project.findMany({
         where: { ownerId: actor.id },
+        include: orgInclude,
         orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
       });
     }
@@ -132,6 +142,8 @@ export class ProjectsService {
       projects: projects.map((p) => ({
         ...p,
         owner_id: p.ownerId,
+        organization_id: p.organizationId ?? null,
+        organization: p.organization ?? null,
         created_at: p.createdAt,
         updated_at: p.updatedAt,
         ...(counts[p.id] ?? { total: 0, approved: 0, review: 0, epics: 0 }),
@@ -146,17 +158,43 @@ export class ProjectsService {
     const isSuperAdmin =
       actor.actorType === 'super_admin' || actor.role === 'super_admin';
     const ownerId = isSuperAdmin && dto.owner_id ? dto.owner_id : actor.id;
+
+    const explicitOrgId =
+      dto.organizationId !== undefined ? dto.organizationId : dto.organization_id;
+
+    let organizationId: string | null = null;
+    if (explicitOrgId !== undefined) {
+      if (explicitOrgId !== null) {
+        await this.orgAccess.assertOrgMember(explicitOrgId, actor);
+        organizationId = explicitOrgId;
+      }
+    } else {
+      // Auto-attach to the owner's earliest active organization when one exists
+      const defaultMembership = await this.prisma.organizationMember.findFirst({
+        where: { userId: ownerId, status: 'active' },
+        orderBy: { createdAt: 'asc' },
+        select: { organizationId: true },
+      });
+      organizationId = defaultMembership?.organizationId ?? null;
+    }
+
     const created = await this.prisma.project.create({
       data: {
         ownerId,
+        organizationId,
         name: dto.name,
         description: dto.description ?? null,
         status: dto.status ?? 'active',
+      },
+      include: {
+        organization: { select: { id: true, name: true, slug: true } },
       },
     });
     const project = {
       ...created,
       owner_id: created.ownerId,
+      organization_id: created.organizationId ?? null,
+      organization: created.organization ?? null,
       created_at: created.createdAt,
       updated_at: created.updatedAt,
     };
@@ -168,6 +206,7 @@ export class ProjectsService {
     return this.prisma.project.findUnique({
       where: { id },
       include: {
+        organization: { select: { id: true, name: true, slug: true } },
         epics: { orderBy: { sortOrder: 'asc' } },
         clients: { select: { id: true, name: true, email: true, loginId: true, status: true } },
       },
@@ -178,15 +217,39 @@ export class ProjectsService {
     await this.projectAccess.assertProjectOwnerOrAdmin(id, actor);
     const isSuperAdmin =
       actor.actorType === 'super_admin' || actor.role === 'super_admin';
-    return this.prisma.project.update({
+
+    const orgIdInput =
+      dto.organizationId !== undefined ? dto.organizationId : dto.organization_id;
+
+    let organizationUpdate: { organizationId: string | null } | Record<string, never> = {};
+    if (orgIdInput !== undefined) {
+      if (orgIdInput === null) {
+        organizationUpdate = { organizationId: null };
+      } else {
+        await this.orgAccess.assertOrgMember(orgIdInput, actor);
+        organizationUpdate = { organizationId: orgIdInput };
+      }
+    }
+
+    const updated = await this.prisma.project.update({
       where: { id },
       data: {
         name: dto.name,
         description: dto.description,
         status: dto.status,
+        ...organizationUpdate,
         ...(isSuperAdmin && dto.owner_id ? { ownerId: dto.owner_id } : {}),
       },
+      include: {
+        organization: { select: { id: true, name: true, slug: true } },
+      },
     });
+
+    return {
+      ...updated,
+      organization_id: updated.organizationId ?? null,
+      organization: updated.organization ?? null,
+    };
   }
 
   async remove(id: string, actor: AuthActor) {
@@ -197,6 +260,37 @@ export class ProjectsService {
 
   async getAssignees(projectId: string, actor: AuthActor) {
     const project = await this.projectAccess.assertProjectAccess(projectId, actor);
+
+    // When a project belongs to an organization, list ONLY active members of that organization
+    if (project.organizationId) {
+      const orgMembers = await this.prisma.organizationMember.findMany({
+        where: {
+          organizationId: project.organizationId,
+          status: 'active',
+        },
+        include: {
+          user: { select: { id: true, name: true, email: true, role: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      const assignees = orgMembers.map((m) => ({
+        id: m.user.id,
+        type: 'freelancer' as const,
+        name: m.user.name || m.user.email || 'Member',
+        email: m.user.email ?? undefined,
+        role: m.role,
+      }));
+
+      return {
+        organizationId: project.organizationId,
+        assignees,
+        owner: null,
+        teamMembers: [],
+        clients: [],
+      };
+    }
+
     const [owner, teamMembers, clients] = await Promise.all([
       project.ownerId
         ? this.prisma.freelancerProfile.findUnique({
@@ -217,6 +311,7 @@ export class ProjectsService {
     ]);
 
     return {
+      organizationId: null,
       owner,
       teamMembers: teamMembers.map((m) => m.teamUser),
       clients,

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ForbiddenException } from '@nestjs/common';
 import { TasksService } from './tasks.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { ProjectAccessService } from '../../common/auth/project-access.service.js';
@@ -49,6 +50,12 @@ describe('TasksService.update', () => {
     });
 
     const mockPrisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ organizationId: 'org-1' }),
+      },
+      organizationMember: {
+        findMany: vi.fn().mockResolvedValue([{ userId: actor.id }]),
+      },
       task: {
         findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId }),
         update: updateMock,
@@ -117,6 +124,12 @@ describe('TasksService.update', () => {
     });
 
     const mockPrisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ organizationId: 'org-1' }),
+      },
+      organizationMember: {
+        findMany: vi.fn().mockResolvedValue([{ userId: actor.id }]),
+      },
       task: {
         findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId }),
         update: updateMock,
@@ -140,5 +153,67 @@ describe('TasksService.update', () => {
         assignees: [],
       }),
     });
+  });
+
+  it('rejects assigning a user who is not an active member of the project organization', async () => {
+    const updateMock = vi.fn();
+    const mockPrisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ organizationId: 'org-1' }),
+      },
+      organizationMember: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      task: {
+        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId }),
+        update: updateMock,
+      },
+    } as unknown as PrismaService;
+
+    const mockProjectAccess = {
+      assertProjectAccess: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ProjectAccessService;
+
+    const service = new TasksService(mockPrisma, mockProjectAccess);
+    await expect(
+      service.update(
+        taskId,
+        { assignee_id: '99999999-9999-9999-9999-999999999999' },
+        actor,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects creating a task assigned to a user outside the project organization', async () => {
+    const createMock = vi.fn();
+    const mockPrisma = {
+      project: {
+        findUnique: vi.fn().mockResolvedValue({ organizationId: 'org-1' }),
+      },
+      organizationMember: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      task: {
+        create: createMock,
+      },
+    } as unknown as PrismaService;
+
+    const mockProjectAccess = {
+      assertProjectAccess: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ProjectAccessService;
+
+    const service = new TasksService(mockPrisma, mockProjectAccess);
+    await expect(
+      service.create(
+        {
+          projectId,
+          title: 'Scoped task',
+          assigneeId: '99999999-9999-9999-9999-999999999999',
+        },
+        actor,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    expect(createMock).not.toHaveBeenCalled();
   });
 });
