@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/Badge";
 import { ContextualFeedbackThread } from "@/components/ContextualFeedbackThread";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { TaskModal } from "@/components/tasks/TaskModal";
 import { TaskDetailDrawer } from "@/components/tasks/TaskDetailDrawer";
 import type { Task } from "@/lib/types/task";
@@ -171,11 +172,62 @@ export function StoryEditor({
     let active = true;
     setLoadingTeam(true);
     fetch(`/api/projects/${projectId}/team-members?forReviewers=false`)
-      .then((r) => (r.ok ? r.json() : { teamMembers: [] }))
+      .then((r) => (r.ok ? r.json() : { teamMembers: [], members: [] }))
       .then((d) => {
-        if (active && d.teamMembers) {
-          setTeamMembers(d.teamMembers);
+        if (!active) return;
+        const merged: Array<{
+          id: string;
+          name: string;
+          username: string;
+          role?: string;
+          email?: string | null;
+        }> = [];
+        const seenIds = new Set<string>();
+        const seenEmails = new Set<string>();
+        const seenUsernames = new Set<string>();
+
+        const pushUnique = (item: {
+          id: string;
+          name: string;
+          username: string;
+          role?: string;
+          email?: string | null;
+        }) => {
+          const id = String(item.id);
+          const email = item.email?.toLowerCase().trim();
+          const username = item.username?.toLowerCase().trim();
+          if (
+            seenIds.has(id) ||
+            (email && seenEmails.has(email)) ||
+            (username && seenUsernames.has(username))
+          ) {
+            return;
+          }
+          seenIds.add(id);
+          if (email) seenEmails.add(email);
+          if (username) seenUsernames.add(username);
+          merged.push(item);
+        };
+
+        for (const m of Array.isArray(d.members) ? d.members : []) {
+          pushUnique({
+            id: String(m.id),
+            name: String(m.name || m.reqlyId || "Member"),
+            username: String(m.reqlyId || m.email || m.name || "member"),
+            role: m.role === "super_admin" ? "admin" : m.role || "member",
+            email: m.email || null,
+          });
         }
+        for (const tu of Array.isArray(d.teamMembers) ? d.teamMembers : []) {
+          pushUnique({
+            id: String(tu.id),
+            name: String(tu.name || tu.username || "Member"),
+            username: String(tu.username || tu.email || tu.name || "member"),
+            role: tu.role || "member",
+            email: tu.email || null,
+          });
+        }
+        setTeamMembers(merged);
       })
       .catch(() => { })
       .finally(() => {
@@ -191,11 +243,85 @@ export function StoryEditor({
     isCreator ||
     (Boolean(story.created_by_id) && story.created_by_id === currentUserId);
 
-  const candidateReviewers = teamMembers.filter((tm) => {
-    if (story.created_by_id && tm.id === story.created_by_id) return false;
-    if (currentUserId && tm.id === currentUserId) return false;
-    return true;
-  });
+  const candidateReviewers = teamMembers;
+
+  const isCandidateAssigned = (tm: { id: string; username: string; name?: string }) => {
+    if (selectedReviewerIds.includes(tm.id)) return true;
+    const uname = tm.username?.toLowerCase().trim();
+    const nm = tm.name?.toLowerCase().trim();
+    return (story.reviewers || []).some(
+      (r) =>
+        r.team_user_id === tm.id ||
+        r.id === tm.id ||
+        Boolean(uname && r.username && r.username.toLowerCase().trim() === uname) ||
+        Boolean(nm && r.name && r.name.toLowerCase().trim() === nm)
+    );
+  };
+
+  const matchedCandidate = candidateReviewers.find((tm) => isCandidateAssigned(tm));
+  const currentStoryAssignee = (story.reviewers || [])[0];
+  const assigneeOptions = [
+    { value: "", label: "Unassigned" },
+    ...candidateReviewers.map((tm) => ({
+      value: tm.id,
+      label: tm.name,
+    })),
+    ...(!matchedCandidate && currentStoryAssignee
+      ? [
+          {
+            value: currentStoryAssignee.team_user_id || currentStoryAssignee.id,
+            label: currentStoryAssignee.name || currentStoryAssignee.username || "Assigned member",
+          },
+        ]
+      : []),
+  ];
+
+  const selectedAssigneeId =
+    matchedCandidate?.id ||
+    (currentStoryAssignee ? currentStoryAssignee.team_user_id || currentStoryAssignee.id : "") ||
+    "";
+
+  const handleAssigneeSelectChange = async (nextId: string) => {
+    const prevIds = selectedReviewerIds;
+    const prevSelectedId = prevIds[0] || selectedAssigneeId;
+    setSelectedReviewerIds(nextId ? [nextId] : []);
+
+    if (!storyId) return;
+
+    try {
+      const res = nextId
+        ? await fetch(`/api/stories/${storyId}/reviewers`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ teamUserId: nextId }),
+          })
+        : prevSelectedId
+        ? await fetch(
+            `/api/stories/${storyId}/reviewers?teamUserId=${encodeURIComponent(prevSelectedId)}`,
+            { method: "DELETE" }
+          )
+        : null;
+
+      if (res && !res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || data.message || "Failed to update story assignee");
+      }
+
+      if (nextId && res) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.teamUser?.id) {
+          setSelectedReviewerIds([data.teamUser.id]);
+        }
+        const memberName = candidateReviewers.find((m) => m.id === nextId)?.name || "member";
+        toast.success(`Assigned ${memberName} to story`);
+      } else if (!nextId && prevSelectedId) {
+        toast.success("Story unassigned");
+      }
+    } catch (e: any) {
+      setSelectedReviewerIds(prevIds);
+      toast.error(e.message || "Unable to update story assignee");
+    }
+  };
 
   useEffect(() => {
     if (!storyId) return;
@@ -361,7 +487,7 @@ export function StoryEditor({
         Story Type
       </label>
       <div className="inline-flex flex-wrap rounded-xl p-1 bg-[#F8F9FB] border border-[rgba(15,23,42,0.10)] gap-1">
-        {(["feature", "bug", "improvement"] as StoryType[]).map((t) => {
+        {(["feature", "bug", "test"] as StoryType[]).map((t) => {
           const active = value.story_type === t;
           return (
             <button
@@ -536,8 +662,8 @@ export function StoryEditor({
       }
     >
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 border-b border-[rgba(15,23,42,0.06)] pb-4">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(15,23,42,0.06)] pb-4">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 mb-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
               {assignedEpic ? `${assignedEpic.name}` : "REQUIREMENTS"}
@@ -568,9 +694,9 @@ export function StoryEditor({
         {layout === "standalone" ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" leftIcon={<ArrowLeft size={14} />} onClick={onCancel}>
-              Back to Reviews
+              Back
             </Button>
-            {assignedEpic && story.project_id && (
+            {assignedEpic && story.project_id && effectiveViewer === "team_user" && (
               <Link href={`/team?projectId=${story.project_id}&epicId=${assignedEpic.id}`}>
                 <Button variant="outline" size="sm" leftIcon={<ExternalLink size={14} />}>
                   Go to Epic
@@ -627,7 +753,7 @@ export function StoryEditor({
             )}
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             {storyId && projectId && (
               <button
                 type="button"
@@ -663,7 +789,7 @@ export function StoryEditor({
       </div>
 
       {layout === "standalone" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-6 sm:gap-8 mt-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.75fr)_minmax(340px,1fr)] gap-6 xl:gap-8 mt-6 items-start">
           <div className="space-y-5 sm:space-y-6">
             {/* Read-Only Warning Banner */}
             {isReadOnly && (
@@ -675,9 +801,6 @@ export function StoryEditor({
                 </div>
               </div>
             )}
-
-            {/* Feature Branch & Pull Request */}
-            {renderGitLinks()}
 
             {/* Story Title */}
             <div>
@@ -803,20 +926,24 @@ export function StoryEditor({
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
                 Assigned Module
               </label>
-              <select
+              <SearchableSelect
                 value={value.epic_id || ""}
-                onChange={(e) =>
-                  setValue({ ...value, epic_id: e.target.value || null })
+                onChange={(val) =>
+                  setValue({ ...value, epic_id: val || null })
                 }
-                className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs cursor-pointer"
-              >
-                <option value="">No Module assigned (Uncategorized)</option>
-                {epics.map((epic) => (
-                  <option key={epic.id} value={epic.id}>
-                    {epic.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="No Module assigned (Uncategorized)"
+                searchPlaceholder="Search modules..."
+                ariaLabel="Assigned module"
+                size="md"
+                fullWidth
+                options={[
+                  { value: "", label: "No Module assigned (Uncategorized)" },
+                  ...epics.map((epic) => ({
+                    value: epic.id,
+                    label: epic.name,
+                  })),
+                ]}
+              />
               {story.suggestedEpic && !suggestedEpicExists && (
                 <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[rgba(249,115,22,0.15)] bg-[rgba(249,115,22,0.06)] p-2.5 text-xs text-[#C2410C]">
                   <span>
@@ -841,58 +968,35 @@ export function StoryEditor({
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                    Assigned Reviewers
+                    Assigned
                   </label>
                   <span className="text-xs text-[#334155]">
-                    {selectedReviewerIds.length}{" "}
-                    {selectedReviewerIds.length === 1 ? "reviewer" : "reviewers"}
+                    {selectedReviewerIds.length} assigned
                   </span>
                 </div>
                 <p className="text-xs text-[#334155]">
-                  Only assigned reviewers can discuss, request changes, and approve this story.
+                  Only assigned members can discuss, request changes, and approve this story.
                 </p>
 
                 {canManageReviewers ? (
-                  <div className="rounded-xl border border-[rgba(15,23,42,0.11)] bg-[#F8F9FB] p-3">
-                    {loadingTeam ? (
-                      <p className="text-xs text-[#64748B]">Loading team members...</p>
-                    ) : candidateReviewers.length === 0 ? (
-                      <p className="text-xs text-[#334155]">
-                        No other team members found in this project. Only client or team members verifying this story should be assigned as reviewers.
-                      </p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {candidateReviewers.map((tm) => {
-                          const isSelected = selectedReviewerIds.includes(tm.id);
-                          return (
-                            <button
-                              key={tm.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedReviewerIds((prev) =>
-                                  isSelected
-                                    ? prev.filter((id) => id !== tm.id)
-                                    : [...prev, tm.id]
-                                );
-                              }}
-                              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${isSelected
-                                  ? "bg-[#C2410C] text-white shadow-2xs"
-                                  : "border border-[rgba(15,23,42,0.12)] bg-white text-[#0F172A] hover:bg-[#F8F9FB]"
-                                }`}
-                            >
-                              <span
-                                className={`h-2 w-2 rounded-full ${isSelected ? "bg-emerald-300" : "bg-zinc-300"
-                                  }`}
-                              />
-                              <span>{tm.name}</span>
-                              <span className="text-[10px] opacity-75">(@{tm.username})</span>
-
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                  loadingTeam ? (
+                    <p className="text-xs text-[#64748B]">Loading team members...</p>
+                  ) : candidateReviewers.length === 0 ? (
+                    <p className="text-xs text-[#334155]">
+                      No team members found in this project yet.
+                    </p>
+                  ) : (
+                    <SearchableSelect
+                      value={selectedAssigneeId}
+                      onChange={handleAssigneeSelectChange}
+                      placeholder="Unassigned"
+                      searchPlaceholder="Search members..."
+                      ariaLabel="Assigned member"
+                      size="md"
+                      fullWidth
+                      options={assigneeOptions}
+                    />
+                  )
                 ) : (
                   <div className="flex flex-wrap gap-2">
                     {selectedReviewerIds.length > 0 ? (
@@ -1217,20 +1321,24 @@ export function StoryEditor({
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
               Assigned Module
             </label>
-            <select
+            <SearchableSelect
               value={value.epic_id || ""}
-              onChange={(e) =>
-                setValue({ ...value, epic_id: e.target.value || null })
+              onChange={(val) =>
+                setValue({ ...value, epic_id: val || null })
               }
-              className="h-10 w-full rounded-xl border border-slate-300/90 bg-white px-3 text-sm font-medium text-[#0F172A] shadow-2xs outline-none transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:shadow-xs cursor-pointer"
-            >
-              <option value="">No Module assigned (Uncategorized)</option>
-              {epics.map((epic) => (
-                <option key={epic.id} value={epic.id}>
-                  {epic.name}
-                </option>
-              ))}
-            </select>
+              placeholder="No Module assigned (Uncategorized)"
+              searchPlaceholder="Search modules..."
+              ariaLabel="Assigned module"
+              size="md"
+              fullWidth
+              options={[
+                { value: "", label: "No Module assigned (Uncategorized)" },
+                ...epics.map((epic) => ({
+                  value: epic.id,
+                  label: epic.name,
+                })),
+              ]}
+            />
             {story.suggestedEpic && !suggestedEpicExists && (
               <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[rgba(249,115,22,0.15)] bg-[rgba(249,115,22,0.06)] p-2.5 text-xs text-[#C2410C]">
                 <span>
@@ -1280,67 +1388,35 @@ export function StoryEditor({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                  Assigned Reviewers
+                  Assigned
                 </label>
                 <span className="text-xs text-[#334155]">
-                  {selectedReviewerIds.length}{" "}
-                  {selectedReviewerIds.length === 1 ? "reviewer" : "reviewers"}
+                  {selectedReviewerIds.length} assigned
                 </span>
               </div>
               <p className="text-xs text-[#334155]">
-                Only assigned reviewers can discuss, request changes, and approve this story.
+                Only assigned members can discuss, request changes, and approve this story.
               </p>
 
               {canManageReviewers ? (
-                <div className="rounded-xl border border-[rgba(15,23,42,0.11)] bg-[#F8F9FB] p-3">
-                  {loadingTeam ? (
-                    <p className="text-xs text-[#64748B]">Loading team members...</p>
-                  ) : candidateReviewers.length === 0 ? (
-                    <p className="text-xs text-[#334155]">
-                      No other team members found in this project. Only client or team members verifying this story should be assigned as reviewers.
-                    </p>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {candidateReviewers.map((tm) => {
-                        const isSelected = selectedReviewerIds.includes(tm.id);
-                        return (
-                          <button
-                            key={tm.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedReviewerIds((prev) =>
-                                isSelected
-                                  ? prev.filter((id) => id !== tm.id)
-                                  : [...prev, tm.id]
-                              );
-                            }}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${isSelected
-                                ? "bg-[#C2410C] text-white shadow-2xs"
-                                : "border border-[rgba(15,23,42,0.12)] bg-white text-[#0F172A] hover:bg-[#F8F9FB]"
-                              }`}
-                          >
-                            <span
-                              className={`h-2 w-2 rounded-full ${isSelected ? "bg-emerald-300" : "bg-zinc-300"
-                                }`}
-                            />
-                            <span>{tm.name}</span>
-                            <span className="text-[10px] opacity-75">(@{tm.username})</span>
-                            {tm.role && tm.role !== "member" && (
-                              <span
-                                className={`rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wider font-semibold ${isSelected
-                                    ? "bg-white/20 text-white"
-                                    : "bg-zinc-100 text-zinc-600 border border-zinc-200"
-                                  }`}
-                              >
-                                {tm.role}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                loadingTeam ? (
+                  <p className="text-xs text-[#64748B]">Loading team members...</p>
+                ) : candidateReviewers.length === 0 ? (
+                  <p className="text-xs text-[#334155]">
+                    No team members found in this project yet.
+                  </p>
+                ) : (
+                  <SearchableSelect
+                    value={selectedAssigneeId}
+                    onChange={handleAssigneeSelectChange}
+                    placeholder="Unassigned"
+                    searchPlaceholder="Search members..."
+                    ariaLabel="Assigned member"
+                    size="md"
+                    fullWidth
+                    options={assigneeOptions}
+                  />
+                )
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {selectedReviewerIds.length > 0 ? (

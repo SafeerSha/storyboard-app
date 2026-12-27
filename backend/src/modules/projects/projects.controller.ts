@@ -12,6 +12,7 @@ import {
 import { AllowedActors, CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
+  AddProjectMemberDto,
   AddProjectTeamMemberDto,
   CreateProjectDto,
   CreateProjectMeetingDto,
@@ -123,6 +124,26 @@ export class ProjectsController {
     @CurrentActor() actor: AuthActor,
   ) {
     return this.projectsService.removeTeamMember(id, teamUserId, actor);
+  }
+
+  @Post(':id/members')
+  @AllowedActors('freelancer', 'super_admin')
+  addProjectMember(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AddProjectMemberDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.addProjectMember(id, dto.userId, actor);
+  }
+
+  @Delete(':id/members')
+  @AllowedActors('freelancer', 'super_admin')
+  removeProjectMember(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('userId', ParseUUIDPipe) userId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.removeProjectMember(id, userId, actor);
   }
 
   @Get(':id/notes')

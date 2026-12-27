@@ -586,16 +586,16 @@ export default function UsersPage() {
     };
   }, [users]);
 
-  // Renders the role-specific icon & avatar
+  // Renders the role-specific icon & avatar (dark obsidian theme)
   const renderUserAvatar = (u: UnifiedUser) => {
     const initials = u.name ? u.name.slice(0, 2).toUpperCase() : "U";
 
     if (u.userType === "super_admin") {
       return (
-        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-100 to-amber-50 border border-amber-300/80 text-xs font-bold text-amber-800 shadow-xs">
+        <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-500/15 border border-amber-400/30 text-xs font-bold text-amber-300">
           <span>{initials}</span>
-          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-white shadow-xs">
-            <Crown size={10} />
+          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[#080706] ring-2 ring-[#12100E]">
+            <Crown size={9} />
           </span>
         </div>
       );
@@ -603,10 +603,10 @@ export default function UsersPage() {
 
     if (u.userType === "freelancer") {
       return (
-        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50/90 border border-rose-200/80 text-xs font-bold text-rose-700 shadow-xs">
+        <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-500/15 border border-rose-400/30 text-xs font-bold text-rose-300">
           <span>{initials}</span>
-          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-white shadow-xs">
-            <Briefcase size={9} />
+          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-white ring-2 ring-[#12100E]">
+            <Briefcase size={8} />
           </span>
         </div>
       );
@@ -614,10 +614,10 @@ export default function UsersPage() {
 
     if (u.userType === "client") {
       return (
-        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50/90 border border-emerald-200/80 text-xs font-bold text-emerald-700 shadow-xs">
+        <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs font-bold text-emerald-300">
           <span>{initials}</span>
-          <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
-            <Building2 size={9} />
+          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-[#080706] ring-2 ring-[#12100E]">
+            <Building2 size={8} />
           </span>
         </div>
       );
@@ -625,44 +625,44 @@ export default function UsersPage() {
 
     // Default: Team User
     return (
-      <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.22)] text-xs font-bold text-[#C2410C] shadow-xs">
+      <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F97316]/15 border border-[#F97316]/30 text-xs font-bold text-[#FB923C]">
         <span>{initials}</span>
-        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316] text-white shadow-xs">
-          <Users size={9} />
+        <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316] text-white ring-2 ring-[#12100E]">
+          <Users size={8} />
         </span>
       </div>
     );
   };
 
-  // Render role badge pill
+  // Render role badge pill (dark obsidian theme)
   const renderRoleBadge = (u: UnifiedUser) => {
     switch (u.userType) {
       case "super_admin":
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 border border-amber-200">
-            <Crown size={11} className="text-amber-600" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300 border border-amber-400/25 whitespace-nowrap">
+            <Crown size={11} className="text-amber-400" />
             Super Admin
           </span>
         );
       case "freelancer":
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 border border-rose-200">
-            <Briefcase size={11} className="text-rose-600" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300 border border-rose-400/25 whitespace-nowrap">
+            <Briefcase size={11} className="text-rose-400" />
             Freelancer
           </span>
         );
       case "client":
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-            <Building2 size={11} className="text-emerald-600" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 border border-emerald-400/25 whitespace-nowrap">
+            <Building2 size={11} className="text-emerald-400" />
             Client
           </span>
         );
       case "team_user":
       default:
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(249,115,22,0.08)] px-2.5 py-0.5 text-[11px] font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.20)]">
-            <Users size={11} className="text-[#C2410C]" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#F97316]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#FB923C] border border-[#F97316]/25 whitespace-nowrap">
+            <Users size={11} className="text-[#F97316]" />
             Team Member
           </span>
         );
@@ -689,9 +689,39 @@ export default function UsersPage() {
       <DashboardHeader
         eyebrow="ADMINISTRATION"
         title="Users Directory"
-        description="Centralized administration for platform freelancers, team members, and client permissions."
+        description="Manage platform freelancers, team members, and client permissions."
+        badge={
+          <div className="hidden lg:flex items-center gap-1.5 ml-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+              <span className="font-bold text-white">{counts.all}</span>
+              <span className="text-zinc-400">Users</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F97316]/30 bg-[#F97316]/10 px-2.5 py-1 text-[11px] font-medium text-[#FDBA74] tabular-nums">
+              <span className="font-bold">{counts.team_user}</span>
+              <span className="text-[#FB923C]/90">Team</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 tabular-nums">
+              <span className="font-bold">{counts.client}</span>
+              <span className="text-emerald-300/80">Clients</span>
+            </span>
+          </div>
+        }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, email, or ID..."
+                aria-label="Search users"
+                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706]/90 pl-9 pr-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:outline-none"
+              />
+            </div>
             <Button
               variant="primary"
               size="md"
@@ -704,164 +734,188 @@ export default function UsersPage() {
         }
       />
 
-      <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6">
-        {/* User Type Quick Filter Tabs with Counts */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab("all")}
-            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${activeTab === "all"
-                ? "bg-[#0F172A] text-white shadow-xs"
-                : "bg-white/80 text-[#334155] hover:bg-[#F8F9FB] hover:text-[#0F172A] border border-[#E2E8F0]"
-              }`}
-          >
-            <span>All Users</span>
-            <span
-              className={`rounded-full px-1.5 py-0.2 text-[11px] font-mono ${activeTab === "all" ? "bg-white/20 text-white" : "bg-neutral-100 text-[#334155]"
-                }`}
-            >
-              {counts.all}
-            </span>
-          </button>
-
-          {isSuperAdmin && (
-            <button
-              type="button"
-              onClick={() => setActiveTab("freelancer")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${activeTab === "freelancer"
-                  ? "bg-rose-600 text-white shadow-xs hover:bg-rose-700"
-                  : "bg-white/80 text-[#334155] hover:bg-rose-50/60 hover:text-rose-700 border border-[#E2E8F0]"
-                }`}
-            >
-              <Briefcase size={14} />
-              <span>Freelancers</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[11px] font-mono ${activeTab === "freelancer"
-                    ? "bg-white/20 text-white"
-                    : "bg-rose-50 text-rose-700 border border-rose-200/50"
+      <main className="mx-auto max-w-[1720px] px-4 py-5 pb-28 sm:px-6 lg:px-8">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+          {/* Left Sidebar Filter Panel */}
+          <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:sticky lg:top-20">
+            <div>
+              <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Roles
+              </div>
+              <div className="flex flex-row flex-wrap lg:flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("all")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    activeTab === "all"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
                   }`}
-              >
-                {counts.freelancer}
-              </span>
-            </button>
-          )}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Users size={13} />
+                    All Users
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${
+                      activeTab === "all" ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                    }`}
+                  >
+                    {counts.all}
+                  </span>
+                </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("team_user")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${activeTab === "team_user"
-                ? "bg-[#C2410C] text-white shadow-xs"
-                : "bg-white/80 text-[#334155] hover:bg-[rgba(249,115,22,0.06)] hover:text-[#C2410C] border border-[#E2E8F0]"
-              }`}
-          >
-            <Users size={14} />
-            <span>Team Members</span>
-            <span
-              className={`rounded-full px-1.5 py-0.2 text-[11px] font-mono ${activeTab === "team_user"
-                  ? "bg-white/20 text-white"
-                  : "bg-[rgba(249,115,22,0.12)] text-[#C2410C]"
-                }`}
-            >
-              {counts.team_user}
-            </span>
-          </button>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("freelancer")}
+                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                      activeTab === "freelancer"
+                        ? "bg-rose-500/20 text-rose-200 border border-rose-400/35"
+                        : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100 border border-transparent"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Briefcase size={13} />
+                      Freelancers
+                    </span>
+                    <span className="rounded-full bg-[#1A1614] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                      {counts.freelancer}
+                    </span>
+                  </button>
+                )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("client")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${activeTab === "client"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "bg-white/80 text-[#334155] hover:bg-emerald-50/50 hover:text-emerald-700 border border-[#E2E8F0]"
-              }`}
-          >
-            <Building2 size={14} />
-            <span>Clients</span>
-            <span
-              className={`rounded-full px-1.5 py-0.2 text-[11px] font-mono ${activeTab === "client"
-                  ? "bg-white/20 text-white"
-                  : "bg-emerald-50 text-emerald-700"
-                }`}
-            >
-              {counts.client}
-            </span>
-          </button>
-
-          {counts.super_admin > 0 && (
-            <button
-              type="button"
-              onClick={() => setActiveTab("super_admin")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${activeTab === "super_admin"
-                  ? "bg-amber-600 text-white shadow-xs"
-                  : "bg-white/80 text-[#334155] hover:bg-amber-50/50 hover:text-amber-800 border border-[#E2E8F0]"
-                }`}
-            >
-              <Crown size={14} />
-              <span>Super Admins</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[11px] font-mono ${activeTab === "super_admin"
-                    ? "bg-white/20 text-white"
-                    : "bg-amber-100 text-amber-800"
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("team_user")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    activeTab === "team_user"
+                      ? "bg-[#F97316]/20 text-[#FDBA74] border border-[#F97316]/35"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100 border border-transparent"
                   }`}
-              >
-                {counts.super_admin}
-              </span>
-            </button>
-          )}
-        </div>
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <UserCheck size={13} />
+                    Team Members
+                  </span>
+                  <span className="rounded-full bg-[#1A1614] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                    {counts.team_user}
+                  </span>
+                </button>
 
-        {/* Search & Filter Toolbar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, email, username, or login ID..."
-              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white/90 pl-9 pr-3.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] outline-none transition focus:bg-white focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] shadow-xs"
-            />
-          </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("client")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    activeTab === "client"
+                      ? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/35"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100 border border-transparent"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Building2 size={13} />
+                    Clients
+                  </span>
+                  <span className="rounded-full bg-[#1A1614] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                    {counts.client}
+                  </span>
+                </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Project Filter */}
-            <select
-              value={projectFilter}
-              onChange={(e) => setProjectFilter(e.target.value)}
-              className="h-10 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer shadow-xs"
-            >
-              <option value="all">All Projects</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+                {counts.super_admin > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("super_admin")}
+                    className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                      activeTab === "super_admin"
+                        ? "bg-amber-500/20 text-amber-200 border border-amber-400/35"
+                        : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100 border border-transparent"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Crown size={13} />
+                      Super Admins
+                    </span>
+                    <span className="rounded-full bg-[#1A1614] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                      {counts.super_admin}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
 
-            {/* Status Filter */}
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="h-10 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer shadow-xs"
-            >
-              <option value="all">All Statuses</option>
-              <option value="active">Active Only</option>
-              <option value="disabled">Disabled Only</option>
-            </select>
-          </div>
-        </div>
+            <div className="border-t border-[#26211D] pt-4 space-y-3">
+              <div>
+                <label
+                  htmlFor="users-project-filter"
+                  className="block px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+                >
+                  Project
+                </label>
+                <select
+                  id="users-project-filter"
+                  value={projectFilter}
+                  onChange={(e) => setProjectFilter(e.target.value)}
+                  className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs font-medium text-zinc-200 outline-none transition focus:border-[#F97316] cursor-pointer"
+                >
+                  <option value="all">All Projects</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="users-status-filter"
+                  className="block px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+                >
+                  Status
+                </label>
+                <select
+                  id="users-status-filter"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as any)}
+                  className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs font-medium text-zinc-200 outline-none transition focus:border-[#F97316] cursor-pointer"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="active">Active Only</option>
+                  <option value="disabled">Disabled Only</option>
+                </select>
+              </div>
+            </div>
+
+            {(search.trim() || activeTab !== "all" || projectFilter !== "all" || statusFilter !== "all") && (
+              <div className="border-t border-[#26211D] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setActiveTab("all");
+                    setProjectFilter("all");
+                    setStatusFilter("all");
+                  }}
+                  className="w-full rounded-xl border border-[#26211D] bg-[#1A1614] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-[#3A322B] hover:text-white transition cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              </div>
+            )}
+          </aside>
+
+          {/* Right Main Users List */}
+          <section className="flex-1 min-w-0 space-y-3">
 
         {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-4 text-xs sm:text-sm text-[#E11D48]">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-300">
             {error}
           </div>
         )}
 
-        {/* Users List */}
+        {/* Users Directory Table / List */}
         {loading ? (
-          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 shadow-card p-4 space-y-3">
+          <div className="rounded-2xl border border-[#26211D] bg-[#12100E] p-4 space-y-3">
             <TableRowSkeleton cols={4} />
             <TableRowSkeleton cols={4} />
             <TableRowSkeleton cols={4} />
@@ -888,13 +942,13 @@ export default function UsersPage() {
               }
             />
           ) : (
-            <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8F9FB]/60 p-8 text-center">
-              <p className="text-sm font-medium text-[#0F172A]">No users match your criteria</p>
-              <p className="mt-1 text-xs text-[#64748B]">Try changing your search term, tab, or project filter.</p>
+            <div className="rounded-2xl border border-dashed border-[#26211D] bg-[#12100E]/60 p-10 text-center">
+              <p className="text-sm font-medium text-zinc-100">No users match your criteria</p>
+              <p className="mt-1 text-xs text-zinc-400">Try changing your search term, role tab, or project filter.</p>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
-                className="mt-3"
+                className="mt-4"
                 onClick={() => {
                   setSearch("");
                   setActiveTab("all");
@@ -907,117 +961,138 @@ export default function UsersPage() {
             </div>
           )
         ) : (
-          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 shadow-card backdrop-blur-xl divide-y divide-[#E2E8F0]">
-            {filteredUsers.map((u) => {
-              // Deduplicate project pills by ID
-              const userProjects = Array.from(
-                new Map((u.projects || []).map((p) => [p.id, p])).values()
-              );
+          <div className="space-y-2.5">
+            {/* Desktop Column Header */}
+            <div className="hidden md:grid md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_44px] items-center gap-4 px-5 py-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              <span>User</span>
+              <span>Role</span>
+              <span>Projects</span>
+              <span>Status</span>
+              <span>Added</span>
+              <span className="sr-only">Actions</span>
+            </div>
 
-              return (
-                <div
-                  key={`${u.userType}-${u.id}`}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 p-4 sm:p-5 hover:bg-white/60 transition first:rounded-t-2xl last:rounded-b-2xl"
-                >
-                  {/* Avatar & User Details */}
-                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    {renderUserAvatar(u)}
+            <div className="space-y-2.5">
+              {filteredUsers.map((u) => {
+                const userProjects = Array.from(
+                  new Map((u.projects || []).map((p) => [p.id, p])).values()
+                );
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[#0F172A] truncate">
-                          {u.name}
-                        </span>
-
-                        {/* Handle / Identifier */}
-                        {u.username && (
-                          <span className="inline-flex items-center gap-0.5 font-mono text-xs text-[#334155]">
-                            <AtSign size={11} className="text-[#64748B]" />
-                            {u.username}
+                return (
+                  <div
+                    key={`${u.userType}-${u.id}`}
+                    className="relative flex flex-col md:grid md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_44px] md:items-center gap-3 md:gap-4 rounded-2xl border border-[#26211D] bg-[#12100E] px-4 py-3.5 md:px-5 hover:border-[#3A322B] hover:bg-[#171411] transition"
+                  >
+                    {/* User Identity */}
+                    <div className="flex items-center gap-3 min-w-0">
+                      {renderUserAvatar(u)}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-white truncate">
+                            {u.name}
                           </span>
-                        )}
-                        {u.email && (
-                          <span className="inline-flex items-center gap-1 font-mono text-xs text-[#334155]">
-                            <Mail size={11} className="text-[#64748B]" />
-                            {u.email}
-                          </span>
-                        )}
-                        {u.loginId && (
-                          <span className="inline-flex items-center gap-1 font-mono text-xs text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                            <KeyRound size={10} />
-                            ID: {u.loginId}
-                          </span>
-                        )}
-
-                        {/* Role Badge */}
-                        {renderRoleBadge(u)}
-
-                        {/* Status Badge */}
-                        <Badge
-                          variant={u.status === "active" ? "approved" : "neutral"}
-                          size="sm"
-                          showIcon={false}
-                        >
-                          {u.status || "active"}
-                        </Badge>
-                      </div>
-
-                      {/* Associated Projects and Metadata */}
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#334155]">
-                        <FolderKanban size={13} className="text-[#64748B] shrink-0" />
-                        {userProjects.length > 0 ? (
-                          userProjects.map((p) => (
-                            <span
-                              key={p.id}
-                              className="inline-flex items-center gap-1 rounded-md bg-[rgba(249,115,22,0.08)] px-2 py-0.5 text-[11px] font-medium text-[#C2410C] border border-[rgba(249,115,22,0.18)]"
-                            >
-                              {p.name}
-                              {u.userType === "freelancer" && (
-                                <span className="text-[9px] uppercase tracking-wider text-[#F97316] font-bold">
-                                  lead
-                                </span>
-                              )}
+                          {u.loginId && (
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-300 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-400/20">
+                              <KeyRound size={9} />
+                              {u.loginId}
                             </span>
-                          ))
-                        ) : u.userType === "super_admin" ? (
-                          <span className="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 border border-amber-200">
-                            All Workspace Projects
-                          </span>
-                        ) : (
-                          <span className="italic text-zinc-400">No project assignments</span>
-                        )}
-
-                        {u.created_at && (
-                          <>
-                            <span className="text-[#E2E8F0]">•</span>
-                            <span className="text-[11px] text-[#64748B]">
-                              Added {new Date(u.created_at).toLocaleDateString()}
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-400 truncate">
+                          {u.email && (
+                            <span className="inline-flex items-center gap-1 font-mono text-[11px] truncate">
+                              <Mail size={10} className="text-zinc-500 shrink-0" />
+                              {u.email}
                             </span>
-                          </>
-                        )}
+                          )}
+                          {u.username && (
+                            <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-zinc-400">
+                              <AtSign size={10} className="text-zinc-500 shrink-0" />
+                              {u.username}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Actions Menu */}
-                  <div className="flex items-center justify-end gap-1 shrink-0 border-t border-[#E2E8F0] sm:border-t-0 pt-2 sm:pt-0">
-                    <DropdownMenu
-                      ariaLabel={`Actions for ${u.name}`}
-                      items={[
-                        {
-                          label: "Edit details",
-                          icon: <Edit3 size={14} />,
-                          onClick: () => {
-                            setEditingUser(u);
-                            setEditName(u.name);
-                            setEditRole(u.userType === "team_user" ? "team_user" : u.role || "freelancer");
-                            setEditUsername(u.username || u.email?.split("@")[0] || "");
-                            setEditEmail(u.email || (u.username?.includes("@") ? u.username : ""));
-                            setEditPassword(generateRandomPassword());
-                            setEditProjectIds(u.projects.map((p) => p.id));
-                            setEditStatus(u.status || "active");
-                            setEditError("");
-                          },
+                    {/* Role */}
+                    <div className="flex items-center gap-2 md:gap-0 pl-12 md:pl-0">
+                      {renderRoleBadge(u)}
+                      <span className="md:hidden inline-flex items-center gap-1.5 text-[11px] font-medium">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            u.status === "active" ? "bg-emerald-400" : "bg-zinc-500"
+                          }`}
+                        />
+                        <span className={u.status === "active" ? "text-emerald-300" : "text-zinc-400"}>
+                          {u.status === "disabled" ? "Disabled" : "Active"}
+                        </span>
+                      </span>
+                    </div>
+
+                    {/* Projects */}
+                    <div className="flex flex-wrap items-center gap-1.5 pl-12 md:pl-0">
+                      {userProjects.length > 0 ? (
+                        userProjects.map((p) => (
+                          <span
+                            key={p.id}
+                            className="inline-flex items-center gap-1 rounded-md bg-[#F97316]/10 px-2 py-0.5 text-[11px] font-medium text-[#FDBA74] border border-[#F97316]/20"
+                          >
+                            <FolderKanban size={10} className="text-[#F97316] shrink-0" />
+                            <span className="truncate max-w-[140px]">{p.name}</span>
+                          </span>
+                        ))
+                      ) : u.userType === "super_admin" ? (
+                        <span className="inline-flex items-center rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300 border border-amber-400/20">
+                          All Projects
+                        </span>
+                      ) : (
+                        <span className="text-xs text-zinc-500">—</span>
+                      )}
+                    </div>
+
+                    {/* Status (Desktop) */}
+                    <div className="hidden md:flex items-center">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
+                          u.status === "active"
+                            ? "bg-emerald-500/10 text-emerald-300 border-emerald-400/20"
+                            : "bg-zinc-500/10 text-zinc-400 border-zinc-500/20"
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            u.status === "active" ? "bg-emerald-400" : "bg-zinc-500"
+                          }`}
+                        />
+                        {u.status === "disabled" ? "Disabled" : "Active"}
+                      </span>
+                    </div>
+
+                    {/* Added Date (Desktop) */}
+                    <div className="hidden md:block text-xs text-zinc-400 tabular-nums">
+                      {u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}
+                    </div>
+
+                    {/* Actions Menu */}
+                    <div className="flex items-center justify-end shrink-0 absolute right-4 top-3.5 md:static md:right-auto md:top-auto">
+                      <DropdownMenu
+                        ariaLabel={`Actions for ${u.name}`}
+                        items={[
+                          {
+                            label: "Edit details",
+                            icon: <Edit3 size={14} />,
+                            onClick: () => {
+                              setEditingUser(u);
+                              setEditName(u.name);
+                              setEditRole(u.userType === "team_user" ? "team_user" : u.role || "freelancer");
+                              setEditUsername(u.username || u.email?.split("@")[0] || "");
+                              setEditEmail(u.email || (u.username?.includes("@") ? u.username : ""));
+                              setEditPassword(generateRandomPassword());
+                              setEditProjectIds(u.projects.map((p) => p.id));
+                              setEditStatus(u.status || "active");
+                              setEditError("");
+                            },
                         },
                         {
                           label: u.status === "active" ? "Disable account" : "Enable account",
@@ -1045,8 +1120,11 @@ export default function UsersPage() {
                 </div>
               );
             })}
+            </div>
           </div>
         )}
+          </section>
+        </div>
       </main>
 
       {/* ============================================================== */}

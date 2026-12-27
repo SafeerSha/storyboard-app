@@ -72,6 +72,7 @@ interface TaskModalProps {
   defaultProjectId?: string;
   defaultStoryId?: string;
   defaultStatus?: TaskStatus;
+  defaultAssignees?: TaskAssigneeOption[];
   projects?: ProjectOption[];
 }
 
@@ -84,6 +85,7 @@ export function TaskModal({
   defaultProjectId,
   defaultStoryId,
   defaultStatus = "todo",
+  defaultAssignees,
   projects = [],
 }: TaskModalProps) {
   const isEditing = Boolean(task?.id);
@@ -160,11 +162,11 @@ export function TaskModal({
       setPriority("medium");
       setCategory(null);
       setDueDate("");
-      setSelectedAssignees([]);
+      setSelectedAssignees(defaultAssignees ?? []);
       setBreakdownTasks([]);
       setAiPrompt("");
     }
-  }, [task, defaultProjectId, defaultStoryId, defaultStatus, isOpen]);
+  }, [task, defaultProjectId, defaultStoryId, defaultStatus, defaultAssignees, isOpen]);
 
   // Fetch assignees and stories when projectId changes
   useEffect(() => {
@@ -561,278 +563,6 @@ export function TaskModal({
     >
       <div className="space-y-3">
         {/* ========================================================= */}
-        {/* 🌟 AI TASK ASSISTANT (Collapsed by default)                */}
-        {/* ========================================================= */}
-        <div className="rounded-2xl border border-[#F97316]/30 bg-gradient-to-br from-[#C2410C]/[0.08] via-amber-500/[0.04] to-purple-500/[0.03] p-3 shadow-xs relative overflow-hidden transition-all">
-          <div className={`flex items-center justify-between gap-2 ${showAiPanel ? "mb-2.5" : ""}`}>
-            <div className="flex items-center gap-2.5">
-              <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-[#C2410C] to-[#F97316] flex items-center justify-center text-white shadow-xs">
-                {aiLoading ? (
-                  <Loader2 size={15} className="animate-spin" />
-                ) : (
-                  <Sparkles size={15} className="animate-pulse" />
-                )}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="text-xs font-bold text-[#0F172A]">AI Task Auto-Fill</h4>
-                  <span className="text-[10px] font-semibold bg-[#F97316]/20 text-[#C2410C] px-1.5 py-0.5 rounded-full border border-[#F97316]/30">
-                    Gemini AI
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#716B7E]">
-                  Save manual work: auto-generates title, checklist, priority, due date & assignees.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowAiPanel(!showAiPanel)}
-              className="text-[#64748B] hover:text-[#0F172A] p-1 rounded-lg hover:bg-black/5 transition"
-              title={showAiPanel ? "Hide AI Panel" : "Show AI Panel"}
-            >
-              {showAiPanel ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </button>
-          </div>
-
-          {showAiPanel && (
-            <div className="space-y-3 pt-1">
-              {/* If Story Linked: 1-Click Story Auto-Fill Banner */}
-              {storyId && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 bg-white/90 border border-[#F97316]/20 rounded-xl p-2.5 text-xs shadow-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-[#F97316]/15 text-[#C2410C]">
-                      ✨
-                    </span>
-                    <span className="text-[#0F172A] font-medium truncate">
-                      Story:{" "}
-                      <strong className="text-[#C2410C]">
-                        {selectedStory?.title || "Linked Story"}
-                      </strong>
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center sm:gap-1.5 shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="primary"
-                      onClick={() => handleAiGenerateSingle()}
-                      isLoading={aiLoading && aiMode === "single"}
-                      className="h-8 px-2.5 text-xs bg-gradient-to-r from-[#C2410C] to-[#F97316] hover:from-[#6b5327] hover:to-[#a07f3f] text-white shadow-xs rounded-lg font-medium justify-center"
-                    >
-                      <Sparkles size={12} className="mr-1 shrink-0" />
-                      <span className="truncate">Auto-Fill</span>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleAiBreakdown()}
-                      isLoading={aiLoading && aiMode === "breakdown"}
-                      className="h-8 px-2.5 text-xs text-[#C2410C] border-[#F97316]/30 hover:bg-[#C2410C]/10 rounded-lg font-medium justify-center"
-                    >
-                      <Layers size={12} className="mr-1 shrink-0" />
-                      <span className="truncate">Subtasks</span>
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {/* Natural Language Prompt Bar */}
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1">
-                  <Bot size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
-                  <input
-                    type="text"
-                    value={aiPrompt}
-                    onChange={(e) => setAiPrompt(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAiGenerateSingle();
-                      }
-                    }}
-                    placeholder={
-                      storyId
-                        ? "Optional: specific instruction (e.g. 'Build UI component only')..."
-                        : "Describe what needs to be done (e.g. 'Create login page with validation by Friday')..."
-                    }
-                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[rgba(15,23,42,0.15)] bg-white/95 text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#F97316] focus:border-[#F97316]"
-                    disabled={aiLoading}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  onClick={() => handleAiGenerateSingle()}
-                  isLoading={aiLoading && aiMode === "single"}
-                  className="h-8 px-3 text-xs bg-[#C2410C] hover:bg-[#6b5327] text-white shadow-xs shrink-0 rounded-xl font-medium"
-                >
-                  <Wand2 size={12} className="mr-1" />
-                  Auto-Fill
-                </Button>
-              </div>
-
-              {/* Quick Preset Pills */}
-              <div className="flex flex-wrap items-center gap-1 text-[11px] text-[#716B7E]">
-                <span className="text-[10px] uppercase font-bold text-[#64748B] mr-1">Presets:</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCategory("frontend");
-                    handleAiGenerateSingle("Frontend UI components, styling, and user interactions");
-                  }}
-                  className="px-2 py-0.5 rounded-lg bg-white border border-[rgba(15,23,42,0.12)] text-[#0F172A] hover:border-[#F97316] hover:text-[#C2410C] transition-colors"
-                >
-                  🎨 Frontend UI
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCategory("backend");
-                    handleAiGenerateSingle("Backend API route, database query, and validation");
-                  }}
-                  className="px-2 py-0.5 rounded-lg bg-white border border-[rgba(15,23,42,0.12)] text-[#0F172A] hover:border-[#F97316] hover:text-[#C2410C] transition-colors"
-                >
-                  ⚡ Backend API
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCategory("test");
-                    handleAiGenerateSingle("QA test plan, edge case verification, and bug fixing");
-                  }}
-                  className="px-2 py-0.5 rounded-lg bg-white border border-[rgba(15,23,42,0.12)] text-[#0F172A] hover:border-[#F97316] hover:text-[#C2410C] transition-colors"
-                >
-                  🧪 QA & Tests
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCategory("fullstack");
-                    handleAiGenerateSingle("End-to-end full stack capability implementation");
-                  }}
-                  className="px-2 py-0.5 rounded-lg bg-white border border-[rgba(15,23,42,0.12)] text-[#0F172A] hover:border-[#F97316] hover:text-[#C2410C] transition-colors"
-                >
-                  🌐 Full Stack
-                </button>
-              </div>
-
-              {/* ========================================================= */}
-              {/* ⚡ MULTI-TASK BREAKDOWN RESULTS (Batch Insert)            */}
-              {/* ========================================================= */}
-              {breakdownTasks.length > 0 && (
-                <div className="mt-3 pt-3 border-t border-[rgba(15,23,42,0.12)] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
-                      <Layers size={14} className="text-[#C2410C]" />
-                      Story Breakdown ({breakdownTasks.filter((t) => t.selected).length}/
-                      {breakdownTasks.length} selected)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setBreakdownTasks([])}
-                      className="text-[11px] text-[#64748B] hover:text-[#0F172A]"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-
-                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                    {breakdownTasks.map((sub, idx) => {
-                      const subCatBadge = getTaskCategoryBadge(sub.category);
-                      return (
-                        <div
-                          key={idx}
-                          onClick={() => toggleSubtaskSelected(idx)}
-                          className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
-                            sub.selected
-                              ? "bg-white border-[#F97316]/40 shadow-xs"
-                              : "bg-white/50 border-gray-200 opacity-60"
-                          }`}
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <button
-                              type="button"
-                              className="mt-0.5 text-[#C2410C] hover:text-[#6b5327]"
-                            >
-                              {sub.selected ? (
-                                <CheckSquare size={16} className="text-[#C2410C]" />
-                              ) : (
-                                <Square size={16} className="text-gray-400" />
-                              )}
-                            </button>
-
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-semibold text-[#0F172A] truncate">
-                                  {sub.title}
-                                </span>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  {subCatBadge && (
-                                    <span
-                                      className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${subCatBadge.bg} ${subCatBadge.text} ${subCatBadge.border}`}
-                                    >
-                                      {subCatBadge.label}
-                                    </span>
-                                  )}
-                                  <span
-                                    className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                                      sub.priority === "urgent"
-                                        ? "bg-rose-100 text-rose-700"
-                                        : sub.priority === "high"
-                                        ? "bg-amber-100 text-amber-700"
-                                        : "bg-slate-100 text-slate-700"
-                                    }`}
-                                  >
-                                    {sub.priority}
-                                  </span>
-                                  {sub.due_date && (
-                                    <span className="text-[10px] text-[#716B7E] flex items-center gap-0.5">
-                                      <Clock size={10} />
-                                      {sub.due_date}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-
-                              {sub.assignee && (
-                                <div className="mt-1 flex items-center gap-1 text-[11px] text-[#C2410C]">
-                                  <User size={10} />
-                                  <span>Suggested: {sub.assignee.name}</span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 pt-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="primary"
-                      onClick={handleCreateBatchTasks}
-                      isLoading={batchSubmitting}
-                      className="h-8 px-3 text-xs bg-gradient-to-r from-[#C2410C] to-[#F97316] text-white shadow-xs rounded-xl"
-                    >
-                      <Check size={13} className="mr-1.5" />
-                      Create All {breakdownTasks.filter((t) => t.selected).length} Tasks
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* ========================================================= */}
         {/* MANUAL FORM (Pre-filled / editable by the user)           */}
         {/* ========================================================= */}
         <form onSubmit={handleSubmit} className="space-y-3">
@@ -874,80 +604,6 @@ export function TaskModal({
             </div>
           </div>
 
-          {/* ========================================================= */}
-          {/* OPTIONAL DOMAIN / CATEGORY SELECTOR                      */}
-          {/* ========================================================= */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
-                Engineering Domain / Category <span className="text-[11px] text-[#64748B] font-normal lowercase">(optional)</span>
-              </label>
-              {category && (
-                <button
-                  type="button"
-                  onClick={() => setCategory(null)}
-                  className="text-[11px] text-[#C2410C] hover:underline"
-                >
-                  Clear Domain
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                type="button"
-                onClick={() => setCategory(category === "frontend" ? null : "frontend")}
-                className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 min-h-[34px] rounded-xl text-xs font-semibold border transition-all ${
-                  category === "frontend"
-                    ? "bg-sky-500 text-white border-sky-600 shadow-xs"
-                    : "bg-white text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:border-sky-400 hover:bg-sky-50/50"
-                }`}
-              >
-                <Monitor size={14} className={category === "frontend" ? "text-white" : "text-sky-500"} />
-                Frontend
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCategory(category === "backend" ? null : "backend")}
-                className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 min-h-[34px] rounded-xl text-xs font-semibold border transition-all ${
-                  category === "backend"
-                    ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
-                    : "bg-white text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:border-emerald-400 hover:bg-emerald-50/50"
-                }`}
-              >
-                <Server size={14} className={category === "backend" ? "text-white" : "text-emerald-600"} />
-                Backend
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCategory(category === "fullstack" ? null : "fullstack")}
-                className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 min-h-[34px] rounded-xl text-xs font-semibold border transition-all ${
-                  category === "fullstack"
-                    ? "bg-purple-600 text-white border-purple-700 shadow-xs"
-                    : "bg-white text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:border-purple-400 hover:bg-purple-50/50"
-                }`}
-              >
-                <Layers size={14} className={category === "fullstack" ? "text-white" : "text-purple-600"} />
-                Full Stack
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCategory(category === "test" ? null : "test")}
-                className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 min-h-[34px] rounded-xl text-xs font-semibold border transition-all ${
-                  category === "test"
-                    ? "bg-amber-600 text-white border-amber-700 shadow-xs"
-                    : "bg-white text-[#0F172A] border-[rgba(15,23,42,0.12)] hover:border-amber-400 hover:bg-amber-50/50"
-                }`}
-              >
-                <FlaskConical size={14} className={category === "test" ? "text-white" : "text-amber-600"} />
-                Test / QA
-              </button>
-            </div>
-          </div>
-
           {/* Merged Row: Project + Linked Story */}
           <div className={`grid grid-cols-1 ${projects.length > 1 && !defaultProjectId ? "sm:grid-cols-2" : ""} gap-3`}>
             {projects.length > 1 && !defaultProjectId && (
@@ -975,47 +631,65 @@ export function TaskModal({
               </div>
             )}
 
-            {/* Story Link Selector */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
-                  Linked Story (Optional)
-                </label>
-                {storyId && (
-                  <button
-                    type="button"
-                    onClick={() => setStoryId("")}
-                    className="text-[11px] text-[#C2410C] hover:underline"
-                  >
-                    Clear
-                  </button>
-                )}
+            {/* Story Link Selector (compact chip when pre-linked from a story card) */}
+            {defaultStoryId && storyId === defaultStoryId && !isEditing ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#0E0C0A] px-3 py-2 text-xs">
+                <span className="truncate text-zinc-400">
+                  Story:{" "}
+                  <strong className="text-zinc-200">
+                    {selectedStory?.title || "Linked story"}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStoryId("")}
+                  className="shrink-0 text-[11px] font-medium text-[#FB923C] hover:underline cursor-pointer"
+                >
+                  Unlink
+                </button>
               </div>
-              <SearchableSelect
-                value={storyId}
-                onChange={setStoryId}
-                searchable
-                ariaLabel="Select linked story"
-                placeholder="No Story (Standalone)"
-                searchPlaceholder={loadingStories ? "Loading stories..." : "Search stories..."}
-                menuWidthClass="w-full min-w-[240px]"
-                className="w-full"
-                triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#080706] px-3.5 text-sm text-zinc-100 transition hover:border-[#F97316]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/20 cursor-pointer"
-                options={[
-                  { value: "", label: "No Story (Standalone)" },
-                  ...storyOptions.map((s) => ({ value: s.id, label: s.title })),
-                ]}
-              />
-            </div>
+            ) : (
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
+                    Linked Story (Optional)
+                  </label>
+                  {storyId && (
+                    <button
+                      type="button"
+                      onClick={() => setStoryId("")}
+                      className="text-[11px] text-[#C2410C] hover:underline"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <SearchableSelect
+                  value={storyId}
+                  onChange={setStoryId}
+                  searchable
+                  ariaLabel="Select linked story"
+                  placeholder="No Story (Standalone)"
+                  searchPlaceholder={loadingStories ? "Loading stories..." : "Search stories..."}
+                  menuWidthClass="w-full min-w-[240px]"
+                  className="w-full"
+                  triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#080706] px-3.5 text-sm text-zinc-100 transition hover:border-[#F97316]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/20 cursor-pointer"
+                  options={[
+                    { value: "", label: "No Story (Standalone)" },
+                    ...storyOptions.map((s) => ({ value: s.id, label: s.title })),
+                  ]}
+                />
+              </div>
+            )}
           </div>
 
           {/* ========================================================= */}
-          {/* 👥 MULTI-SELECT ASSIGNEES (Connected Members & Clients)  */}
+          {/* 👥 ASSIGNEES                                              */}
           {/* ========================================================= */}
           <div className="relative" ref={assigneeDropdownRef}>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
-                Assign To (Multi-Select Members & Clients)
+                Assign To
               </label>
               <div className="flex items-center gap-2">
                 {selectedAssignees.length > 0 && (
@@ -1176,31 +850,31 @@ export function TaskModal({
             )}
           </div>
 
-          {/* Status, Priority & Due Date in 3 columns */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Status */}
-            <div>
-              <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
-                Status
-              </label>
-              <SearchableSelect
-                value={status}
-                onChange={(val) => setStatus(val as TaskStatus)}
-                searchable
-                ariaLabel="Select task status"
-                searchPlaceholder="Search status..."
-                menuWidthClass="w-full min-w-[180px]"
-                className="w-full"
-                triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#080706] px-3.5 text-sm text-zinc-100 transition hover:border-[#F97316]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/20 cursor-pointer"
-                options={[
-                  { value: "todo", label: "To Do" },
-                  { value: "in_progress", label: "In Progress" },
-                  { value: "blocked", label: "Blocked" },
-                  { value: "in_review", label: "In Review" },
-                  { value: "done", label: "Completed" },
-                ]}
-              />
-            </div>
+          {/* Status, Priority & Due Date (edit mode only; defaults apply on create) */}
+          {isEditing && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
+                  Status
+                </label>
+                <SearchableSelect
+                  value={status}
+                  onChange={(val) => setStatus(val as TaskStatus)}
+                  searchable
+                  ariaLabel="Select task status"
+                  searchPlaceholder="Search status..."
+                  menuWidthClass="w-full min-w-[180px]"
+                  className="w-full"
+                  triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#080706] px-3.5 text-sm text-zinc-100 transition hover:border-[#F97316]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/20 cursor-pointer"
+                  options={[
+                    { value: "todo", label: "To Do" },
+                    { value: "in_progress", label: "In Progress" },
+                    { value: "blocked", label: "Blocked" },
+                    { value: "in_review", label: "In Review" },
+                    { value: "done", label: "Completed" },
+                  ]}
+                />
+              </div>
 
             {/* Priority */}
             <div>
@@ -1242,6 +916,7 @@ export function TaskModal({
               />
             </div>
           </div>
+          )}
 
           {/* Description */}
           <div>

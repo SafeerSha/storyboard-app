@@ -43,6 +43,32 @@ type ProjectOption = {
   name: string;
 };
 
+const CLIENT_AVATAR_TONES = [
+  "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+  "bg-[#F97316]/18 text-[#FB923C] border-[#F97316]/35",
+  "bg-sky-500/15 text-sky-300 border-sky-400/30",
+  "bg-violet-500/15 text-violet-300 border-violet-400/30",
+  "bg-amber-500/15 text-amber-300 border-amber-400/30",
+  "bg-rose-500/15 text-rose-300 border-rose-400/30",
+  "bg-cyan-500/15 text-cyan-300 border-cyan-400/30",
+];
+
+function getClientAvatarTone(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return CLIENT_AVATAR_TONES[hash % CLIENT_AVATAR_TONES.length];
+}
+
+function getClientInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return name.trim().slice(0, 2).toUpperCase() || "CL";
+}
+
 export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
@@ -52,6 +78,7 @@ export default function ClientsPage() {
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "pending" | "disabled">("all");
 
   // Create Client Modal State
   const [showCreate, setShowCreate] = useState(false);
@@ -317,16 +344,31 @@ export default function ClientsPage() {
     });
   }
 
+  const clientCounts = useMemo(() => {
+    const active = clients.filter((c) => c.status !== "disabled" && c.is_password_changed !== false).length;
+    const pending = clients.filter((c) => c.status !== "disabled" && c.is_password_changed === false).length;
+    const disabled = clients.filter((c) => c.status === "disabled").length;
+    return { all: clients.length, active, pending, disabled };
+  }, [clients]);
+
   const filteredClients = useMemo(() => {
     return clients.filter((c) => {
+      const q = searchQuery.toLowerCase();
       const matchesSearch =
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.login_id.includes(searchQuery);
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.login_id.includes(searchQuery) ||
+        (c.email ? c.email.toLowerCase().includes(q) : false);
       const matchesProject =
         projectFilter === "all" || c.project_id === projectFilter;
-      return matchesSearch && matchesProject;
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "disabled" && c.status === "disabled") ||
+        (statusFilter === "pending" && c.status !== "disabled" && c.is_password_changed === false) ||
+        (statusFilter === "active" && c.status !== "disabled" && c.is_password_changed !== false);
+      return matchesSearch && matchesProject && matchesStatus;
     });
-  }, [clients, searchQuery, projectFilter]);
+  }, [clients, searchQuery, projectFilter, statusFilter]);
 
   return (
     <div>
@@ -334,229 +376,377 @@ export default function ClientsPage() {
         eyebrow="MANAGE"
         title="Clients"
         description="Manage client access and portals for each project."
+        badge={
+          <div className="hidden lg:flex items-center gap-1.5 ml-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+              <span className="font-bold text-white">{clientCounts.all}</span>
+              <span className="text-zinc-400">Clients</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 tabular-nums">
+              <span className="font-bold">{clientCounts.active}</span>
+              <span className="text-emerald-300/80">Active</span>
+            </span>
+            {clientCounts.pending > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-300 tabular-nums">
+                <span className="font-bold">{clientCounts.pending}</span>
+                <span className="text-amber-300/80">Pending</span>
+              </span>
+            )}
+          </div>
+        }
         actions={
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<Plus size={15} />}
-            onClick={() => {
-              setName("");
-              setEmail("");
-              setLoginId(generateRandomPin());
-              setPassword(generateRandomPassword());
-              setCreateError("");
-              setShowCreate(true);
-            }}
-          >
-            Add client
-          </Button>
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, email, or PIN..."
+                aria-label="Search clients"
+                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706]/90 pl-9 pr-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:outline-none"
+              />
+            </div>
+            <Button
+              variant="primary"
+              size="md"
+              leftIcon={<Plus size={15} />}
+              onClick={() => {
+                setName("");
+                setEmail("");
+                setLoginId(generateRandomPin());
+                setPassword(generateRandomPassword());
+                setCreateError("");
+                setShowCreate(true);
+              }}
+            >
+              Add client
+            </Button>
+          </div>
         }
       />
 
-      <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6">
-        {/* Search & Project Filter Bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search
-              size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search clients by name or PIN..."
-              className="h-9 w-full rounded-xl border border-[#E2E8F0] bg-white/90 pl-9 pr-3.5 text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] outline-none transition focus:bg-white focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] shadow-xs"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <select
-              value={projectFilter}
-              onChange={(e) => setProjectFilter(e.target.value)}
-              className="h-9 rounded-xl border border-[#E2E8F0] bg-white/90 px-3 text-xs sm:text-sm font-medium text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer shadow-xs"
-            >
-              <option value="all">All Projects</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-4 text-xs sm:text-sm text-[#E11D48]">
-            {error}
-          </div>
-        )}
-
-        {/* Clients Table / Cards */}
-        {loading ? (
-          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 shadow-card p-4 space-y-3">
-            <TableRowSkeleton cols={4} />
-            <TableRowSkeleton cols={4} />
-            <TableRowSkeleton cols={4} />
-          </div>
-        ) : filteredClients.length === 0 ? (
-          clients.length === 0 ? (
-            <EmptyState
-              icon={Users}
-              title="No clients yet"
-              description="Add your first client to give them a project-scoped portal to review and approve requirements."
-              action={
-                <Button
-                  variant="primary"
-                  leftIcon={<Plus size={15} />}
-                  onClick={() => setShowCreate(true)}
+      <main className="mx-auto max-w-[1720px] px-4 py-5 pb-28 sm:px-6 lg:px-8">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+          {/* Left Sticky Filter Sidebar */}
+          <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:sticky lg:top-20">
+            <div>
+              <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Status
+              </div>
+              <div className="flex flex-row flex-wrap lg:flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("all")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    statusFilter === "all"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
                 >
-                  Add client
-                </Button>
-              }
-            />
-          ) : (
-            <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8F9FB]/60 p-8 text-center">
-              <p className="text-sm font-medium text-[#0F172A]">No clients match your filter</p>
-              <p className="mt-1 text-xs text-[#64748B]">Try searching with a different term.</p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={() => {
-                  setSearchQuery("");
-                  setProjectFilter("all");
-                }}
-              >
-                Reset filters
-              </Button>
+                  <span className="inline-flex items-center gap-2">
+                    <Users size={13} />
+                    All Clients
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${
+                      statusFilter === "all" ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                    }`}
+                  >
+                    {clientCounts.all}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("active")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    statusFilter === "active"
+                      ? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/35"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100 border border-transparent"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                    Active
+                  </span>
+                  <span className="rounded-full bg-[#1A1614] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                    {clientCounts.active}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("pending")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    statusFilter === "pending"
+                      ? "bg-amber-500/20 text-amber-200 border border-amber-400/35"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100 border border-transparent"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-amber-400" />
+                    Pending Setup
+                  </span>
+                  <span className="rounded-full bg-[#1A1614] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                    {clientCounts.pending}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("disabled")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    statusFilter === "disabled"
+                      ? "bg-zinc-500/20 text-zinc-200 border border-zinc-400/30"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100 border border-transparent"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-zinc-500" />
+                    Disabled
+                  </span>
+                  <span className="rounded-full bg-[#1A1614] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                    {clientCounts.disabled}
+                  </span>
+                </button>
+              </div>
             </div>
-          )
-        ) : (
-          <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8F9FB]/88 shadow-card backdrop-blur-xl divide-y divide-[#E2E8F0]">
-            {filteredClients.map((client) => {
-              const initials = client.name ? client.name.slice(0, 2).toUpperCase() : "CL";
-              const projectName = client.projects?.name || "Assigned Project";
-              const isCopied = copiedLoginId === client.login_id;
 
-              return (
-                <div
-                  key={client.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 hover:bg-white/60 transition first:rounded-t-2xl last:rounded-b-2xl"
+            <div className="border-t border-[#26211D] pt-4">
+              <label
+                htmlFor="clients-project-filter"
+                className="block px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+              >
+                Project
+              </label>
+              <select
+                id="clients-project-filter"
+                value={projectFilter}
+                onChange={(e) => setProjectFilter(e.target.value)}
+                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs font-medium text-zinc-200 outline-none transition focus:border-[#F97316] cursor-pointer"
+              >
+                <option value="all">All Projects</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {(searchQuery.trim() || projectFilter !== "all" || statusFilter !== "all") && (
+              <div className="border-t border-[#26211D] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setProjectFilter("all");
+                    setStatusFilter("all");
+                  }}
+                  className="w-full rounded-xl border border-[#26211D] bg-[#1A1614] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-[#3A322B] hover:text-white transition cursor-pointer"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[rgba(249,115,22,0.10)] border border-[rgba(249,115,22,0.15)] text-xs font-semibold text-[#C2410C]">
-                      {initials}
-                    </div>
+                  Reset filters
+                </button>
+              </div>
+            )}
+          </aside>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[#0F172A] truncate">
-                          {client.name}
-                        </span>
-                        {client.status === "disabled" ? (
-                          <Badge variant="neutral" size="sm" showIcon={false}>
-                            Disabled
-                          </Badge>
-                        ) : client.is_password_changed === false ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F8E4D7]/60 text-[#D97706] border border-[#F8E4D7]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#D97706] animate-pulse"></span>
-                            Password setup pending
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#E3F4ED] text-[#059669] border border-[#C5E8DB]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#059669]"></span>
-                            Active
-                          </span>
-                        )}
-                      </div>
+          {/* Right Main Clients List */}
+          <section className="flex-1 min-w-0 space-y-3">
+            {error && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs sm:text-sm text-rose-300">
+                {error}
+              </div>
+            )}
 
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#334155]">
-                        <span className="flex items-center gap-1 font-medium text-[#4D4959]">
-                          <FolderKanban size={12} className="text-[#64748B]" />
-                          {projectName}
-                        </span>
-                        {client.email && (
-                          <>
-                            <span className="text-[#E2E8F0]">•</span>
-                            <span className="flex items-center gap-1 text-[#4D4959]">
-                              <Mail size={12} className="text-[#C2410C]" />
-                              <a href={`mailto:${client.email}`} className="hover:text-[#C2410C] hover:underline">
-                                {client.email}
+            {loading ? (
+              <div className="rounded-2xl border border-[#26211D] bg-[#12100E] p-4 space-y-3">
+                <TableRowSkeleton cols={4} />
+                <TableRowSkeleton cols={4} />
+                <TableRowSkeleton cols={4} />
+              </div>
+            ) : filteredClients.length === 0 ? (
+              clients.length === 0 ? (
+                <EmptyState
+                  icon={Users}
+                  title="No clients yet"
+                  description="Add your first client to give them a project-scoped portal to review and approve requirements."
+                  action={
+                    <Button
+                      variant="primary"
+                      leftIcon={<Plus size={15} />}
+                      onClick={() => setShowCreate(true)}
+                    >
+                      Add client
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="rounded-2xl border border-dashed border-[#26211D] bg-[#12100E]/60 p-10 text-center">
+                  <p className="text-sm font-medium text-zinc-100">No clients match your filter</p>
+                  <p className="mt-1 text-xs text-zinc-400">Try searching with a different term or resetting filters.</p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-4"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setProjectFilter("all");
+                      setStatusFilter("all");
+                    }}
+                  >
+                    Reset filters
+                  </Button>
+                </div>
+              )
+            ) : (
+              <div className="space-y-2.5">
+                {/* Desktop Column Header */}
+                <div className="hidden md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_auto] items-center gap-4 px-5 py-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  <span>Client</span>
+                  <span>Project</span>
+                  <span>PIN</span>
+                  <span>Status</span>
+                  <span className="text-right">Actions</span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {filteredClients.map((client) => {
+                    const projectName = client.projects?.name || "Assigned Project";
+                    const isCopied = copiedLoginId === client.login_id;
+
+                    return (
+                      <div
+                        key={client.id}
+                        className="relative flex flex-col md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_auto] md:items-center gap-3 md:gap-4 rounded-2xl border border-[#26211D] bg-[#12100E] px-4 py-3.5 md:px-5 hover:border-[#3A322B] hover:bg-[#171411] transition"
+                      >
+                        {/* Client Identity */}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border text-xs font-bold ${getClientAvatarTone(
+                              client.id || client.name
+                            )}`}
+                          >
+                            {getClientInitials(client.name)}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-white truncate">
+                              {client.name}
+                            </p>
+                            {client.email && (
+                              <a
+                                href={`mailto:${client.email}`}
+                                className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-zinc-400 hover:text-[#FB923C] truncate max-w-full"
+                              >
+                                <Mail size={10} className="text-zinc-500 shrink-0" />
+                                <span className="truncate">{client.email}</span>
                               </a>
-                            </span>
-                          </>
-                        )}
-                        <span className="text-[#E2E8F0]">•</span>
-                        <span className="flex items-center gap-1">
-                          <span className="text-[#64748B]">PIN:</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Project */}
+                        <div className="flex items-center pl-12 md:pl-0">
+                          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#F97316]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#FDBA74] border border-[#F97316]/20 truncate max-w-full">
+                            <FolderKanban size={10} className="text-[#F97316] shrink-0" />
+                            <span className="truncate">{projectName}</span>
+                          </span>
+                        </div>
+
+                        {/* PIN */}
+                        <div className="flex items-center pl-12 md:pl-0">
                           <button
                             type="button"
                             onClick={() => handleCopyLoginId(client.login_id)}
-                            className="font-mono text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[#26211D] bg-[#080706] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#FB923C] hover:border-[#F97316]/40 transition cursor-pointer"
                             title="Click to copy login PIN"
                           >
-                            {client.login_id}
+                            <span>{client.login_id}</span>
                             {isCopied ? (
-                              <Check size={11} className="text-[#059669]" />
+                              <Check size={11} className="text-emerald-400" />
                             ) : (
-                              <Copy size={11} className="text-[#64748B]" />
+                              <Copy size={11} className="text-zinc-500" />
                             )}
                           </button>
-                        </span>
+                        </div>
+
+                        {/* Status */}
+                        <div className="flex items-center pl-12 md:pl-0">
+                          {client.status === "disabled" ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-zinc-500/10 text-zinc-400 border border-zinc-500/20">
+                              <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+                              Disabled
+                            </span>
+                          ) : client.is_password_changed === false ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-amber-500/10 text-amber-300 border border-amber-400/25">
+                              <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                              Setup pending
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-400/20">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                              Active
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex items-center justify-end gap-2 shrink-0 pl-12 md:pl-0">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<ExternalLink size={12} />}
+                            onClick={() => handleOpenShareModal(client)}
+                          >
+                            Portal link
+                          </Button>
+
+                          <DropdownMenu
+                            ariaLabel={`Actions for ${client.name}`}
+                            items={[
+                              {
+                                label: "Edit details",
+                                icon: <Edit3 size={14} />,
+                                onClick: () => {
+                                  setEditing(client);
+                                  setEditName(client.name);
+                                  setEditEmail(client.email || "");
+                                  setEditProjectId(client.project_id);
+                                  setEditLoginId(client.login_id);
+                                  setEditStatus(client.status || "active");
+                                  setEditError("");
+                                },
+                              },
+                              {
+                                label: "Reset password",
+                                icon: <KeyRound size={14} />,
+                                onClick: () => {
+                                  setConfirmResetClient(client);
+                                  setResetError("");
+                                },
+                              },
+                              {
+                                label: "Delete client",
+                                icon: <Trash2 size={14} />,
+                                variant: "danger",
+                                onClick: () => setDeletingClient(client),
+                              },
+                            ]}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Actions Menu */}
-                  <div className="flex items-center justify-end gap-2 shrink-0 border-t border-[#E2E8F0] sm:border-t-0 pt-2 sm:pt-0">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      leftIcon={<ExternalLink size={13} />}
-                      onClick={() => handleOpenShareModal(client)}
-                    >
-                      Portal link
-                    </Button>
-
-                    <DropdownMenu
-                      ariaLabel={`Actions for ${client.name}`}
-                      items={[
-                        {
-                          label: "Edit details",
-                          icon: <Edit3 size={14} />,
-                          onClick: () => {
-                            setEditing(client);
-                            setEditName(client.name);
-                            setEditEmail(client.email || "");
-                            setEditProjectId(client.project_id);
-                            setEditLoginId(client.login_id);
-                            setEditStatus(client.status || "active");
-                            setEditError("");
-                          },
-                        },
-                        {
-                          label: "Reset password",
-                          icon: <KeyRound size={14} />,
-                          onClick: () => {
-                            setConfirmResetClient(client);
-                            setResetError("");
-                          },
-                        },
-                        {
-                          label: "Delete client",
-                          icon: <Trash2 size={14} />,
-                          variant: "danger",
-                          onClick: () => setDeletingClient(client),
-                        },
-                      ]}
-                    />
-                  </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        )}
+              </div>
+            )}
+          </section>
+        </div>
       </main>
 
       {/* Create Client Modal */}

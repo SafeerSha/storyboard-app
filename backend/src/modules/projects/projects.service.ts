@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
@@ -366,16 +371,28 @@ export class ProjectsService {
 
   async listTeamMembers(projectId: string, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    const rows = await this.prisma.projectTeamMember.findMany({
-      where: { projectId },
-      include: {
-        teamUser: {
-          select: { id: true, name: true, username: true, email: true, role: true, status: true },
+    const [legacyRows, orgMemberRows] = await Promise.all([
+      this.prisma.projectTeamMember.findMany({
+        where: { projectId },
+        include: {
+          teamUser: {
+            select: { id: true, name: true, username: true, email: true, role: true, status: true },
+          },
         },
-      },
-    });
+      }),
+      this.prisma.projectMember.findMany({
+        where: { projectId },
+        include: {
+          user: {
+            select: { id: true, name: true, reqlyId: true, email: true, role: true, status: true },
+          },
+        },
+        orderBy: { assignedAt: 'asc' },
+      }),
+    ]);
     return {
-      teamMembers: rows.map((r) => r.teamUser),
+      teamMembers: legacyRows.map((r) => r.teamUser),
+      members: orgMemberRows.map((r) => r.user),
     };
   }
 
@@ -392,6 +409,55 @@ export class ProjectsService {
     await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
     await this.prisma.projectTeamMember.deleteMany({
       where: { projectId, teamUserId },
+    });
+    return { removed: true };
+  }
+
+  async addProjectMember(projectId: string, userId: string, actor: AuthActor) {
+    const project = await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
+    if (!project.organizationId) {
+      throw new BadRequestException(
+        'Project must belong to an organization before adding organization members.',
+      );
+    }
+
+    const membership = await this.prisma.organizationMember.findUnique({
+      where: {
+        organizationId_userId: {
+          organizationId: project.organizationId,
+          userId,
+        },
+      },
+      select: { status: true },
+    });
+
+    if (!membership || membership.status !== 'active') {
+      throw new ForbiddenException(
+        'Only active members of the project organization can be added to this project.',
+      );
+    }
+
+    return this.prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId, userId } },
+      create: { projectId, userId, assignedBy: actor.id },
+      update: {},
+      include: {
+        user: {
+          select: { id: true, name: true, reqlyId: true, email: true, role: true, status: true },
+        },
+      },
+    });
+  }
+
+  async removeProjectMember(projectId: string, userId: string, actor: AuthActor) {
+    const project = await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
+    if (project.ownerId && userId === project.ownerId) {
+      throw new BadRequestException(
+        'Project owner is always included in the project and cannot be removed.',
+      );
+    }
+    await this.prisma.projectMember.deleteMany({
+      where: { projectId, userId },
     });
     return { removed: true };
   }

@@ -119,6 +119,18 @@ export function TaskDetailDrawer({
   }, [taskId]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
     if (isOpen && taskId) {
       loadTimeLogs();
     }
@@ -396,11 +408,12 @@ export function TaskDetailDrawer({
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="fixed inset-0 z-50 bg-[#0F172A]/40 backdrop-blur-xs transition-opacity animate-in fade-in-0 duration-200"
+        className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md transition-opacity animate-in fade-in-0 duration-200"
+        style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
       />
 
       {/* Drawer Container (Side Slide-over on Desktop, Full Drawer on Mobile) */}
-      <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-250">
+      <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col bg-white shadow-2xl overscroll-contain animate-in slide-in-from-right duration-250">
         {/* Top Header */}
         <div className="flex items-center justify-between border-b border-[rgba(15,23,42,0.08)] px-4 sm:px-5 py-3.5 sm:py-4 bg-[#F8F9FB]">
           <div className="flex flex-col min-w-0 pr-3">
@@ -527,19 +540,23 @@ export function TaskDetailDrawer({
                     <Loader2 size={12} className="animate-spin text-[#F97316]" />
                   )}
                 </div>
-                <select
+                <SearchableSelect
                   value={task.assignee_id || ""}
-                  onChange={(e) => handleAssigneeChange(e.target.value)}
+                  onChange={(val) => handleAssigneeChange(val)}
                   disabled={updatingAssignee}
-                  className="w-full rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#F97316] focus:outline-none"
-                >
-                  <option value="">Unassigned</option>
-                  {assigneeOptions.map((a, idx) => (
-                    <option key={`${a.type}-${a.id}-${idx}`} value={a.id}>
-                      {a.name} ({a.type === "team_user" ? "Team" : a.type === "client" ? "Client" : "Owner"})
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Unassigned"
+                  searchPlaceholder="Search assignees..."
+                  ariaLabel="Task assignee"
+                  size="sm"
+                  fullWidth
+                  options={[
+                    { value: "", label: "Unassigned" },
+                    ...assigneeOptions.map((a) => ({
+                      value: a.id,
+                      label: `${a.name} (${a.type === "team_user" ? "Team" : a.type === "client" ? "Client" : "Owner"})`,
+                    })),
+                  ]}
+                />
 
                 {task.assignees && task.assignees.length > 0 ? (
                   <div className="mt-2 flex flex-wrap gap-1.5">

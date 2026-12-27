@@ -43,6 +43,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Select } from "@/components/ui/Select";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/lib/toast";
@@ -67,6 +69,7 @@ import { ProjectNotesWorkspace } from "@/components/notes/ProjectNotesWorkspace"
 import { EpicNotesModal } from "@/components/notes/EpicNotesModal";
 import { TasksWorkspace } from "@/components/tasks/TasksWorkspace";
 import { TaskModal } from "@/components/tasks/TaskModal";
+import { TaskDetailDrawer } from "@/components/tasks/TaskDetailDrawer";
 import type { Task } from "@/lib/types/task";
 import { ProjectRemunerationTab } from "@/components/remuneration/ProjectRemunerationTab";
 import { ProjectMeetingsTab } from "@/components/meetings/ProjectMeetingsTab";
@@ -76,6 +79,7 @@ type ProjectWorkspaceProps = {
   projectName: string;
   projectDescription?: string;
   projectStatus?: string;
+  projectOwnerId?: string | null;
   initialOrganization?: { id: string; name: string; slug: string } | null;
   initialStories: Story[];
   initialEpics: Epic[];
@@ -90,6 +94,7 @@ export function ProjectWorkspace({
   projectName,
   projectDescription,
   projectStatus = "active",
+  projectOwnerId = null,
   initialOrganization = null,
   initialStories,
   initialEpics,
@@ -109,6 +114,9 @@ export function ProjectWorkspace({
   const [projectTasks, setProjectTasks] = useState<Task[]>([]);
   const [storyTaskModalOpen, setStoryTaskModalOpen] = useState(false);
   const [storyForTask, setStoryForTask] = useState<Story | null>(null);
+  const [expandedStoryTaskIds, setExpandedStoryTaskIds] = useState<Record<string, boolean>>({});
+  const [taskDetailId, setTaskDetailId] = useState<string | null>(null);
+  const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
   const [storyGitLink, setStoryGitLink] = useState<{ story: Story; field: StoryGitLinkField } | null>(null);
 
   const [generatingEpicId, setGeneratingEpicId] = useState<string | null>(null);
@@ -141,10 +149,129 @@ export function ProjectWorkspace({
   >([]);
   const [loadingOrgs, setLoadingOrgs] = useState(false);
   const [updatingOrg, setUpdatingOrg] = useState(false);
+  const [orgMembers, setOrgMembers] = useState<
+    Array<{ id: string; name: string; reqlyId?: string | null; email?: string | null; role: string }>
+  >([]);
+  const [assignedOrgMemberIds, setAssignedOrgMemberIds] = useState<string[]>([]);
+  const [assignedProjectMembers, setAssignedProjectMembers] = useState<
+    Array<{ id: string; name: string; reqlyId?: string | null; email?: string | null; role?: string | null }>
+  >([]);
+  const [loadingOrgMembers, setLoadingOrgMembers] = useState(false);
+
+  const storyAssignableMembers = useMemo(() => {
+    const out: Array<{ id: string; name: string; username?: string | null; email?: string | null; role?: string | null }> = [];
+    const seenIds = new Set<string>();
+    const seenEmails = new Set<string>();
+    const seenUsernames = new Set<string>();
+
+    const pushUnique = (m: { id: string; name: string; username?: string | null; email?: string | null; role?: string | null }) => {
+      const id = String(m.id);
+      const email = m.email?.toLowerCase().trim();
+      const username = m.username?.toLowerCase().trim();
+      if (seenIds.has(id) || (email && seenEmails.has(email)) || (username && seenUsernames.has(username))) {
+        return;
+      }
+      seenIds.add(id);
+      if (email) seenEmails.add(email);
+      if (username) seenUsernames.add(username);
+      out.push(m);
+    };
+
+    // 1. Project owner from orgMembers (always included by default)
+    if (projectOwnerId) {
+      const owner = orgMembers.find((m) => m.id === projectOwnerId);
+      if (owner) {
+        pushUnique({
+          id: owner.id,
+          name: owner.name,
+          username: owner.reqlyId || owner.email || null,
+          email: owner.email || null,
+          role: "owner",
+        });
+      }
+    }
+
+    // 2. Members explicitly added to this project (project_members)
+    for (const m of assignedProjectMembers) {
+      pushUnique({
+        id: m.id,
+        name: m.name,
+        username: m.reqlyId || m.email || null,
+        email: m.email || null,
+        role: m.role || "member",
+      });
+    }
+
+    // 3. Any orgMembers toggled on (in case local state updated before reload)
+    for (const m of orgMembers) {
+      if (assignedOrgMemberIds.includes(m.id)) {
+        pushUnique({
+          id: m.id,
+          name: m.name,
+          username: m.reqlyId || m.email || null,
+          email: m.email || null,
+          role: m.role || "member",
+        });
+      }
+    }
+
+    // 4. Legacy team_users assigned via project_team_members
+    for (const tu of projectTeamMembers) {
+      pushUnique({
+        id: tu.id,
+        name: tu.name,
+        username: tu.username || null,
+        email: null,
+        role: tu.role || "member",
+      });
+    }
+
+    return out;
+  }, [projectOwnerId, orgMembers, assignedProjectMembers, assignedOrgMemberIds, projectTeamMembers]);
 
   useEffect(() => {
     setProjectOrg(initialOrganization ?? null);
   }, [initialOrganization]);
+
+  const fetchOrgMembers = useCallback(async (orgId: string) => {
+    setLoadingOrgMembers(true);
+    try {
+      const res = await fetch(`/api/organizations/${orgId}/members`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const rawMembers = Array.isArray(data.members) ? data.members : [];
+      setOrgMembers(
+        rawMembers
+          .filter((m: any) => !m.status || m.status === "active")
+          .map((m: any) => ({
+            id: String(m.user?.id ?? m.userId ?? m.id),
+            name: String(m.user?.name || m.user?.email || "Member"),
+            reqlyId: m.user?.reqlyId ?? null,
+            email: m.user?.email ?? null,
+            role:
+              m.role === "admin"
+                ? "Partner"
+                : m.role === "owner"
+                ? "Owner"
+                : m.role === "viewer"
+                ? "Viewer"
+                : "Member",
+          }))
+      );
+    } catch {
+      // Non-blocking
+    } finally {
+      setLoadingOrgMembers(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (projectOrg?.id && viewerType === "freelancer") {
+      fetchOrgMembers(projectOrg.id);
+    } else {
+      setOrgMembers([]);
+    }
+  }, [projectOrg?.id, viewerType, fetchOrgMembers]);
 
   const handleNoteConversionComplete = useCallback(
     (result: { epic: Epic; stories: Story[]; note: ProjectNote }) => {
@@ -222,7 +349,7 @@ export function ProjectWorkspace({
   const [drawerStoryId, setDrawerStoryId] = useState<string | null>(null);
   const [mobileBarExpanded, setMobileBarExpanded] = useState(false);
 
-  // Quick Manual Story Creation Modal (Feature / Bug / Improvement under a Module)
+  // Quick Manual Story Creation Modal (Feature / Bug / Test under a Module)
   const [addStoryModalOpen, setAddStoryModalOpen] = useState(false);
   const [creatingManualStory, setCreatingManualStory] = useState(false);
   const [addStoryForm, setAddStoryForm] = useState<{
@@ -304,6 +431,45 @@ export function ProjectWorkspace({
     return map;
   }, [projectTasks]);
 
+  const tasksByStory = useMemo(() => {
+    const map: Record<string, Task[]> = {};
+    for (const t of projectTasks) {
+      if (t.story_id) {
+        if (!map[t.story_id]) map[t.story_id] = [];
+        map[t.story_id].push(t);
+      }
+    }
+    return map;
+  }, [projectTasks]);
+
+  const handleToggleTaskDone = useCallback(async (task: Task) => {
+    const nextStatus = task.status === "done" ? "todo" : "done";
+    const prevStatus = task.status;
+    setTogglingTaskId(task.id);
+    setProjectTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t))
+    );
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-skip-loader": "1" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to update task");
+      }
+      toast.success(nextStatus === "done" ? "Task marked done" : "Task reopened");
+    } catch (err) {
+      setProjectTasks((prev) =>
+        prev.map((t) => (t.id === task.id ? { ...t, status: prevStatus } : t))
+      );
+      toast.error(err instanceof Error ? err.message : "Failed to update task");
+    } finally {
+      setTogglingTaskId(null);
+    }
+  }, []);
+
   const loadFeedbackCounts = useCallback(async () => {
     try {
       const res = await fetch(`/api/projects/${projectId}/feedback-counts`);
@@ -320,6 +486,10 @@ export function ProjectWorkspace({
       if (res.ok) {
         const data = await res.json();
         if (data.teamMembers) setProjectTeamMembers(data.teamMembers);
+        if (Array.isArray(data.members)) {
+          setAssignedProjectMembers(data.members);
+          setAssignedOrgMemberIds(data.members.map((m: any) => String(m.id)));
+        }
       }
     } catch {
       // Silently catch
@@ -332,6 +502,10 @@ export function ProjectWorkspace({
       if (res.ok) {
         const data = await res.json();
         if (data.teamMembers) setProjectTeamMembers(data.teamMembers);
+        if (Array.isArray(data.members)) {
+          setAssignedProjectMembers(data.members);
+          setAssignedOrgMemberIds(data.members.map((m: any) => String(m.id)));
+        }
       }
     } catch {
       // Silently catch
@@ -399,7 +573,16 @@ export function ProjectWorkspace({
   const openTeamPopover = useCallback(async () => {
     const nextOpen = !teamPopoverOpen;
     setTeamPopoverOpen(nextOpen);
-    if (!nextOpen || allCompanyTeamUsers.length > 0 || loadingCompanyTeam) return;
+    if (!nextOpen) return;
+
+    // If project belongs to an organization, always show that organization's members
+    if (projectOrg?.id) {
+      await fetchOrgMembers(projectOrg.id);
+      return;
+    }
+
+    // Legacy fallback for standalone projects without an organization
+    if (allCompanyTeamUsers.length > 0 || loadingCompanyTeam) return;
     setLoadingCompanyTeam(true);
     try {
       const res = await fetch("/api/users");
@@ -421,7 +604,34 @@ export function ProjectWorkspace({
     } finally {
       setLoadingCompanyTeam(false);
     }
-  }, [teamPopoverOpen, allCompanyTeamUsers.length, loadingCompanyTeam]);
+  }, [teamPopoverOpen, projectOrg?.id, fetchOrgMembers, allCompanyTeamUsers.length, loadingCompanyTeam]);
+
+  const handleToggleOrgProjectMember = useCallback(
+    async (userId: string, isAssigned: boolean) => {
+      setTogglingMemberId(userId);
+      try {
+        const res = isAssigned
+          ? await fetch(
+              `/api/projects/${projectId}/members?userId=${encodeURIComponent(userId)}`,
+              { method: "DELETE" }
+            )
+          : await fetch(`/api/projects/${projectId}/members`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId }),
+            });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Failed to update project member");
+        await reloadTeamMembers();
+        toast.success(isAssigned ? "Member removed from project" : "Member added to project");
+      } catch (err: any) {
+        toast.error(err.message || "Failed to update project member");
+      } finally {
+        setTogglingMemberId(null);
+      }
+    },
+    [projectId, reloadTeamMembers]
+  );
 
   const handleToggleProjectMember = useCallback(
     async (teamUserId: string, isAssigned: boolean) => {
@@ -656,6 +866,90 @@ export function ProjectWorkspace({
     } catch (e: any) {
       toast.error(e.message || "Unable to update story status");
       throw e;
+    }
+  }
+
+  async function handleToggleStoryAssignee(story: Story, memberId: string, assign: boolean) {
+    const member = storyAssignableMembers.find((m) => m.id === memberId);
+    const prevReviewers = story.reviewers || [];
+    const prevReviewerIds =
+      story.reviewer_ids || prevReviewers.map((r) => r.team_user_id || r.id);
+
+    const matchesMember = (r: { id: string; team_user_id?: string; username?: string }) =>
+      r.team_user_id === memberId ||
+      r.id === memberId ||
+      Boolean(member?.username && r.username && r.username.toLowerCase() === member.username.toLowerCase());
+
+    const nextReviewers = assign
+      ? [
+          {
+            id: memberId,
+            team_user_id: memberId,
+            name: member?.name || "Member",
+            username: member?.username || "",
+            role: member?.role || "member",
+          },
+        ]
+      : [];
+    const nextReviewerIds = assign ? [memberId] : [];
+
+    const applyLocal = (
+      reviewers: Array<{
+        id: string;
+        team_user_id: string;
+        user_id?: string;
+        name: string;
+        username: string;
+        role?: string;
+      }>,
+      reviewer_ids: string[]
+    ) => {
+      setStories((v) =>
+        v.map((s) => (s.id === story.id ? { ...s, reviewers, reviewer_ids } : s))
+      );
+      setEditing((prev: any) =>
+        prev && prev.id === story.id ? { ...prev, reviewers, reviewer_ids } : prev
+      );
+    };
+
+    applyLocal(nextReviewers, nextReviewerIds);
+
+    try {
+      const res = assign
+        ? await fetch(`/api/stories/${story.id}/reviewers`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ teamUserId: memberId }),
+          })
+        : await fetch(
+            `/api/stories/${story.id}/reviewers?teamUserId=${encodeURIComponent(memberId)}`,
+            { method: "DELETE" }
+          );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || data.message || "Failed to update story assignee");
+      }
+      if (assign && data?.teamUser?.id) {
+        const resolved = data.teamUser;
+        const syncedReviewers = [
+          {
+            id: resolved.id,
+            team_user_id: resolved.id,
+            name: resolved.name || member?.name || "Member",
+            username: resolved.username || member?.username || "",
+            role: resolved.role || member?.role || "member",
+          },
+        ];
+        applyLocal(syncedReviewers, [resolved.id]);
+      }
+      toast.success(
+        assign
+          ? `Assigned ${member?.name || "member"} to story`
+          : `Removed ${member?.name || "member"} from story`
+      );
+    } catch (e: any) {
+      applyLocal(prevReviewers, prevReviewerIds);
+      toast.error(e.message || "Unable to update story assignee");
     }
   }
 
@@ -1135,11 +1429,24 @@ export function ProjectWorkspace({
                   className="h-9 sm:h-10 px-3 text-xs sm:text-sm justify-center whitespace-nowrap shadow-2xs"
                   leftIcon={<Users size={13} className="shrink-0" />}
                   onClick={openTeamPopover}
-                  title="Assign or remove team members"
+                  title={
+                    projectOrg
+                      ? `Members in ${projectOrg.name}`
+                      : "Assign or remove team members"
+                  }
                 >
                   <span>Team</span>
-                  <span className="ml-1 rounded-full bg-[rgba(249,115,22,0.16)] px-1.5 py-0.5 text-[10px] font-bold text-[#C2410C]">
-                    {projectTeamMembers.length}
+                  <span className="ml-1 rounded-full bg-[rgba(249,115,22,0.16)] px-1.5 py-0.5 text-[10px] font-bold text-[#FB923C] tabular-nums">
+                    {projectOrg
+                      ? new Set([
+                          ...assignedOrgMemberIds,
+                          ...(orgMembers
+                            .filter((m) =>
+                              projectOwnerId ? m.id === projectOwnerId : m.role === "Owner"
+                            )
+                            .map((m) => m.id)),
+                        ]).size
+                      : projectTeamMembers.length}
                   </span>
                 </Button>
 
@@ -1149,69 +1456,158 @@ export function ProjectWorkspace({
                       className="fixed inset-0 z-30"
                       onClick={() => setTeamPopoverOpen(false)}
                     />
-                    <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[rgba(15,23,42,0.12)] bg-white p-3 shadow-xl z-40">
-                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[rgba(15,23,42,0.08)]">
-                        <div>
-                          <div className="text-xs font-bold text-[#0F172A]">Project Team</div>
-                          <div className="text-[11px] text-[#64748B]">
-                            Toggle members to assign/unassign
+                    <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#26211D] bg-[#141210] p-3 shadow-2xl z-40">
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#26211D]">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white truncate">
+                            {projectOrg ? projectOrg.name : "Project Team"}
+                          </div>
+                          <div className="text-[11px] text-[#A8A29E]">
+                            Toggle members to add/remove from project
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => setTeamPopoverOpen(false)}
-                          className="p-1 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100 cursor-pointer"
+                          className="p-1 rounded-lg text-[#A8A29E] hover:text-white hover:bg-[#1F1B18] cursor-pointer"
                           aria-label="Close team popover"
                         >
                           <X size={14} />
                         </button>
                       </div>
 
-                      <div className="max-h-64 overflow-y-auto space-y-1">
-                        {loadingCompanyTeam ? (
-                          <div className="py-4 text-center text-xs text-[#64748B]">
-                            Loading team members...
+                      {projectOrg ? (
+                        <>
+                          <div className="max-h-64 overflow-y-auto space-y-1">
+                            {loadingOrgMembers ? (
+                              <div className="py-4 text-center text-xs text-[#A8A29E]">
+                                Loading organization members...
+                              </div>
+                            ) : orgMembers.length === 0 ? (
+                              <div className="py-3 text-center text-xs text-[#A8A29E]">
+                                No members in this organization yet.
+                              </div>
+                            ) : (
+                              orgMembers.map((member) => {
+                                const isOwner = projectOwnerId
+                                  ? member.id === projectOwnerId
+                                  : member.role === "Owner";
+                                const isAssigned =
+                                  isOwner || assignedOrgMemberIds.includes(member.id);
+                                const isBusy = togglingMemberId === member.id;
+                                return (
+                                  <button
+                                    key={member.id}
+                                    type="button"
+                                    disabled={isBusy || isOwner}
+                                    onClick={() => {
+                                      if (isOwner) return;
+                                      handleToggleOrgProjectMember(member.id, isAssigned);
+                                    }}
+                                    title={
+                                      isOwner
+                                        ? "Project owner is always included"
+                                        : isAssigned
+                                        ? "Click to remove from project"
+                                        : "Click to add to project"
+                                    }
+                                    className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
+                                      isOwner
+                                        ? "bg-[rgba(249,115,22,0.12)] text-white font-semibold cursor-default"
+                                        : isAssigned
+                                        ? "bg-[rgba(249,115,22,0.16)] text-white font-semibold cursor-pointer disabled:opacity-60"
+                                        : "hover:bg-[#1F1B18] text-zinc-200 cursor-pointer disabled:opacity-60"
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="truncate flex items-center gap-1.5">
+                                        <span className="truncate">{member.name}</span>
+                                        {isOwner && (
+                                          <span className="shrink-0 rounded bg-[#F97316]/20 px-1.5 py-0.2 text-[9px] font-semibold uppercase text-[#FB923C]">
+                                            Owner
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-[10px] text-zinc-400 truncate">
+                                        {member.reqlyId
+                                          ? `@${member.reqlyId}`
+                                          : member.email || "member"}{" "}
+                                        &bull; {member.role}
+                                      </div>
+                                    </div>
+                                    <span
+                                      className={`h-5 w-5 rounded-md flex items-center justify-center shrink-0 border ${
+                                        isAssigned
+                                          ? isOwner
+                                            ? "bg-[#F97316]/75 border-[#F97316]/75 text-white"
+                                            : "bg-[#F97316] border-[#F97316] text-white"
+                                          : "border-[#3A322B] bg-[#0E0C0A]"
+                                      }`}
+                                    >
+                                      {isAssigned && <Check size={12} />}
+                                    </span>
+                                  </button>
+                                );
+                              })
+                            )}
                           </div>
-                        ) : allCompanyTeamUsers.length === 0 ? (
-                          <div className="py-3 text-center text-xs text-[#64748B]">
-                            No active team members found. Add them in Users first.
+                          <div className="pt-2 mt-2 border-t border-[#26211D]">
+                            <Link
+                              href="/organizations"
+                              onClick={() => setTeamPopoverOpen(false)}
+                              className="block w-full rounded-xl bg-[#1A1614] border border-[#26211D] px-2.5 py-1.5 text-center text-xs font-medium text-[#FB923C] hover:border-[#F97316]/40 hover:text-[#FDBA74] transition"
+                            >
+                              Manage organization members
+                            </Link>
                           </div>
-                        ) : (
-                          allCompanyTeamUsers.map((tu) => {
-                            const isAssigned = projectTeamMembers.some((m) => m.id === tu.id);
-                            const isBusy = togglingMemberId === tu.id;
-                            return (
-                              <button
-                                key={tu.id}
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleToggleProjectMember(tu.id, isAssigned)}
-                                className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer disabled:opacity-60 ${
-                                  isAssigned
-                                    ? "bg-[rgba(249,115,22,0.12)] text-[#0F172A] font-semibold"
-                                    : "hover:bg-slate-50 text-[#334155]"
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="truncate">{tu.name}</div>
-                                  <div className="text-[10px] text-[#64748B] truncate">
-                                    @{tu.username || "member"} &bull; {tu.role || "Member"}
-                                  </div>
-                                </div>
-                                <span
-                                  className={`h-5 w-5 rounded-md flex items-center justify-center shrink-0 border ${
+                        </>
+                      ) : (
+                        <div className="max-h-64 overflow-y-auto space-y-1">
+                          {loadingCompanyTeam ? (
+                            <div className="py-4 text-center text-xs text-[#A8A29E]">
+                              Loading team members...
+                            </div>
+                          ) : allCompanyTeamUsers.length === 0 ? (
+                            <div className="py-3 text-center text-xs text-[#A8A29E]">
+                              No active team members found. Add them in Users first.
+                            </div>
+                          ) : (
+                            allCompanyTeamUsers.map((tu) => {
+                              const isAssigned = projectTeamMembers.some((m) => m.id === tu.id);
+                              const isBusy = togglingMemberId === tu.id;
+                              return (
+                                <button
+                                  key={tu.id}
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleToggleProjectMember(tu.id, isAssigned)}
+                                  className={`w-full flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition cursor-pointer disabled:opacity-60 ${
                                     isAssigned
-                                      ? "bg-[#F97316] border-[#F97316] text-white"
-                                      : "border-slate-300 bg-white"
+                                      ? "bg-[rgba(249,115,22,0.16)] text-white font-semibold"
+                                      : "hover:bg-[#1F1B18] text-zinc-200"
                                   }`}
                                 >
-                                  {isAssigned && <Check size={12} />}
-                                </span>
-                              </button>
-                            );
-                          })
-                        )}
-                      </div>
+                                  <div className="min-w-0">
+                                    <div className="truncate">{tu.name}</div>
+                                    <div className="text-[10px] text-zinc-400 truncate">
+                                      @{tu.username || "member"} &bull; {tu.role || "Member"}
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`h-5 w-5 rounded-md flex items-center justify-center shrink-0 border ${
+                                      isAssigned
+                                        ? "bg-[#F97316] border-[#F97316] text-white"
+                                        : "border-[#3A322B] bg-[#0E0C0A]"
+                                    }`}
+                                  >
+                                    {isAssigned && <Check size={12} />}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
@@ -1239,23 +1635,25 @@ export function ProjectWorkspace({
         }
       />
 
-      <main className="w-full min-w-0 mx-auto max-w-[1720px] px-4 py-4 sm:px-6 sm:py-8 lg:px-8 space-y-4 sm:space-y-6 pb-32">
-        {/* Single-Row Workspace Tabs + Compact Controls (Mobile Dropdowns) */}
-        <div className="relative flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5 border-b border-[rgba(15,23,42,0.08)] pb-2.5">
+      <main className="w-full min-w-0 mx-auto max-w-[1720px] px-4 py-5 sm:px-6 lg:px-8 pb-32 lg:pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5 lg:h-[calc(100vh-112px)] lg:overflow-hidden">
           {/* Mobile Single-Line Bar: Tab Select + Floating Filters Dropdown */}
-          <div className="flex xl:hidden items-center justify-between gap-2 w-full">
-            <select
+          <div className="flex lg:hidden items-center justify-between gap-2 w-full">
+            <Select
               value={activeTab}
-              onChange={(e) => setActiveTab(e.target.value as any)}
-              aria-label="Select workspace section"
-              className="h-9 flex-1 min-w-0 rounded-xl border border-[#26211D] bg-[#12100E] px-3 text-xs font-semibold text-white outline-none cursor-pointer"
-            >
-              <option value="hierarchy">Modules ({epics.length}M &bull; {totalStoriesCount}S)</option>
-              <option value="tasks">To-Do Tasks ({projectTasks.length})</option>
-              <option value="notes">Discussion Notes ({notes.filter((n) => n.status !== "archived").length})</option>
-              <option value="meetings">Meetings</option>
-              <option value="remuneration">Remuneration</option>
-            </select>
+              onChange={(val) => setActiveTab(val as any)}
+              ariaLabel="Select workspace section"
+              size="sm"
+              className="flex-1 min-w-0"
+              fullWidth
+              options={[
+                { value: "hierarchy", label: `Modules (${epics.length}M • ${totalStoriesCount}S)` },
+                { value: "tasks", label: `To-Do Tasks (${projectTasks.length})` },
+                { value: "notes", label: `Discussion Notes (${notes.filter((n) => n.status !== "archived").length})` },
+                { value: "meetings", label: "Meetings" },
+                { value: "remuneration", label: "Remuneration" },
+              ]}
+            />
 
             {activeTab === "hierarchy" && (
               <div className="relative shrink-0">
@@ -1308,209 +1706,282 @@ export function ProjectWorkspace({
                       </span>
                     </div>
 
-                    <select
+                    <Select
                       value={storyTypeFilter}
-                      onChange={(e) => {
-                        setStoryTypeFilter(e.target.value as "all" | StoryType);
+                      onChange={(val) => {
+                        setStoryTypeFilter(val as "all" | StoryType);
                         setMobileBarExpanded(false);
                       }}
-                      aria-label="Filter by story type"
-                      className="h-8 w-full rounded-lg border border-[#26211D] bg-[#080706] px-2.5 text-xs font-semibold text-zinc-100 outline-none"
-                    >
-                      <option value="all">All Types</option>
-                      <option value="feature">Feature</option>
-                      <option value="bug">Bug</option>
-                      <option value="improvement">Improvement</option>
-                    </select>
+                      ariaLabel="Filter by story type"
+                      size="sm"
+                      fullWidth
+                      options={[
+                        { value: "all", label: "All Types" },
+                        { value: "feature", label: "Feature" },
+                        { value: "bug", label: "Bug" },
+                        { value: "test", label: "Test" },
+                      ]}
+                    />
 
-                    <select
+                    <Select
                       value={statusFilter}
-                      onChange={(e) => {
-                        setStatusFilter(e.target.value as "all" | "changes" | StoryLifecycleStatus);
+                      onChange={(val) => {
+                        setStatusFilter(val as "all" | "changes" | StoryLifecycleStatus);
                         setMobileBarExpanded(false);
                       }}
-                      aria-label="Filter by story status"
-                      className="h-8 w-full rounded-lg border border-[#26211D] bg-[#080706] px-2.5 text-xs font-semibold text-zinc-100 outline-none"
-                    >
-                      <option value="all">All ({totalStoriesCount})</option>
-                      <option value="new">New ({newStoriesCount})</option>
-                      <option value="active">Active ({activeStoriesCount})</option>
-                      <option value="done">Done ({doneStoriesCount})</option>
-                      {changesRequestedCount > 0 && (
-                        <option value="changes">Changes ({changesRequestedCount})</option>
-                      )}
-                    </select>
+                      ariaLabel="Filter by story status"
+                      size="sm"
+                      fullWidth
+                      options={[
+                        { value: "all", label: `All (${totalStoriesCount})` },
+                        { value: "new", label: `New (${newStoriesCount})` },
+                        { value: "active", label: `Active (${activeStoriesCount})` },
+                        { value: "done", label: `Done (${doneStoriesCount})` },
+                        ...(changesRequestedCount > 0
+                          ? [{ value: "changes", label: `Changes (${changesRequestedCount})` }]
+                          : []),
+                      ]}
+                    />
                   </div>
                 )}
               </div>
             )}
           </div>
 
-          <div className="hidden xl:flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab("hierarchy")}
-            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer whitespace-nowrap ${
-              activeTab === "hierarchy"
-                ? "bg-white text-[#0F172A] shadow-2xs border border-[rgba(15,23,42,0.12)]"
-                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
-            }`}
-          >
-            <Layers size={14} className={activeTab === "hierarchy" ? "text-[#F97316]" : "text-[#64748B]"} />
-            <span className="hidden sm:inline">Modules & Stories</span>
-            <span className="sm:hidden">Modules</span>
-            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
-              <span className="hidden sm:inline">{epics.length} Modules &bull; {totalStoriesCount} Stories</span>
-              <span className="sm:hidden">{epics.length}M &bull; {totalStoriesCount}S</span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("tasks")}
-            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer whitespace-nowrap ${
-              activeTab === "tasks"
-                ? "bg-white text-[#0F172A] shadow-2xs border border-[rgba(15,23,42,0.12)]"
-                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
-            }`}
-          >
-            <CheckSquare size={14} className={activeTab === "tasks" ? "text-[#F97316]" : "text-[#64748B]"} />
-            <span className="hidden sm:inline">To-Do Tasks</span>
-            <span className="sm:hidden">Tasks</span>
-            {projectTasks.length > 0 && (
-              <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
-                {projectTasks.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("notes")}
-            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer whitespace-nowrap ${
-              activeTab === "notes"
-                ? "bg-white text-[#0F172A] shadow-2xs border border-[rgba(15,23,42,0.12)]"
-                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
-            }`}
-          >
-            <FileText size={14} className={activeTab === "notes" ? "text-[#F97316]" : "text-[#64748B]"} />
-            <span className="hidden sm:inline">Discussion Notes</span>
-            <span className="sm:hidden">Notes</span>
-            <span className="rounded-full bg-[rgba(15,23,42,0.08)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#0F172A]">
-              {notes.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("meetings")}
-            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer whitespace-nowrap ${
-              activeTab === "meetings"
-                ? "bg-white text-[#0F172A] shadow-2xs border border-[rgba(15,23,42,0.12)]"
-                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
-            }`}
-          >
-            <Calendar size={14} className={activeTab === "meetings" ? "text-[#F97316]" : "text-[#64748B]"} />
-            <span className="hidden sm:inline">Meetings</span>
-            <span className="sm:hidden">Meetings</span>
-            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
-              Schedule
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("remuneration")}
-            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer whitespace-nowrap ${
-              activeTab === "remuneration"
-                ? "bg-white text-[#0F172A] shadow-2xs border border-[rgba(15,23,42,0.12)]"
-                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
-            }`}
-          >
-            <Receipt size={14} className={activeTab === "remuneration" ? "text-[#F97316]" : "text-[#64748B]"} />
-            <span className="hidden sm:inline">Remuneration</span>
-            <span className="sm:hidden">Remuneration</span>
-            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
-              Ledger
-            </span>
-          </button>
-          </div>
-
-          {activeTab === "hierarchy" && (
-            <div className="hidden xl:flex flex-wrap items-center gap-2 shrink-0">
-              {/* Requirements View Toggle */}
-              <div
-                id="requirements-view-toggle"
-                className="inline-flex items-center rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] p-0.5 shadow-2xs"
-              >
-                <button
-                  type="button"
-                  onClick={() => setRequirementsView("hierarchy")}
-                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-                    requirementsView === "hierarchy"
-                      ? "bg-white text-[#0F172A] shadow-xs border border-[rgba(15,23,42,0.12)]"
-                      : "text-[#334155] hover:text-[#0F172A]"
-                  }`}
-                >
-                  <Layers size={12} className={requirementsView === "hierarchy" ? "text-[#F97316]" : "text-[#64748B]"} />
-                  <span>Hierarchy</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRequirementsView("kanban")}
-                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-                    requirementsView === "kanban"
-                      ? "bg-white text-[#0F172A] shadow-xs border border-[rgba(15,23,42,0.12)]"
-                      : "text-[#334155] hover:text-[#0F172A]"
-                  }`}
-                >
-                  <LayoutGrid size={12} className={requirementsView === "kanban" ? "text-[#F97316]" : "text-[#64748B]"} />
-                  <span>Kanban</span>
-                </button>
+          {/* Desktop Left Sticky Navigation & Filter Sidebar */}
+          <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:max-h-full lg:overflow-y-auto overscroll-contain">
+            <div>
+              <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Workspace
               </div>
+              <nav className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("hierarchy")}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                    activeTab === "hierarchy"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <Layers size={14} className="shrink-0" />
+                    <span className="truncate">Modules & Stories</span>
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums shrink-0 ${
+                      activeTab === "hierarchy" ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                    }`}
+                  >
+                    {epics.length}
+                  </span>
+                </button>
 
-              {/* Compact Sign-off Pill */}
-              <span
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#26211D] bg-[#12100E] px-2.5 py-1 text-[11px] font-semibold text-zinc-200 tabular-nums"
-                title="Client Sign-off"
-              >
-                <span className="text-zinc-400">Sign-off</span>
-                <span className="text-[#F97316]">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("tasks")}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                    activeTab === "tasks"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <CheckSquare size={14} className="shrink-0" />
+                    <span className="truncate">To-Do Tasks</span>
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums shrink-0 ${
+                      activeTab === "tasks" ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                    }`}
+                  >
+                    {projectTasks.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("notes")}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                    activeTab === "notes"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <FileText size={14} className="shrink-0" />
+                    <span className="truncate">Discussion Notes</span>
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums shrink-0 ${
+                      activeTab === "notes" ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                    }`}
+                  >
+                    {notes.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("meetings")}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                    activeTab === "meetings"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <Calendar size={14} className="shrink-0" />
+                    <span className="truncate">Meetings</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("remuneration")}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                    activeTab === "remuneration"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <Receipt size={14} className="shrink-0" />
+                    <span className="truncate">Remuneration</span>
+                  </span>
+                </button>
+              </nav>
+            </div>
+
+            {/* Client Sign-off Progress */}
+            <div className="border-t border-[#26211D] pt-4 px-1 space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold uppercase tracking-wider text-zinc-500">
+                  Client Sign-off
+                </span>
+                <span className="font-bold text-[#FB923C] tabular-nums">
                   {totalStoriesCount > 0 ? Math.round((approvedStoriesCount / totalStoriesCount) * 100) : 0}%
                 </span>
-              </span>
-
-              {/* Compact Type Filter */}
-              <select
-                value={storyTypeFilter}
-                onChange={(e) => setStoryTypeFilter(e.target.value as "all" | StoryType)}
-                aria-label="Filter by story type"
-                className="h-8 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-2.5 text-[11px] font-semibold text-[#0F172A] outline-none cursor-pointer"
-              >
-                <option value="all">All Types</option>
-                <option value="feature">Feature</option>
-                <option value="bug">Bug</option>
-                <option value="improvement">Improvement</option>
-              </select>
-
-              {/* Compact Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as "all" | "changes" | StoryLifecycleStatus)}
-                aria-label="Filter by story status"
-                className="h-8 rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-2.5 text-[11px] font-semibold text-[#0F172A] outline-none cursor-pointer"
-              >
-                <option value="all">All ({totalStoriesCount})</option>
-                <option value="new">New ({newStoriesCount})</option>
-                <option value="active">Active ({activeStoriesCount})</option>
-                <option value="done">Done ({doneStoriesCount})</option>
-                {changesRequestedCount > 0 && (
-                  <option value="changes">Changes ({changesRequestedCount})</option>
-                )}
-              </select>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-[#1A1614] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#F97316] transition-all"
+                  style={{
+                    width: `${totalStoriesCount > 0 ? Math.round((approvedStoriesCount / totalStoriesCount) * 100) : 0}%`,
+                  }}
+                />
+              </div>
+              <p className="text-[11px] text-zinc-500 tabular-nums">
+                {approvedStoriesCount} of {totalStoriesCount} stories approved
+              </p>
             </div>
-          )}
-        </div>
+
+            {activeTab === "hierarchy" && (
+              <div className="border-t border-[#26211D] pt-4 space-y-3">
+                <div>
+                  <div className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    View
+                  </div>
+                  <div
+                    id="requirements-view-toggle"
+                    className="grid grid-cols-2 rounded-xl border border-[#26211D] bg-[#080706] p-1 text-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setRequirementsView("hierarchy")}
+                      className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                        requirementsView === "hierarchy"
+                          ? "bg-[#F97316] text-white"
+                          : "text-zinc-400 hover:text-zinc-100"
+                      }`}
+                    >
+                      <Layers size={12} />
+                      <span>Hierarchy</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRequirementsView("kanban")}
+                      className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                        requirementsView === "kanban"
+                          ? "bg-[#F97316] text-white"
+                          : "text-zinc-400 hover:text-zinc-100"
+                      }`}
+                    >
+                      <LayoutGrid size={12} />
+                      <span>Kanban</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="project-story-type-filter"
+                    className="block px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+                  >
+                    Type
+                  </label>
+                  <Select
+                    id="project-story-type-filter"
+                    value={storyTypeFilter}
+                    onChange={(val) => setStoryTypeFilter(val as "all" | StoryType)}
+                    ariaLabel="Filter by story type"
+                    size="sm"
+                    fullWidth
+                    options={[
+                      { value: "all", label: "All Types" },
+                      { value: "feature", label: "Feature" },
+                      { value: "bug", label: "Bug" },
+                      { value: "test", label: "Test" },
+                    ]}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="project-story-status-filter"
+                    className="block px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+                  >
+                    Status
+                  </label>
+                  <Select
+                    id="project-story-status-filter"
+                    value={statusFilter}
+                    onChange={(val) =>
+                      setStatusFilter(val as "all" | "changes" | StoryLifecycleStatus)
+                    }
+                    ariaLabel="Filter by story status"
+                    size="sm"
+                    fullWidth
+                    options={[
+                      { value: "all", label: `All (${totalStoriesCount})` },
+                      { value: "new", label: `New (${newStoriesCount})` },
+                      { value: "active", label: `Active (${activeStoriesCount})` },
+                      { value: "done", label: `Done (${doneStoriesCount})` },
+                      ...(changesRequestedCount > 0
+                        ? [{ value: "changes", label: `Changes (${changesRequestedCount})` }]
+                        : []),
+                    ]}
+                  />
+                </div>
+
+                {(storyTypeFilter !== "all" || statusFilter !== "all") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStoryTypeFilter("all");
+                      setStatusFilter("all");
+                    }}
+                    className="w-full rounded-xl border border-[#26211D] bg-[#1A1614] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-[#3A322B] hover:text-white transition cursor-pointer"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+            )}
+          </aside>
+
+          {/* Right Main Tab Content (Independent Scroll Region on Desktop) */}
+          <section className="flex-1 min-w-0 space-y-4 sm:space-y-6 lg:h-full lg:overflow-y-auto lg:pr-1.5 lg:pb-28 overscroll-contain">
 
         {activeTab === "meetings" ? (
           <ProjectMeetingsTab
@@ -1576,7 +2047,7 @@ export function ProjectWorkspace({
         /* Split View when story selected; Full Width when browsing modules */
         <div
           className={`grid gap-6 items-start w-full min-w-0 transition-opacity duration-200 animate-in fade-in ${
-            editing ? "lg:grid-cols-[1.15fr_0.85fr]" : "grid-cols-1"
+            editing ? "xl:grid-cols-[1.1fr_0.9fr]" : "grid-cols-1"
           }`}
         >
           {/* Left Column: Epics and Stories List (2-column grid when no story is selected) */}
@@ -1584,7 +2055,7 @@ export function ProjectWorkspace({
             className={
               editing
                 ? "space-y-3 sm:space-y-4 w-full min-w-0"
-                : "grid grid-cols-1 md:grid-cols-2 gap-4 w-full min-w-0 items-stretch"
+                : "grid grid-cols-1 xl:grid-cols-2 gap-4 w-full min-w-0 items-stretch"
             }
           >
             {epics.length === 0 && stories.length === 0 ? (
@@ -1801,6 +2272,8 @@ export function ProjectWorkspace({
                           }}
                           onEditGitLinks={(s, field) => setStoryGitLink({ story: s, field })}
                           onStatusChange={(s, nextStatus) => handleStoryStatusChange(s.id, nextStatus)}
+                          assignableMembers={storyAssignableMembers}
+                          onToggleAssignee={handleToggleStoryAssignee}
                           onDelete={(s) => deleteStory(s.id)}
                           onClick={() => router.push(`/project/${projectId}/stories/${story.id}`)}
                         />
@@ -1835,6 +2308,8 @@ export function ProjectWorkspace({
                         }}
                         onEditGitLinks={(s, field) => setStoryGitLink({ story: s, field })}
                         onStatusChange={(s, nextStatus) => handleStoryStatusChange(s.id, nextStatus)}
+                        assignableMembers={storyAssignableMembers}
+                        onToggleAssignee={handleToggleStoryAssignee}
                         onClick={() => router.push(`/project/${projectId}/stories/${story.id}`)}
                       />
                     ))}
@@ -1904,6 +2379,8 @@ export function ProjectWorkspace({
         )}
           </>
         )}
+          </section>
+        </div>
       </main>
 
 
@@ -2073,21 +2550,134 @@ export function ProjectWorkspace({
                         </p>
                       </div>
                     ) : (
-                      drawerStories.map((story, idx) => (
-                        <StoryCard
-                          key={story.id || `story-${idx}`}
-                          story={story}
-                          isSelected={editing?.id === story.id}
-                          openFeedbackCount={feedbackCounts[story.id] || 0}
-                          creatorName={projectTeamMembers.find((tm) => tm.id === story.created_by_id)?.name}
-                          tasksCount={taskCountsByStory[story.id]}
-                          completedTasksCount={completedTaskCountsByStory[story.id]}
-                          onCopyMcpPrompt={copyStoryMcpPrompt}
-                          onStatusChange={(s, newStatus) => handleStoryStatusChange(s.id, newStatus)}
-                          onDelete={(s) => deleteStory(s.id)}
-                          onClick={() => setDrawerStoryId(story.id)}
-                        />
-                      ))
+                      drawerStories.map((story, idx) => {
+                        const storyTasks = tasksByStory[story.id] || [];
+                        const doneCount = completedTaskCountsByStory[story.id] || 0;
+                        const isTasksOpen = Boolean(expandedStoryTaskIds[story.id]);
+
+                        return (
+                          <StoryCard
+                            key={story.id || `story-${idx}`}
+                            story={story}
+                            isSelected={editing?.id === story.id}
+                            openFeedbackCount={feedbackCounts[story.id] || 0}
+                            creatorName={projectTeamMembers.find((tm) => tm.id === story.created_by_id)?.name}
+                            tasksCount={taskCountsByStory[story.id]}
+                            completedTasksCount={completedTaskCountsByStory[story.id]}
+                            onCopyMcpPrompt={copyStoryMcpPrompt}
+                            onStatusChange={(s, newStatus) => handleStoryStatusChange(s.id, newStatus)}
+                            assignableMembers={storyAssignableMembers}
+                            onToggleAssignee={handleToggleStoryAssignee}
+                            onDelete={(s) => deleteStory(s.id)}
+                            onClick={() => setDrawerStoryId(story.id)}
+                            bottomSection={
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedStoryTaskIds((prev) => ({
+                                        ...prev,
+                                        [story.id]: !prev[story.id],
+                                      }))
+                                    }
+                                    className="flex items-center gap-2 text-[11px] font-semibold text-zinc-300 hover:text-white transition cursor-pointer flex-1 text-left py-0.5"
+                                  >
+                                    {isTasksOpen ? (
+                                      <ChevronDown size={13} className="text-[#FB923C] shrink-0" />
+                                    ) : (
+                                      <ChevronUp size={13} className="rotate-90 text-zinc-500 shrink-0" />
+                                    )}
+                                    <CheckSquare size={12} className="text-[#F97316] shrink-0" />
+                                    <span>Tasks</span>
+                                    <span className="rounded-full bg-[#1A1614] border border-[#26211D] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                                      {doneCount}/{storyTasks.length}
+                                    </span>
+                                  </button>
+
+                                  {viewerType !== "client" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setStoryForTask(story);
+                                        setStoryTaskModalOpen(true);
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-[#FB923C] hover:bg-[#F97316]/12 transition cursor-pointer"
+                                    >
+                                      <Plus size={11} />
+                                      Add
+                                    </button>
+                                  )}
+                                </div>
+
+                                {isTasksOpen && (
+                                  <div className="mt-2 pt-1.5 border-t border-[#1E1A16] divide-y divide-[#1E1A16]">
+                                    {storyTasks.length === 0 ? (
+                                      <div className="py-2 text-[11px] text-zinc-500">
+                                        No tasks linked to this story yet.
+                                      </div>
+                                    ) : (
+                                      storyTasks.map((task) => {
+                                        const isDone = task.status === "done";
+                                        const isBusy = togglingTaskId === task.id;
+                                        return (
+                                          <div
+                                            key={task.id}
+                                            className="flex items-center justify-between gap-2.5 py-2 hover:bg-[#171411] px-1.5 -mx-1.5 rounded-lg transition"
+                                          >
+                                            {/* Left end: Mark Done toggle */}
+                                            <button
+                                              type="button"
+                                              disabled={isBusy}
+                                              onClick={() => handleToggleTaskDone(task)}
+                                              aria-label={isDone ? `Reopen ${task.title}` : `Mark ${task.title} as done`}
+                                              title={isDone ? "Mark as to-do" : "Mark as done"}
+                                              className={`shrink-0 grid h-5 w-5 place-items-center rounded-full border transition cursor-pointer disabled:opacity-50 ${
+                                                isDone
+                                                  ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-400"
+                                                  : "border-zinc-600 text-transparent hover:border-[#F97316]"
+                                              }`}
+                                            >
+                                              <Check size={11} strokeWidth={3} />
+                                            </button>
+
+                                            {/* Task Title */}
+                                            <button
+                                              type="button"
+                                              onClick={() => setTaskDetailId(task.id)}
+                                              className="min-w-0 flex-1 text-left cursor-pointer"
+                                            >
+                                              <span
+                                                className={`block truncate text-xs font-medium ${
+                                                  isDone ? "line-through text-zinc-500" : "text-zinc-200"
+                                                }`}
+                                              >
+                                                {task.title}
+                                              </span>
+                                            </button>
+
+                                            {/* Right end: Open Task Detail Side Popup */}
+                                            <button
+                                              type="button"
+                                              onClick={() => setTaskDetailId(task.id)}
+                                              aria-label={`Open details for ${task.title}`}
+                                              title="Open task details"
+                                              className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#26211D] bg-[#0E0C0A] px-2 py-1 text-[10px] font-semibold text-zinc-300 hover:border-[#F97316]/50 hover:text-[#FB923C] transition cursor-pointer"
+                                            >
+                                              <ExternalLink size={11} />
+                                              <span className="hidden sm:inline">Details</span>
+                                            </button>
+                                          </div>
+                                        );
+                                      })
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            }
+                          />
+                        );
+                      })
                     )}
                   </div>
                 </>
@@ -2196,42 +2786,26 @@ export function ProjectWorkspace({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                Status
-              </label>
-              <select
-                value={epicForm.status}
-                onChange={(e) =>
-                  setEpicForm((prev) => ({ ...prev, status: e.target.value as EpicStatus }))
-                }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
-              >
-                <option value="backlog">Backlog / Pending</option>
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
-                <option value="qa_review">QA / Review</option>
-                <option value="done">Done</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                Priority
-              </label>
-              <select
-                value={epicForm.priority}
-                onChange={(e) =>
-                  setEpicForm((prev) => ({ ...prev, priority: e.target.value as EpicPriority }))
-                }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] cursor-pointer"
-              >
-                <option value="low">Low Priority</option>
-                <option value="medium">Medium Priority</option>
-                <option value="high">High Priority</option>
-              </select>
-            </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+              Priority
+            </label>
+            <Select
+              value={epicForm.priority}
+              onChange={(val) =>
+                setEpicForm((prev) => ({ ...prev, priority: val as EpicPriority }))
+              }
+              ariaLabel="Epic priority"
+              fullWidth
+              options={[
+                { value: "low", label: "Low Priority" },
+                { value: "medium", label: "Medium Priority" },
+                { value: "high", label: "High Priority" },
+              ]}
+            />
+            <p className="mt-1.5 text-[11px] text-zinc-500">
+              Module status updates automatically based on the stories inside it.
+            </p>
           </div>
         </form>
       </Modal>
@@ -2248,7 +2822,7 @@ export function ProjectWorkspace({
         description={
           addStoryMode === "ai"
             ? "Turn a client requirement into one or more focused stories."
-            : "Create a feature, bug, or improvement story directly under a module."
+            : "Create a feature, bug, or test story directly under a module."
         }
         footer={
           addStoryMode === "ai" ? (
@@ -2345,22 +2919,21 @@ export function ProjectWorkspace({
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
                   Module
                 </label>
-                <select
+                <SearchableSelect
                   value={addStoryForm.epic_id}
-                  onChange={(e) =>
-                    setAddStoryForm((prev) => ({ ...prev, epic_id: e.target.value }))
+                  onChange={(val) =>
+                    setAddStoryForm((prev) => ({ ...prev, epic_id: val }))
                   }
-                  className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] cursor-pointer"
-                >
-                  <option value="" disabled>
-                    Select a module...
-                  </option>
-                  {epics.map((ep) => (
-                    <option key={ep.id} value={ep.id}>
-                      {ep.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Select a module..."
+                  searchPlaceholder="Search modules..."
+                  ariaLabel="Select module"
+                  size="md"
+                  fullWidth
+                  options={epics.map((ep) => ({
+                    value: ep.id,
+                    label: ep.name,
+                  }))}
+                />
               </div>
 
               <div>
@@ -2401,39 +2974,42 @@ export function ProjectWorkspace({
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
                 Module
               </label>
-              <select
+              <SearchableSelect
                 value={addStoryForm.epic_id}
-                onChange={(e) =>
-                  setAddStoryForm((prev) => ({ ...prev, epic_id: e.target.value }))
+                onChange={(val) =>
+                  setAddStoryForm((prev) => ({ ...prev, epic_id: val }))
                 }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] cursor-pointer"
-              >
-                <option value="">Uncategorized</option>
-                {epics.map((ep) => (
-                  <option key={ep.id} value={ep.id}>
-                    {ep.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Uncategorized"
+                searchPlaceholder="Search modules..."
+                ariaLabel="Select module"
+                size="md"
+                fullWidth
+                options={[
+                  { value: "", label: "Uncategorized" },
+                  ...epics.map((ep) => ({
+                    value: ep.id,
+                    label: ep.name,
+                  })),
+                ]}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
                 Status
               </label>
-              <select
+              <Select
                 value={addStoryForm.status}
-                onChange={(e) =>
-                  setAddStoryForm((prev) => ({ ...prev, status: e.target.value as StoryStatus }))
+                onChange={(val) =>
+                  setAddStoryForm((prev) => ({ ...prev, status: val as StoryStatus }))
                 }
-                className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] cursor-pointer"
-              >
-                {STORY_QUICK_STATUSES.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Story status"
+                fullWidth
+                options={STORY_QUICK_STATUSES.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                }))}
+              />
             </div>
           </div>
 
@@ -2442,7 +3018,7 @@ export function ProjectWorkspace({
               Type
             </label>
             <div className="inline-flex flex-wrap gap-1.5">
-              {(["feature", "bug", "improvement"] as StoryType[]).map((t) => {
+              {(["feature", "bug", "test"] as StoryType[]).map((t) => {
                 const active = addStoryForm.story_type === t;
                 return (
                   <button
@@ -2685,9 +3261,42 @@ export function ProjectWorkspace({
           }}
           defaultProjectId={projectId}
           defaultStoryId={storyForTask?.id}
+          defaultAssignees={
+            storyForTask?.reviewers && storyForTask.reviewers.length > 0
+              ? storyForTask.reviewers.map((r) => ({
+                  id: r.id,
+                  name: r.name,
+                  type: "team_user" as const,
+                }))
+              : undefined
+          }
           projects={[{ id: projectId, name: projectName }]}
         />
       )}
+
+      {/* Task Detail Side Popup from story collapsible tasks */}
+      <TaskDetailDrawer
+        isOpen={Boolean(taskDetailId)}
+        taskId={taskDetailId}
+        onClose={() => setTaskDetailId(null)}
+        onTaskUpdated={(updated) => {
+          setProjectTasks((prev) =>
+            prev.map((t) => (t.id === updated.id ? { ...t, ...updated } : t))
+          );
+        }}
+        onTaskDeleted={(deletedId) => {
+          setProjectTasks((prev) => prev.filter((t) => t.id !== deletedId));
+          setTaskDetailId(null);
+        }}
+        onEditRequest={(t) => {
+          setTaskDetailId(null);
+          if (t.story_id) {
+            const matchedStory = stories.find((s) => s.id === t.story_id) ?? null;
+            setStoryForTask(matchedStory);
+          }
+          setStoryTaskModalOpen(true);
+        }}
+      />
     </div>
   );
 }

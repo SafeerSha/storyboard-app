@@ -37,7 +37,7 @@ export class AiService {
       description: string;
       acceptanceCriteria: string[];
       priority: 'low' | 'medium' | 'high';
-      storyType: 'feature' | 'bug' | 'improvement';
+      storyType: 'feature' | 'bug' | 'test';
     }>
   > {
     const prompt = [
@@ -47,9 +47,9 @@ export class AiService {
       epicName ? `Module / Epic Context (context only — do not invent stories outside the requirement): ${epicName}` : '',
       'Classify each story accurately with storyType:',
       '- "bug": fixing a defect, error, crash, broken validation, regression, or wrong behavior',
-      '- "improvement": enhancing, refactoring, polishing, or optimizing existing behavior',
+      '- "test": test cases, QA verification, automated tests, or validation checks',
       '- "feature": building new functionality',
-      'Return ONLY valid JSON array of objects with keys: title (string), description (string), acceptanceCriteria (string[]), priority ("low" | "medium" | "high"), storyType ("feature" | "bug" | "improvement").',
+      'Return ONLY valid JSON array of objects with keys: title (string), description (string), acceptanceCriteria (string[]), priority ("low" | "medium" | "high"), storyType ("feature" | "bug" | "test").',
       '',
       `Requirement:\n${requirement}`,
     ]
@@ -69,8 +69,8 @@ export class AiService {
       if (!Array.isArray(parsed)) return [];
       return parsed.map((item: Record<string, unknown>) => {
         const rawType = String(item.storyType ?? item.story_type ?? 'feature').toLowerCase().trim();
-        const storyType: 'feature' | 'bug' | 'improvement' =
-          rawType === 'bug' || rawType === 'improvement' ? rawType : 'feature';
+        const storyType: 'feature' | 'bug' | 'test' =
+          rawType === 'bug' || rawType === 'test' ? rawType : 'feature';
         return {
           title: String(item.title ?? 'Untitled Story'),
           description: String(item.description ?? ''),

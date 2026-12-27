@@ -64,6 +64,11 @@ export class AddProjectTeamMemberDto {
   teamUserId!: string;
 }
 
+export class AddProjectMemberDto {
+  @IsUUID()
+  userId!: string;
+}
+
 export class CreateProjectNoteDto {
   @IsOptional()
   @IsString()

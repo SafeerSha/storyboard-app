@@ -20,6 +20,7 @@ import {
   Copy,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { toast } from "@/lib/toast";
 import type { Epic, Story, ProjectNote } from "@/lib/types";
 import { AiAgentPromptModal } from "@/components/stories/AiAgentPromptModal";
@@ -371,17 +372,19 @@ export function ConvertNoteModal({
                   <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
                     Select Target Epic <span className="text-[#E11D48]">*</span>
                   </label>
-                  <select
+                  <SearchableSelect
                     value={selectedEpicId}
-                    onChange={(e) => setSelectedEpicId(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] px-3 text-xs font-medium text-[#0F172A] outline-none focus:border-[#F97316] focus:bg-white"
-                  >
-                    {epics.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setSelectedEpicId(val)}
+                    placeholder="Select target epic..."
+                    searchPlaceholder="Search epics..."
+                    ariaLabel="Select target epic"
+                    size="md"
+                    fullWidth
+                    options={epics.map((e) => ({
+                      value: e.id,
+                      label: e.name,
+                    }))}
+                  />
                 </div>
               )}
 

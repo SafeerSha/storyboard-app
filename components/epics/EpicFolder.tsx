@@ -28,6 +28,7 @@ import {
   cleanEpicDescription,
 } from "@/lib/types/epic";
 import { toast } from "@/lib/toast";
+import { Select } from "@/components/ui/Select";
 import { EpicMediaModal } from "./EpicMediaModal";
 
 export interface EpicFolderProps {
@@ -118,33 +119,44 @@ export function EpicFolder({
 
   const renderPrioritySelect = (mobileOnly = false) => {
     if (isUncategorized) return null;
+    const toneClass =
+      optimisticPriority === "high"
+        ? "text-rose-300 border-rose-500/25 bg-rose-500/10 hover:border-rose-400/40"
+        : optimisticPriority === "low"
+        ? "text-zinc-400 border-[#2E2924] bg-[#1A1614] hover:border-[#3A322B]"
+        : "text-amber-300 border-amber-500/25 bg-amber-500/10 hover:border-amber-400/40";
+
     return (
       <div
         className={`relative items-center shrink-0 ${
           mobileOnly ? "sm:hidden inline-flex" : "hidden sm:inline-flex"
         }`}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
       >
-        <select
+        <Select
           value={optimisticPriority}
-          onChange={(e) => handlePrioritySelect(e.target.value as EpicPriority, e)}
-          aria-label={`Change priority for ${name}`}
-          title={`Priority: ${priorityConfig.label} (Click to change)`}
-          className={`appearance-none cursor-pointer rounded-md pl-3.5 pr-2 sm:pl-4 sm:pr-3 py-0.5 text-[8.5px] sm:text-[10px] font-bold uppercase tracking-wider border transition-colors outline-none focus:ring-1 focus:ring-[#F97316] ${priorityConfig.badgeBg} ${priorityConfig.badgeText} ${priorityConfig.borderColor}`}
-        >
-          <option value="low">Low Priority</option>
-          <option value="medium">Medium Priority</option>
-          <option value="high">High Priority</option>
-        </select>
-        <span className="pointer-events-none absolute left-1 text-[8px] sm:text-[9px]">
-          {optimisticPriority === "high" ? (
-            <ArrowUp size={8} className="text-rose-600" />
-          ) : optimisticPriority === "low" ? (
-            <ArrowDown size={8} className="text-slate-500" />
-          ) : (
-            <Minus size={8} className="text-amber-600" />
-          )}
-        </span>
+          onChange={(val) => handlePrioritySelect(val as EpicPriority)}
+          ariaLabel={`Change priority for ${name}`}
+          size="sm"
+          align="right"
+          menuWidthClass="w-32"
+          triggerClassName={`inline-flex items-center gap-1 cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide border transition-colors outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-[#F97316] ${toneClass}`}
+          icon={
+            optimisticPriority === "high" ? (
+              <ArrowUp size={10} className="text-rose-400" />
+            ) : optimisticPriority === "low" ? (
+              <ArrowDown size={10} className="text-zinc-500" />
+            ) : (
+              <Minus size={10} className="text-amber-400" />
+            )
+          }
+          options={[
+            { value: "low", label: "Low", icon: <ArrowDown size={11} className="text-zinc-400" /> },
+            { value: "medium", label: "Medium", icon: <Minus size={11} className="text-amber-400" /> },
+            { value: "high", label: "High", icon: <ArrowUp size={11} className="text-rose-400" /> },
+          ]}
+        />
       </div>
     );
   };
@@ -152,17 +164,17 @@ export function EpicFolder({
   const renderStatusIcon = () => {
     switch (optimisticStatus) {
       case "backlog":
-        return <Clock size={12} className="sm:w-3.5 sm:h-3.5 text-slate-500" />;
+        return <Clock size={13} className="text-zinc-400" />;
       case "todo":
-        return <CircleDot size={12} className="sm:w-3.5 sm:h-3.5 text-amber-600" />;
+        return <CircleDot size={13} className="text-amber-400" />;
       case "in_progress":
-        return <PlayCircle size={12} className="sm:w-3.5 sm:h-3.5 text-[#C2410C]" />;
+        return <PlayCircle size={13} className="text-[#FB923C]" />;
       case "qa_review":
-        return <Eye size={12} className="sm:w-3.5 sm:h-3.5 text-purple-600" />;
+        return <Eye size={13} className="text-purple-400" />;
       case "done":
-        return <CheckCircle2 size={12} className="sm:w-3.5 sm:h-3.5 text-emerald-600" />;
+        return <CheckCircle2 size={13} className="text-emerald-400" />;
       default:
-        return <CircleDot size={12} className="sm:w-3.5 sm:h-3.5 text-slate-500" />;
+        return <CircleDot size={13} className="text-zinc-400" />;
     }
   };
 
@@ -171,151 +183,156 @@ export function EpicFolder({
   return (
     <div
       id={`epic-folder-${id}`}
-      className={`relative flex flex-col h-full rounded-[18px] border transition-all duration-200 focus-within:z-20 hover:z-10 w-full min-w-0 ${
+      className={`group/card relative flex flex-col h-full rounded-2xl border transition-all duration-200 focus-within:z-20 hover:z-10 w-full min-w-0 ${
         isUncategorized
-          ? "border-amber-200/90 bg-white/95 shadow-[0_4px_24px_rgba(180,120,40,0.08)] backdrop-blur-[16px]"
-          : "border-slate-200/90 bg-white/95 shadow-[0_4px_24px_rgba(15,23,42,0.05)] backdrop-blur-[16px]"
+          ? "border-amber-500/30 bg-[#14120E]"
+          : "border-[#26211D] bg-[#12100E] hover:border-[#3B332C] hover:bg-[#161310] shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
       }`}
     >
-      {/* Epic Header / Accordion Button */}
+      {/* Epic Header / Accordion Card */}
       <div
         className={`flex flex-col flex-1 transition-colors ${
-          isExpanded ? "border-b rounded-t-[18px]" : "rounded-[18px]"
-        } ${
-          isUncategorized
-            ? "border-amber-200/70 bg-amber-50/40"
-            : "border-slate-200/70 bg-[#F8F9FB]/95"
-        } p-3 sm:p-4`}
+          isExpanded ? "border-b border-[#221E1A] rounded-t-2xl" : "rounded-2xl"
+        } p-4 sm:p-5`}
       >
-        <div className="flex flex-col justify-between flex-1 gap-2.5 min-w-0">
-          {/* Clickable Header Button */}
-          <button
-            type="button"
+        <div className="flex flex-col justify-between flex-1 gap-4 min-w-0">
+          {/* Top Clickable Area: Meta + Classic Title */}
+          <div
+            role="button"
+            tabIndex={0}
             onClick={onToggle}
+            onKeyDown={(e) => {
+              if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+                e.preventDefault();
+                onToggle();
+              }
+            }}
             aria-expanded={isExpanded}
             aria-controls={contentId}
             aria-label={`${isExpanded ? "Collapse" : "Expand"} ${name} folder`}
-            className="flex items-center gap-1.5 sm:gap-3 text-left min-w-0 flex-1 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-xl py-0.5 sm:py-1 px-1 -ml-1 transition cursor-pointer overflow-hidden"
+            className="flex flex-col items-start text-left min-w-0 flex-1 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-xl -m-1 p-1 transition cursor-pointer"
           >
-            {/* Folder Title + Count + Priority */}
-            <span className="block min-w-0 flex-1">
-              <span
-                className="block text-sm sm:text-base font-semibold text-[#0F172A] tracking-tight leading-snug group-hover:text-[#C2410C] transition-colors"
-                title={name}
-              >
-                {name}
-              </span>
-              <span className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+            {/* Tier 1: Eyebrow + Count + Priority */}
+            <div className="flex w-full items-center justify-between gap-2 mb-2.5">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 {isUncategorized ? (
-                  <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/80 px-1.5 py-0.5 rounded border border-amber-200 shrink-0">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/25 shrink-0">
                     <AlertCircle size={10} />
                     Uncategorized
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-[#64748B] shrink-0">
-                    <Layers size={10} className="text-[#F97316]" />
-                    Epic
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-500 shrink-0">
+                    <Layers size={11} className="text-[#F97316]" />
+                    <span>Module</span>
                   </span>
                 )}
 
-                {/* Story Count Badge */}
                 <span
-                  className={`rounded-full px-1.5 sm:px-2 py-0.2 text-[10px] sm:text-xs font-semibold tabular-nums border shrink-0 ${
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums border shrink-0 ${
                     isUncategorized
-                      ? "bg-amber-100 text-amber-900 border-amber-200"
-                      : "bg-gradient-to-b from-[#FEF9EE] to-[#F5EAD4] text-[#C2410C] border border-[#F97316]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(120,80,15,0.06)]"
+                      ? "bg-amber-500/15 text-amber-200 border-amber-500/25"
+                      : "bg-[#1A1614] text-zinc-300 border-[#2C2621]"
                   }`}
                   title={`${storyCount} ${storyCount === 1 ? "story" : "stories"}`}
                 >
-                  {storyCount}
+                  {storyCount} {storyCount === 1 ? "story" : "stories"}
                 </span>
 
-                {/* Desktop Priority Badge (AC-3.2, AC-3.3) */}
                 {!readOnly && renderPrioritySelect(false)}
+              </div>
 
-                {/* Desktop metadata inline */}
-                <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
-                  {headerExtra}
-                  {creatorName && (
-                    <>
-                      <span className="text-[rgba(15,23,42,0.2)] text-xs">•</span>
-                      <span className="text-[10px] sm:text-[11px] font-medium text-[#334155]">
-                        Created by {creatorName}
-                      </span>
-                    </>
-                  )}
-                </span>
+              <span className="text-zinc-500 group-hover:text-zinc-300 transition shrink-0">
+                {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
               </span>
+            </div>
 
-              {/* Description hidden on module tile; shown in slide-over drawer */}
+            {/* Tier 2: Crisp Classic Title */}
+            <span
+              className="block w-full text-[15px] sm:text-[16px] font-semibold text-zinc-100 tracking-[-0.015em] leading-snug group-hover:text-[#FB923C] transition-colors"
+              title={name}
+            >
+              {name}
             </span>
-          </button>
 
-          {/* Action buttons & Top Right Status Indicator Icon */}
+            {/* Tier 3: Quiet Inline Metadata */}
+            {(headerExtra || creatorName) && (
+              <span className="mt-2 hidden sm:inline-flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
+                {headerExtra}
+                {creatorName && (
+                  <>
+                    <span className="text-zinc-700">&middot;</span>
+                    <span className="text-zinc-500">By {creatorName}</span>
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+
+          {/* Refined Bottom Action Bar */}
           <div
-            className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 pt-1 border-t border-slate-200/40"
+            className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#221E1A]"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Story 2: Attach Media (hidden when moved into dropdown) */}
-            {!isUncategorized && !readOnly && !hideInlineMediaButton && (
-              <button
-                type="button"
-                onClick={() => setShowMediaModal(true)}
-                title={`Attach media for ${name}`}
-                aria-label={`Attach images and videos to ${name}`}
-                className="grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border border-[rgba(15,23,42,0.12)] bg-white text-[#334155] transition-all hover:text-[#F97316] hover:border-[rgba(249,115,22,0.3)] shadow-2xs cursor-pointer"
-              >
-                <Paperclip size={12} className="sm:w-3.5 sm:h-3.5" />
-              </button>
-            )}
+            {/* Left: Status Indicator */}
+            <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+              {!isUncategorized && !readOnly && (
+                autoStatus ? (
+                  <span
+                    title={`Status: ${getEpicStatusLabel(optimisticStatus)} (auto-updated from stories)`}
+                    aria-label={`Status: ${getEpicStatusLabel(optimisticStatus)} (automatic)`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#0E0C0A] px-2 py-1 text-[11px] font-medium text-zinc-300 min-w-0 max-w-full"
+                  >
+                    <span className="shrink-0 flex items-center">{renderStatusIcon()}</span>
+                    <span className="hidden sm:inline truncate">{getEpicStatusLabel(optimisticStatus)}</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCycleStatus}
+                    title={`Status: ${getEpicStatusLabel(optimisticStatus)} • Click to advance status`}
+                    aria-label={`Current status: ${getEpicStatusLabel(optimisticStatus)}. Click to cycle.`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#0E0C0A] px-2 py-1 text-[11px] font-medium text-zinc-300 transition hover:border-[#F97316]/50 hover:text-white cursor-pointer min-w-0 max-w-full"
+                  >
+                    <span className="shrink-0 flex items-center">{renderStatusIcon()}</span>
+                    <span className="hidden sm:inline truncate">{getEpicStatusLabel(optimisticStatus)}</span>
+                  </button>
+                )
+              )}
+            </div>
 
-            {/* Story 1: Status Indicator Icon (auto-managed when autoStatus=true) */}
-            {!isUncategorized && !readOnly && (
-              autoStatus ? (
-                <span
-                  title={`Status: ${getEpicStatusLabel(optimisticStatus)} (auto-updated from stories)`}
-                  aria-label={`Status: ${getEpicStatusLabel(optimisticStatus)} (automatic)`}
-                  className={`relative grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border shadow-2xs ${columnConfig.badgeBg} ${columnConfig.borderColor} border-[rgba(15,23,42,0.12)]`}
-                >
-                  {renderStatusIcon()}
-                </span>
-              ) : (
+            {/* Right: Attach Media + Actions */}
+            <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+              {!isUncategorized && !readOnly && !hideInlineMediaButton && (
                 <button
                   type="button"
-                  onClick={handleCycleStatus}
-                  title={`Status: ${getEpicStatusLabel(optimisticStatus)} • Click to advance status`}
-                  aria-label={`Current status: ${getEpicStatusLabel(optimisticStatus)}. Click to cycle.`}
-                  className={`group/icon relative grid h-6 w-6 sm:h-7 sm:w-7 place-items-center rounded-lg border transition-all duration-150 hover:scale-105 active:scale-95 shadow-2xs ${columnConfig.badgeBg} ${columnConfig.borderColor} border-[rgba(15,23,42,0.12)] hover:border-[#F97316]`}
+                  onClick={() => setShowMediaModal(true)}
+                  title={`Attach media for ${name}`}
+                  aria-label={`Attach images and videos to ${name}`}
+                  className="grid h-7 w-7 place-items-center rounded-lg border border-[#26211D] bg-[#0E0C0A] text-zinc-400 transition hover:text-[#FB923C] hover:border-[#F97316]/40 cursor-pointer"
                 >
-                  {renderStatusIcon()}
-                  <span className="sr-only">
-                    {getEpicStatusLabel(optimisticStatus)} - Click to cycle status
-                  </span>
+                  <Paperclip size={13} />
                 </button>
-              )
-            )}
+              )}
 
-            {actions}
+              {actions}
+            </div>
           </div>
         </div>
 
-        {/* Mobile Sub-Row: Clean Full-Width Metadata & Clamped Description */}
-        <div className="sm:hidden mt-2 pt-1.5 border-t border-[rgba(15,23,42,0.06)] pl-7 pr-1 space-y-1">
-          {/* Mobile Metadata: Priority Selector + Approved Count + Creator */}
-          <div className="flex items-center gap-1.5 text-[10px] text-[#475569] flex-wrap">
+        {/* Mobile Sub-Row */}
+        <div className="sm:hidden mt-3 pt-2.5 border-t border-[#221E1A] space-y-1.5">
+          <div className="flex items-center gap-2 text-[10px] text-zinc-400 flex-wrap">
             {!readOnly && renderPrioritySelect(true)}
             {headerExtra}
             {creatorName && (
               <>
-                <span className="text-[rgba(15,23,42,0.2)]">•</span>
-                <span className="truncate">By {creatorName}</span>
+                <span className="text-zinc-700">&middot;</span>
+                <span className="truncate text-zinc-500">By {creatorName}</span>
               </>
             )}
           </div>
-
-          {/* Mobile Description (Clamped to 2 lines, spanning full width) */}
           {cleanDesc && (
-            <p className="text-[11px] text-[#475569] line-clamp-2 leading-relaxed">
+            <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed">
               {cleanDesc}
             </p>
           )}
@@ -323,11 +340,11 @@ export function EpicFolder({
       </div>
 
       {isExpanded && (
-        <div id={contentId} className="p-2.5 sm:p-4 bg-transparent animate-in fade-in-50 duration-150">
+        <div id={contentId} className="p-3 sm:p-4 bg-[#0E0C0A]/45 rounded-b-2xl animate-in fade-in-50 duration-150">
           {discussion && <div className="mb-3 sm:mb-4">{discussion}</div>}
           {storyCount === 0 ? (
-            <div className="rounded-xl border border-dashed border-[rgba(15,23,42,0.12)] bg-[#F8F9FB]/60 py-6 px-3 text-center">
-              <p className="text-xs text-[#334155]">{emptyMessage}</p>
+            <div className="rounded-xl border border-dashed border-[#26211D] bg-[#12100E]/60 py-6 px-3 text-center">
+              <p className="text-xs text-zinc-400">{emptyMessage}</p>
               {emptyAction && <div className="mt-3 flex justify-center">{emptyAction}</div>}
             </div>
           ) : (

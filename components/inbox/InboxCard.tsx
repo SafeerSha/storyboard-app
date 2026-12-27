@@ -50,34 +50,34 @@ function formatRelativeTime(dateString: string) {
 function getTypeMeta(type: InboxItemType) {
   switch (type) {
     case "upcoming_project":
-      return { label: "Upcoming Project", icon: "📱", color: "text-blue-700 bg-blue-50 border-blue-200/80" };
+      return { label: "Upcoming Project", icon: "📱", color: "text-sky-300 bg-sky-500/12 border-sky-400/25" };
     case "research":
-      return { label: "Research", icon: "🔬", color: "text-purple-700 bg-purple-50 border-purple-200/80" };
+      return { label: "Research", icon: "🔬", color: "text-purple-300 bg-purple-500/12 border-purple-400/25" };
     case "opportunity":
-      return { label: "Opportunity", icon: "⚡", color: "text-emerald-700 bg-emerald-50 border-emerald-200/80" };
+      return { label: "Opportunity", icon: "⚡", color: "text-emerald-300 bg-emerald-500/12 border-emerald-400/25" };
     case "experiment":
-      return { label: "Experiment", icon: "🧪", color: "text-cyan-700 bg-cyan-50 border-cyan-200/80" };
+      return { label: "Experiment", icon: "🧪", color: "text-cyan-300 bg-cyan-500/12 border-cyan-400/25" };
     case "feature":
-      return { label: "Feature", icon: "🧩", color: "text-indigo-700 bg-indigo-50 border-indigo-200/80" };
+      return { label: "Feature", icon: "🧩", color: "text-indigo-300 bg-indigo-500/12 border-indigo-400/25" };
     default:
-      return { label: "Product Idea", icon: "🧠", color: "text-amber-700 bg-amber-50 border-amber-200/80" };
+      return { label: "Product Idea", icon: "🧠", color: "text-amber-300 bg-amber-500/12 border-amber-400/25" };
   }
 }
 
 function getStatusBadge(status: InboxItemStatus) {
   switch (status) {
     case "exploring":
-      return { label: "Exploring", className: "bg-sky-50 text-sky-700 border-sky-200/80" };
+      return { label: "Exploring", className: "bg-sky-500/10 text-sky-300 border-sky-400/20" };
     case "researching":
-      return { label: "Researching", className: "bg-purple-50 text-purple-700 border-purple-200/80" };
+      return { label: "Researching", className: "bg-purple-500/10 text-purple-300 border-purple-400/20" };
     case "planned":
-      return { label: "Planned", className: "bg-indigo-50 text-indigo-700 border-indigo-200/80" };
+      return { label: "Planned", className: "bg-indigo-500/10 text-indigo-300 border-indigo-400/20" };
     case "ready":
-      return { label: "Ready", className: "bg-emerald-50 text-emerald-700 border-emerald-200/80" };
+      return { label: "Ready", className: "bg-emerald-500/10 text-emerald-300 border-emerald-400/20" };
     case "archived":
-      return { label: "Archived", className: "bg-zinc-100 text-zinc-600 border-zinc-200" };
+      return { label: "Archived", className: "bg-zinc-500/10 text-zinc-400 border-zinc-500/20" };
     default:
-      return { label: "Inbox", className: "bg-slate-100 text-slate-700 border-slate-200" };
+      return { label: "Inbox", className: "bg-[#1A1614] text-zinc-300 border-[#26211D]" };
   }
 }
 
@@ -85,22 +85,22 @@ function getPriorityIndicator(priority: InboxItemPriority) {
   switch (priority) {
     case "high":
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/80">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-          High priority
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-400/25">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+          High
         </span>
       );
     case "low":
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 bg-slate-50 px-2 py-0.5 rounded-full border border-slate-200">
-          <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-          Low priority
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 bg-zinc-500/10 px-2 py-0.5 rounded-full border border-zinc-500/20">
+          <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+          Low
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 bg-indigo-50/70 px-2 py-0.5 rounded-full border border-indigo-100">
-          <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded-full border border-indigo-400/25">
+          <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
           Medium
         </span>
       );
@@ -166,11 +166,11 @@ export function InboxCard({
   ];
 
   return (
-    <div className="group relative rounded-2xl border border-[#E2E6EF] bg-white p-5 transition-all duration-150 hover:border-slate-300 hover:shadow-card flex flex-col justify-between">
+    <div className="group relative rounded-2xl border border-[#26211D] bg-[#12100E] p-5 transition-all duration-150 hover:border-[#3A322B] hover:bg-[#171411] flex flex-col justify-between">
       <div>
         {/* Top Header Row */}
         <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium border ${typeMeta.color}`}
             >
@@ -196,7 +196,7 @@ export function InboxCard({
               trigger={
                 <button
                   type="button"
-                  className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+                  className="grid h-8 w-8 place-items-center rounded-lg text-zinc-500 hover:bg-[#1A1614] hover:text-zinc-200 transition cursor-pointer"
                   aria-label="Idea options"
                 >
                   <MoreHorizontal size={16} />
@@ -207,43 +207,43 @@ export function InboxCard({
         </div>
 
         {/* Title */}
-        <Link href={`/inbox/${item.id}`} className="block mt-3 group-hover:text-[#C2410C] transition">
-          <h3 className="text-base font-semibold tracking-tight text-[#111827] group-hover:text-[#C2410C] transition line-clamp-1">
+        <Link href={`/inbox/${item.id}`} className="block mt-3.5 transition">
+          <h3 className="text-[15px] font-semibold tracking-tight text-white group-hover:text-[#FB923C] transition line-clamp-2 leading-snug">
             {item.title}
           </h3>
         </Link>
 
         {/* Description / Content */}
         {item.description ? (
-          <p className="mt-1.5 text-xs text-[#64748B] line-clamp-2 leading-relaxed">
+          <p className="mt-2 text-xs text-zinc-400 line-clamp-2 leading-relaxed">
             {item.description}
           </p>
         ) : (
-          <p className="mt-1.5 text-xs text-slate-400 italic">No description recorded yet.</p>
+          <p className="mt-2 text-xs text-zinc-600 italic">No description recorded yet.</p>
         )}
       </div>
 
       {/* Footer / Converted Banner / Relative time */}
-      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs">
+      <div className="mt-4 pt-3 border-t border-[#221E1A] flex items-center justify-between gap-3 text-xs">
         {item.converted_project_id ? (
           <Link
             href={`/project/${item.converted_project_id}`}
-            className="inline-flex items-center gap-1.5 font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md hover:underline"
+            className="inline-flex items-center gap-1.5 font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-400/20 px-2 py-0.5 rounded-md hover:underline"
             onClick={(e) => e.stopPropagation()}
           >
-            <CheckCircle2 size={13} className="text-emerald-600" />
-            <span>Converted to project</span>
-            <ArrowRight size={12} />
+            <CheckCircle2 size={12} className="text-emerald-400" />
+            <span>Converted</span>
+            <ArrowRight size={11} />
           </Link>
         ) : (
-          <span className="text-[11px] text-slate-400">
+          <span className="text-[11px] text-zinc-500 tabular-nums">
             Updated {formatRelativeTime(item.updated_at)}
           </span>
         )}
 
         <Link
           href={`/inbox/${item.id}`}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-[#C2410C] hover:text-[#B58422] transition ml-auto"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-[#FB923C] hover:text-[#FDBA74] transition ml-auto"
         >
           <span>Explore</span>
           <ArrowRight size={13} />

@@ -1,6 +1,6 @@
 export type StoryLifecycleStatus = "new" | "active" | "done";
 
-export type StoryType = "feature" | "bug" | "improvement";
+export type StoryType = "feature" | "bug" | "test";
 
 export const STORY_TYPE_CONFIG: Record<
   StoryType,
@@ -14,8 +14,8 @@ export const STORY_TYPE_CONFIG: Record<
     label: "Bug",
     badgeClass: "bg-rose-500/15 text-rose-300 border-rose-400/35",
   },
-  improvement: {
-    label: "Improvement",
+  test: {
+    label: "Test",
     badgeClass: "bg-violet-500/15 text-violet-300 border-violet-400/35",
   },
 };
@@ -23,20 +23,20 @@ export const STORY_TYPE_CONFIG: Record<
 export function normalizeStoryType(type?: string | null): StoryType {
   const t = (type || "").toLowerCase().trim();
   if (t === "bug") return "bug";
-  if (t === "improvement" || t === "feature_change" || t === "enhancement") return "improvement";
+  if (t === "test" || t === "testing" || t === "qa") return "test";
   return "feature";
 }
 
 export function extractStoryType(story: { story_type?: string | null; description?: string | null }): StoryType {
   if (story.story_type) return normalizeStoryType(story.story_type);
-  const match = (story.description || "").match(/<!--type:(feature|bug|improvement)-->/i);
+  const match = (story.description || "").match(/<!--type:(feature|bug|test|improvement)-->/i);
   if (match) return normalizeStoryType(match[1]);
   return "feature";
 }
 
 export function cleanStoryDescription(description?: string | null): string {
   if (!description) return "";
-  return description.replace(/<!--type:(feature|bug|improvement)-->/gi, "").trim();
+  return description.replace(/<!--type:(feature|bug|test|improvement)-->/gi, "").trim();
 }
 
 export function embedStoryTypeInDescription(description: string, storyType: StoryType): string {

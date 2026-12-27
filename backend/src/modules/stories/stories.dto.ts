@@ -53,12 +53,12 @@ export class CreateStoryDto {
   status?: string;
 
   @IsOptional()
-  @IsIn(['feature', 'bug', 'improvement'])
-  storyType?: 'feature' | 'bug' | 'improvement';
+  @IsIn(['feature', 'bug', 'test'])
+  storyType?: 'feature' | 'bug' | 'test';
 
   @IsOptional()
-  @IsIn(['feature', 'bug', 'improvement'])
-  story_type?: 'feature' | 'bug' | 'improvement';
+  @IsIn(['feature', 'bug', 'test'])
+  story_type?: 'feature' | 'bug' | 'test';
 
   @IsOptional()
   @IsString()
@@ -115,12 +115,12 @@ export class UpdateStoryDto {
   status?: string;
 
   @IsOptional()
-  @IsIn(['feature', 'bug', 'improvement'])
-  storyType?: 'feature' | 'bug' | 'improvement';
+  @IsIn(['feature', 'bug', 'test'])
+  storyType?: 'feature' | 'bug' | 'test';
 
   @IsOptional()
-  @IsIn(['feature', 'bug', 'improvement'])
-  story_type?: 'feature' | 'bug' | 'improvement';
+  @IsIn(['feature', 'bug', 'test'])
+  story_type?: 'feature' | 'bug' | 'test';
 
   @IsOptional()
   @IsString()

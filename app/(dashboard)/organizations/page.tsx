@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowUpRight,
   AtSign,
   Building2,
   Check,
@@ -15,6 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/lib/toast";
@@ -58,6 +61,41 @@ interface LookupUser {
   currentRole?: string | null;
 }
 
+interface OrgProject {
+  id: string;
+  name: string;
+  status?: string;
+  organizationId?: string | null;
+  total?: number;
+}
+
+const ORG_AVATAR_TONES = [
+  "bg-[#F97316]/18 text-[#FB923C] border-[#F97316]/35",
+  "bg-sky-500/15 text-sky-300 border-sky-400/30",
+  "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+  "bg-violet-500/15 text-violet-300 border-violet-400/30",
+  "bg-amber-500/15 text-amber-300 border-amber-400/30",
+  "bg-rose-500/15 text-rose-300 border-rose-400/30",
+  "bg-cyan-500/15 text-cyan-300 border-cyan-400/30",
+  "bg-indigo-500/15 text-indigo-300 border-indigo-400/30",
+];
+
+function getOrgAvatarTone(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return ORG_AVATAR_TONES[hash % ORG_AVATAR_TONES.length];
+}
+
+function getOrgInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return name.trim().slice(0, 2).toUpperCase() || "OR";
+}
+
 function formatOrgRole(role?: string | null): string {
   if (role === "admin") return "Partner";
   if (role === "owner") return "Owner";
@@ -68,6 +106,7 @@ function formatOrgRole(role?: string | null): string {
 
 export default function OrganizationsPage() {
   const [orgs, setOrgs] = useState<OrganizationItem[]>([]);
+  const [allProjects, setAllProjects] = useState<OrgProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [myReqlyId, setMyReqlyId] = useState<string>("");
@@ -111,6 +150,9 @@ export default function OrganizationsPage() {
   const [deleting, setDeleting] = useState(false);
 
   const selectedOrg = orgs.find((o) => o.id === selectedOrgId) ?? null;
+  const selectedOrgProjects = allProjects.filter(
+    (p) => p.organizationId && p.organizationId === selectedOrgId
+  );
   const canManageSelected =
     selectedOrg?.role === "owner" || selectedOrg?.role === "admin";
   const canLeaveSelected = Boolean(
@@ -121,9 +163,10 @@ export default function OrganizationsPage() {
   async function fetchInitial() {
     setLoading(true);
     try {
-      const [orgsRes, meRes] = await Promise.all([
+      const [orgsRes, meRes, projectsRes] = await Promise.all([
         fetch("/api/organizations"),
         fetch("/api/auth/me"),
+        fetch("/api/projects"),
       ]);
       if (orgsRes.ok) {
         const data = await orgsRes.json();
@@ -140,6 +183,19 @@ export default function OrganizationsPage() {
         const handle = me?.user?.reqlyId ?? "";
         setMyReqlyId(handle);
         setReqlyIdDraft(handle);
+      }
+      if (projectsRes.ok) {
+        const projData = await projectsRes.json();
+        const list = Array.isArray(projData.projects) ? projData.projects : [];
+        setAllProjects(
+          list.map((p: any) => ({
+            id: String(p.id),
+            name: String(p.name ?? ""),
+            status: p.status ?? "active",
+            organizationId: p.organizationId ?? p.organization_id ?? null,
+            total: typeof p.total === "number" ? p.total : undefined,
+          }))
+        );
       }
     } catch {
       toast.error("Unable to load organizations");
@@ -496,80 +552,83 @@ export default function OrganizationsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-100">
-            Organizations
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-zinc-400">
-            Create workspaces, manage members by unique <span className="font-mono text-zinc-300">@reqlyId</span> or email.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {!editingReqlyId ? (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#26211D] bg-[#12100E] px-3 py-1.5 text-xs">
-              <span className="text-zinc-500">Your ID:</span>
-              <span className="font-mono font-semibold text-[#FB923C]">
-                {myReqlyId ? `@${myReqlyId}` : "Not set"}
-              </span>
-              {myReqlyId && (
+    <div>
+      <DashboardHeader
+        eyebrow="WORKSPACES"
+        title="Organizations"
+        description="Create workspaces and manage members by unique @reqlyId or email."
+        badge={
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums ml-2">
+            <span className="font-bold text-white">{orgs.length}</span>
+            <span className="text-zinc-400">{orgs.length === 1 ? "Org" : "Orgs"}</span>
+          </span>
+        }
+        actions={
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {!editingReqlyId ? (
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#26211D] bg-[#12100E] px-3 py-1.5 text-xs">
+                <span className="text-zinc-500">Your ID:</span>
+                <span className="font-mono font-semibold text-[#FB923C]">
+                  {myReqlyId ? `@${myReqlyId}` : "Not set"}
+                </span>
+                {myReqlyId && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(`@${myReqlyId}`);
+                      setCopiedId(true);
+                      setTimeout(() => setCopiedId(false), 1800);
+                      toast.success("Copied your REQly ID");
+                    }}
+                    className="text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                    title="Copy your REQly ID"
+                  >
+                    {copiedId ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(`@${myReqlyId}`);
-                    setCopiedId(true);
-                    setTimeout(() => setCopiedId(false), 1800);
-                    toast.success("Copied your REQly ID");
-                  }}
-                  className="text-zinc-400 hover:text-zinc-100 cursor-pointer"
-                  title="Copy your REQly ID"
+                  onClick={() => setEditingReqlyId(true)}
+                  className="ml-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-100 underline cursor-pointer"
                 >
-                  {copiedId ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+                  {myReqlyId ? "Edit" : "Set"}
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setEditingReqlyId(true)}
-                className="ml-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-100 underline cursor-pointer"
-              >
-                {myReqlyId ? "Edit" : "Set"}
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSaveReqlyId} className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={reqlyIdDraft}
-                onChange={(e) => setReqlyIdDraft(e.target.value)}
-                placeholder="your-handle"
-                className="h-8 w-36 rounded-lg border border-[#26211D] bg-[#080706] px-2.5 font-mono text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none"
-              />
-              <Button type="submit" size="sm" variant="primary" isLoading={savingReqlyId}>
-                Save
-              </Button>
-              <button
-                type="button"
-                onClick={() => setEditingReqlyId(false)}
-                className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
-              >
-                <X size={14} />
-              </button>
-            </form>
-          )}
+              </div>
+            ) : (
+              <form onSubmit={handleSaveReqlyId} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={reqlyIdDraft}
+                  onChange={(e) => setReqlyIdDraft(e.target.value)}
+                  placeholder="your-handle"
+                  className="h-8 w-36 rounded-lg border border-[#26211D] bg-[#080706] px-2.5 font-mono text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none"
+                />
+                <Button type="submit" size="sm" variant="primary" isLoading={savingReqlyId}>
+                  Save
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setEditingReqlyId(false)}
+                  className="p-1 text-zinc-400 hover:text-zinc-100 cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </form>
+            )}
 
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<Plus size={15} />}
-            onClick={() => setCreateOpen(true)}
-          >
-            Create Organization
-          </Button>
-        </div>
-      </div>
+            <Button
+              variant="primary"
+              size="md"
+              leftIcon={<Plus size={15} />}
+              onClick={() => setCreateOpen(true)}
+            >
+              Create Organization
+            </Button>
+          </div>
+        }
+      />
+
+      <main className="mx-auto max-w-[1720px] px-4 py-5 pb-28 sm:px-6 lg:px-8">
 
       {loading ? (
         <div className="flex items-center justify-center py-20 text-zinc-400 gap-2 text-sm">
@@ -597,9 +656,12 @@ export default function OrganizationsPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-5 items-start">
-          {/* Org List */}
-          <div className="space-y-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+          {/* Left Sticky Sidebar Org List */}
+          <aside className="w-full lg:w-64 xl:w-72 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3 space-y-1.5 lg:sticky lg:top-20">
+            <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              Organizations ({orgs.length})
+            </div>
             {orgs.map((org) => {
               const active = org.id === selectedOrgId;
               return (
@@ -607,49 +669,73 @@ export default function OrganizationsPage() {
                   key={org.id}
                   type="button"
                   onClick={() => setSelectedOrgId(org.id)}
-                  className={`w-full text-left rounded-2xl border p-4 transition cursor-pointer ${
+                  className={`w-full text-left rounded-xl border px-3 py-2.5 transition cursor-pointer ${
                     active
-                      ? "border-[#F97316]/60 bg-[#1A1614]"
-                      : "border-[#26211D] bg-[#12100E] hover:border-zinc-700"
+                      ? "border-[#F97316]/50 bg-[#F97316]/12"
+                      : "border-transparent bg-transparent hover:bg-[#1A1614] hover:border-[#26211D]"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-zinc-100">{org.name}</p>
-                      <p className="truncate font-mono text-[11px] text-zinc-500 mt-0.5">
-                        {org.slug}
-                      </p>
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border text-xs font-bold ${getOrgAvatarTone(
+                        org.id || org.name
+                      )}`}
+                    >
+                      {getOrgInitials(org.name)}
                     </div>
-                    {org.role && (
-                      <span className="shrink-0 rounded-md border border-[#26211D] bg-[#080706] px-2 py-0.5 text-[10px] font-semibold uppercase text-[#FB923C]">
-                        {formatOrgRole(org.role)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-3 flex items-center gap-4 text-[11px] text-zinc-400">
-                    <span className="inline-flex items-center gap-1">
-                      <Users size={12} /> {org.memberCount}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <FolderKanban size={12} /> {org.projectCount}
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={`truncate text-sm font-semibold ${active ? "text-white" : "text-zinc-200"}`}>
+                          {org.name}
+                        </p>
+                        {org.role && (
+                          <span className="shrink-0 rounded-md border border-[#26211D] bg-[#080706] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#FB923C]">
+                            {formatOrgRole(org.role)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex items-center justify-between gap-2">
+                        <p className="truncate font-mono text-[11px] text-zinc-500">
+                          {org.slug}
+                        </p>
+                        <div className="flex items-center gap-2.5 text-[10px] text-zinc-400 tabular-nums shrink-0">
+                          <span className="inline-flex items-center gap-0.5">
+                            <Users size={10} /> {org.memberCount}
+                          </span>
+                          <span className="inline-flex items-center gap-0.5">
+                            <FolderKanban size={10} /> {org.projectCount}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </button>
               );
             })}
-          </div>
+          </aside>
 
+          {/* Center + Right Container: stacks vertically on lg, 2-col side-by-side on xl+ */}
+          <div className="flex-1 min-w-0 flex flex-col xl:flex-row xl:items-start gap-5">
           {/* Selected Org Members & Invites */}
           {selectedOrg && (
-            <div className="rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 space-y-6">
+            <section className="flex-1 min-w-0 w-full rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 space-y-6">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-zinc-100">{selectedOrg.name}</h2>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    {canManageSelected
-                      ? "Add members by @reqlyId or email, and manage workspace access."
-                      : "Members of this organization."}
-                  </p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border text-sm font-bold ${getOrgAvatarTone(
+                      selectedOrg.id || selectedOrg.name
+                    )}`}
+                  >
+                    {getOrgInitials(selectedOrg.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-semibold text-zinc-100 truncate">{selectedOrg.name}</h2>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      {canManageSelected
+                        ? "Add members by @reqlyId or email, and manage workspace access."
+                        : "Members of this organization."}
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {canDeleteSelected && (
@@ -685,8 +771,8 @@ export default function OrganizationsPage() {
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                     Find & Add Member
                   </p>
-                  <form onSubmit={handleAddMember} className="flex flex-col sm:flex-row gap-2">
-                    <div ref={searchBoxRef} className="relative flex-1">
+                  <form onSubmit={handleAddMember} className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+                    <div ref={searchBoxRef} className="relative flex-1 min-w-[200px]">
                       <AtSign
                         size={14}
                         className="absolute left-3 top-1/2 -translate-y-1/2 text-white pointer-events-none"
@@ -944,10 +1030,76 @@ export default function OrganizationsPage() {
                   </div>
                 </div>
               )}
-            </div>
+            </section>
           )}
+
+          {/* Right-End Organization Projects Card */}
+          {selectedOrg && (
+            <aside className="w-full xl:w-72 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-4 space-y-3 xl:sticky xl:top-20">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  <FolderKanban size={12} className="text-[#F97316]" />
+                  <span>Projects ({selectedOrgProjects.length})</span>
+                </div>
+                <Link
+                  href="/projects"
+                  className="text-[11px] font-medium text-[#FB923C] hover:underline"
+                >
+                  View all
+                </Link>
+              </div>
+
+              {selectedOrgProjects.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#26211D] bg-[#080706]/60 px-3 py-5 text-center">
+                  <p className="text-xs text-zinc-400">No projects linked yet</p>
+                  <p className="mt-1 text-[11px] text-zinc-500">
+                    Open any project and assign it from the Organization menu.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {selectedOrgProjects.map((proj) => (
+                    <Link
+                      key={proj.id}
+                      href={`/project/${proj.id}`}
+                      className="group flex items-center justify-between gap-2.5 rounded-xl border border-[#26211D] bg-[#0E0C0A] px-3 py-2.5 hover:border-[#F97316]/40 hover:bg-[#1A1614] transition"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-zinc-200 group-hover:text-white">
+                          {proj.name}
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-2 text-[10px] text-zinc-500">
+                          <span className="inline-flex items-center gap-1 capitalize">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                (proj.status || "active").toLowerCase() === "archived"
+                                  ? "bg-zinc-500"
+                                  : "bg-emerald-400"
+                              }`}
+                            />
+                            {proj.status || "active"}
+                          </span>
+                          {typeof proj.total === "number" && (
+                            <span className="tabular-nums">
+                              {proj.total} {proj.total === 1 ? "story" : "stories"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <ArrowUpRight
+                        size={13}
+                        className="shrink-0 text-zinc-500 group-hover:text-[#FB923C] transition"
+                      />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </aside>
+          )}
+          </div>
         </div>
       )}
+      </main>
 
       {/* Delete Organization Modal */}
       <Modal

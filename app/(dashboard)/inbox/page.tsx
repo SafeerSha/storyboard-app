@@ -165,194 +165,249 @@ export default function ProjectInboxPage() {
         eyebrow="PERSONAL WORKSPACE"
         title="Project Inbox"
         description="Ideas, opportunities, and things worth exploring before they become formal projects."
-        actions={
-          <Button
-            variant="primary"
-            size="md"
-            leftIcon={<Plus size={15} />}
-            onClick={() => setCaptureOpen(true)}
-          >
-            Capture idea
-          </Button>
+        badge={
+          <div className="hidden lg:flex items-center gap-1.5 ml-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1 text-[11px] font-medium text-zinc-300 tabular-nums">
+              <span className="font-bold text-white">{metrics.totalActive}</span>
+              <span className="text-zinc-400">Active</span>
+            </span>
+            {metrics.researchNeeded > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-500/25 bg-purple-500/10 px-2.5 py-1 text-[11px] font-medium text-purple-300 tabular-nums">
+                <span className="font-bold">{metrics.researchNeeded}</span>
+                <span className="text-purple-300/80">Research</span>
+              </span>
+            )}
+          </div>
         }
-      />
-
-      <main className="mx-auto max-w-[1720px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6">
-        {/* Needs Attention / Metrics Summary Banner */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-          <div className="rounded-xl border border-[#E2E6EF] bg-white p-4 shadow-card">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Active Concepts
-            </p>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-[#111827]">
-              {metrics.totalActive}
-            </p>
-            <p className="text-[11px] text-[#64748B] mt-0.5">Pre-project ideas</p>
-          </div>
-
-          <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 shadow-card">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
-                High Priority
-              </p>
-              <Flame size={14} className="text-amber-600" />
-            </div>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-amber-950">
-              {metrics.highPriority}
-            </p>
-            <p className="text-[11px] text-amber-700 mt-0.5">Needs attention</p>
-          </div>
-
-          <div className="rounded-xl border border-purple-200/80 bg-purple-50/40 p-4 shadow-card">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-purple-800">
-              Research Needed
-            </p>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-purple-950">
-              {metrics.researchNeeded}
-            </p>
-            <p className="text-[11px] text-purple-700 mt-0.5">Awaiting investigation</p>
-          </div>
-
-          <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-4 shadow-card">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-800">
-              Upcoming
-            </p>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-blue-950">
-              {metrics.upcomingCount}
-            </p>
-            <p className="text-[11px] text-blue-700 mt-0.5">Next in pipeline</p>
-          </div>
-        </div>
-
-        {/* Search & Filter Bar */}
-        <div className="space-y-3">
-          {/* Category Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {CATEGORY_TABS.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
-                    active
-                      ? "bg-[#111827] text-white shadow-xs"
-                      : "bg-white border border-[#E2E6EF] text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  }`}
-                >
-                  {tab.icon && <span>{tab.icon}</span>}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Search, Priority, and Sort Controls */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-sm">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        actions={
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+              />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search ideas, notes, concepts..."
-                className="h-9 w-full rounded-xl border border-[#E2E6EF] bg-white pl-9 pr-3.5 text-xs sm:text-sm text-[#111827] outline-none transition focus:border-[#4F46E5] focus:ring-1 focus:ring-[#4F46E5]"
+                aria-label="Search inbox ideas"
+                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706]/90 pl-9 pr-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:outline-none"
               />
             </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value)}
-                className="h-9 rounded-xl border border-[#E2E6EF] bg-white px-3 text-xs sm:text-sm font-medium text-slate-700 outline-none transition focus:border-[#4F46E5] cursor-pointer"
-              >
-                <option value="all">All Priorities</option>
-                <option value="high">High Priority</option>
-                <option value="medium">Medium Priority</option>
-                <option value="low">Low Priority</option>
-              </select>
-
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="h-9 rounded-xl border border-[#E2E6EF] bg-white px-3 text-xs sm:text-sm font-medium text-slate-700 outline-none transition focus:border-[#4F46E5] cursor-pointer"
-              >
-                <option value="updated_at">Recently Updated</option>
-                <option value="created_at">Recently Captured</option>
-                <option value="priority">Priority Order</option>
-                <option value="status">Status</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Content Section */}
-        {loading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div
-                key={i}
-                className="h-44 rounded-2xl border border-[#E2E6EF] bg-white p-5 animate-pulse space-y-3"
-              >
-                <div className="h-4 bg-slate-200 rounded w-1/3" />
-                <div className="h-5 bg-slate-200 rounded w-3/4" />
-                <div className="h-12 bg-slate-100 rounded w-full" />
-              </div>
-            ))}
-          </div>
-        ) : error ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
-            <AlertCircle size={24} className="mx-auto text-rose-600 mb-2" />
-            <h3 className="text-sm font-semibold text-rose-900">Unable to load your inbox</h3>
-            <p className="text-xs text-rose-700 mt-1 max-w-sm mx-auto">{error}</p>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-4"
-              onClick={loadItems}
-            >
-              Try again
-            </Button>
-          </div>
-        ) : filteredItems.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E6EF] bg-white p-12 text-center">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#F97316]/15 text-[#FB923C] mx-auto mb-3">
-              <Lightbulb size={24} />
-            </div>
-            <h3 className="text-base font-semibold text-[#111827]">
-              {searchQuery || priorityFilter !== "all" || activeTab !== "all"
-                ? "No matching ideas found"
-                : "A place for ideas before they become projects"}
-            </h3>
-            <p className="mt-1 text-xs sm:text-sm text-[#64748B] max-w-md mx-auto leading-relaxed">
-              {searchQuery || priorityFilter !== "all" || activeTab !== "all"
-                ? "Try adjusting your filters or search query to find what you're looking for."
-                : "Capture anything worth exploring, researching, or building without needing to create a formal project."}
-            </p>
             <Button
               variant="primary"
               size="md"
               leftIcon={<Plus size={15} />}
-              className="mt-5"
               onClick={() => setCaptureOpen(true)}
             >
-              Capture your first idea
+              Capture idea
             </Button>
           </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredItems.map((item) => (
-              <InboxCard
-                key={item.id}
-                item={item}
-                onConvert={(it) => setConvertingItem(it)}
-                onArchiveToggle={handleArchiveToggle}
-                onDelete={(it) => setItemToDelete(it)}
-              />
-            ))}
-          </div>
-        )}
+        }
+      />
+
+      <main className="mx-auto max-w-[1720px] px-4 py-5 pb-28 sm:px-6 lg:px-8">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+          {/* Left Sticky Filter Sidebar */}
+          <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:sticky lg:top-20">
+            <div>
+              <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Categories
+              </div>
+              <div className="flex flex-row flex-wrap lg:flex-col gap-1">
+                {CATEGORY_TABS.map((tab) => {
+                  const active = activeTab === tab.id;
+                  const count =
+                    tab.id === "all"
+                      ? items.filter((i) => i.status !== "archived").length
+                      : tab.id === "archived"
+                      ? items.filter((i) => i.status === "archived").length
+                      : items.filter((i) => i.status !== "archived" && i.type === tab.id).length;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                        active
+                          ? "bg-[#F97316] text-white shadow-xs"
+                          : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 truncate">
+                        {tab.icon && <span className="text-xs leading-none">{tab.icon}</span>}
+                        <span className="truncate">{tab.label}</span>
+                      </span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${
+                          active ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="border-t border-[#26211D] pt-4 space-y-3">
+              <div>
+                <label
+                  htmlFor="inbox-priority-filter"
+                  className="block px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+                >
+                  Priority
+                </label>
+                <select
+                  id="inbox-priority-filter"
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value)}
+                  className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs font-medium text-zinc-200 outline-none transition focus:border-[#F97316] cursor-pointer"
+                >
+                  <option value="all">All Priorities</option>
+                  <option value="high">High Priority</option>
+                  <option value="medium">Medium Priority</option>
+                  <option value="low">Low Priority</option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="inbox-sort-filter"
+                  className="block px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+                >
+                  Sort By
+                </label>
+                <select
+                  id="inbox-sort-filter"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs font-medium text-zinc-200 outline-none transition focus:border-[#F97316] cursor-pointer"
+                >
+                  <option value="updated_at">Recently Updated</option>
+                  <option value="created_at">Recently Captured</option>
+                  <option value="priority">Priority Order</option>
+                  <option value="status">Status</option>
+                </select>
+              </div>
+            </div>
+
+            {(searchQuery.trim() || priorityFilter !== "all" || activeTab !== "all" || sortBy !== "updated_at") && (
+              <div className="border-t border-[#26211D] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setPriorityFilter("all");
+                    setActiveTab("all");
+                    setSortBy("updated_at");
+                  }}
+                  className="w-full rounded-xl border border-[#26211D] bg-[#1A1614] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-[#3A322B] hover:text-white transition cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              </div>
+            )}
+          </aside>
+
+          {/* Right Main Content */}
+          <section className="flex-1 min-w-0 space-y-4">
+            {/* Balanced Dark Metrics Strip */}
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="flex items-center justify-between rounded-xl border border-[#26211D] bg-[#12100E] px-4 py-3.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Active Concepts</span>
+                <span className="text-xl font-bold text-white tabular-nums">{metrics.totalActive}</span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3.5">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                  <Flame size={13} className="text-amber-400" />
+                  High Priority
+                </span>
+                <span className="text-xl font-bold text-amber-200 tabular-nums">{metrics.highPriority}</span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-purple-500/25 bg-purple-500/8 px-4 py-3.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-purple-300">Research Needed</span>
+                <span className="text-xl font-bold text-purple-200 tabular-nums">{metrics.researchNeeded}</span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-sky-500/25 bg-sky-500/8 px-4 py-3.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-300">Upcoming</span>
+                <span className="text-xl font-bold text-sky-200 tabular-nums">{metrics.upcomingCount}</span>
+              </div>
+            </div>
+
+            {/* Content Grid */}
+            {loading ? (
+              <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div
+                    key={i}
+                    className="h-44 rounded-2xl border border-[#26211D] bg-[#12100E] p-5 animate-pulse space-y-3"
+                  >
+                    <div className="h-4 bg-[#1A1614] rounded w-1/3" />
+                    <div className="h-5 bg-[#1A1614] rounded w-3/4" />
+                    <div className="h-12 bg-[#1A1614]/70 rounded w-full" />
+                  </div>
+                ))}
+              </div>
+            ) : error ? (
+              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center">
+                <AlertCircle size={24} className="mx-auto text-rose-400 mb-2" />
+                <h3 className="text-sm font-semibold text-rose-200">Unable to load your inbox</h3>
+                <p className="text-xs text-rose-300/80 mt-1 max-w-sm mx-auto">{error}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-4"
+                  onClick={loadItems}
+                >
+                  Try again
+                </Button>
+              </div>
+            ) : filteredItems.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#26211D] bg-[#12100E]/60 p-12 text-center">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#F97316]/15 text-[#FB923C] border border-[#F97316]/25 mx-auto mb-3">
+                  <Lightbulb size={24} />
+                </div>
+                <h3 className="text-base font-semibold text-white">
+                  {searchQuery || priorityFilter !== "all" || activeTab !== "all"
+                    ? "No matching ideas found"
+                    : "A place for ideas before they become projects"}
+                </h3>
+                <p className="mt-1 text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
+                  {searchQuery || priorityFilter !== "all" || activeTab !== "all"
+                    ? "Try adjusting your filters or search query to find what you're looking for."
+                    : "Capture anything worth exploring, researching, or building without needing to create a formal project."}
+                </p>
+                <Button
+                  variant="primary"
+                  size="md"
+                  leftIcon={<Plus size={15} />}
+                  className="mt-5"
+                  onClick={() => setCaptureOpen(true)}
+                >
+                  Capture your first idea
+                </Button>
+              </div>
+            ) : (
+              <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+                {filteredItems.map((item) => (
+                  <InboxCard
+                    key={item.id}
+                    item={item}
+                    onConvert={(it) => setConvertingItem(it)}
+                    onArchiveToggle={handleArchiveToggle}
+                    onDelete={(it) => setItemToDelete(it)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </main>
 
       {/* Modals */}

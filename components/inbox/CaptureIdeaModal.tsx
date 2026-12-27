@@ -6,6 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/lib/toast";
 import { Textarea } from "@/components/ui/Textarea";
+import { Select } from "@/components/ui/Select";
 import type { InboxItemPriority, InboxItemStatus, InboxItemType, ProjectInboxItem } from "@/lib/types";
 
 interface CaptureIdeaModalProps {
@@ -142,51 +143,60 @@ export function CaptureIdeaModal({ open, onClose, onCaptured }: CaptureIdeaModal
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Type
                 </label>
-                <select
+                <Select
                   value={type}
-                  onChange={(e) => setType(e.target.value as InboxItemType)}
-                  className="h-8 w-full rounded-lg border border-[#E2E6EF] bg-white px-2.5 text-xs text-[#111827] outline-none transition focus:border-[#4F46E5] cursor-pointer"
-                >
-                  <option value="idea">Idea</option>
-                  <option value="upcoming_project">Upcoming Project</option>
-                  <option value="research">Research</option>
-                  <option value="opportunity">Opportunity</option>
-                  <option value="experiment">Experiment</option>
-                  <option value="feature">Feature</option>
-                  <option value="other">Other</option>
-                </select>
+                  onChange={(val) => setType(val as InboxItemType)}
+                  ariaLabel="Idea type"
+                  size="sm"
+                  fullWidth
+                  options={[
+                    { value: "idea", label: "Idea" },
+                    { value: "upcoming_project", label: "Upcoming Project" },
+                    { value: "research", label: "Research" },
+                    { value: "opportunity", label: "Opportunity" },
+                    { value: "experiment", label: "Experiment" },
+                    { value: "feature", label: "Feature" },
+                    { value: "other", label: "Other" },
+                  ]}
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Priority
                 </label>
-                <select
+                <Select
                   value={priority}
-                  onChange={(e) => setPriority(e.target.value as InboxItemPriority)}
-                  className="h-8 w-full rounded-lg border border-[#E2E6EF] bg-white px-2.5 text-xs text-[#111827] outline-none transition focus:border-[#4F46E5] cursor-pointer"
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
+                  onChange={(val) => setPriority(val as InboxItemPriority)}
+                  ariaLabel="Idea priority"
+                  size="sm"
+                  fullWidth
+                  options={[
+                    { value: "low", label: "Low" },
+                    { value: "medium", label: "Medium" },
+                    { value: "high", label: "High" },
+                  ]}
+                />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                   Status
                 </label>
-                <select
+                <Select
                   value={status}
-                  onChange={(e) => setStatus(e.target.value as InboxItemStatus)}
-                  className="h-8 w-full rounded-lg border border-[#E2E6EF] bg-white px-2.5 text-xs text-[#111827] outline-none transition focus:border-[#4F46E5] cursor-pointer"
-                >
-                  <option value="inbox">Inbox</option>
-                  <option value="exploring">Exploring</option>
-                  <option value="researching">Researching</option>
-                  <option value="planned">Planned</option>
-                  <option value="ready">Ready</option>
-                </select>
+                  onChange={(val) => setStatus(val as InboxItemStatus)}
+                  ariaLabel="Idea status"
+                  size="sm"
+                  fullWidth
+                  options={[
+                    { value: "inbox", label: "Inbox" },
+                    { value: "exploring", label: "Exploring" },
+                    { value: "researching", label: "Researching" },
+                    { value: "planned", label: "Planned" },
+                    { value: "ready", label: "Ready" },
+                  ]}
+                />
               </div>
             </div>
           </div>

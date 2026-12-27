@@ -16,7 +16,7 @@ const patchSchema = z.object({
   epic_id: z.string().uuid().nullable().optional(),
   title: z.string().min(1).max(500).optional(),
   description: z.string().max(10000).optional(),
-  story_type: z.enum(["feature", "bug", "improvement"]).optional(),
+  story_type: z.enum(["feature", "bug", "test"]).optional(),
   acceptance_criteria: z.array(z.string()).optional(),
   assumptions: z.array(z.string()).optional(),
   clarifications: z.array(z.string()).optional(),

@@ -437,75 +437,127 @@ export default function ProjectsPage() {
         }
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-5 pb-28 sm:px-6 lg:px-8 space-y-5">
-
-        {/* Filter + View Bar */}
-        <section className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-            {(
-              [
-                { key: "all", label: `All (${portfolioStats.totalProjects})` },
-                { key: "active", label: `Active (${portfolioStats.activeCount})` },
-                { key: "needs_scope", label: `Needs Scope (${portfolioStats.needsScopeCount})` },
-                { key: "archived", label: `Archived (${portfolioStats.archivedCount})` },
-              ] as const
-            ).map((chip) => {
-              const active = statusFilter === chip.key;
-              return (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => setStatusFilter(chip.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
-                    active
-                      ? "bg-[#F97316]/18 text-[#FB923C] border-[#F97316]/40"
-                      : "bg-[#12100E] text-zinc-400 border-zinc-800 hover:text-zinc-100"
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <select
-              aria-label="Sort projects"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortKey)}
-              className="rounded-xl border border-zinc-800 bg-[#12100E] px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-[#F97316] cursor-pointer"
-            >
-              <option value="recent">Recently Updated</option>
-              <option value="stories">Most Stories</option>
-              <option value="progress">Highest Approval</option>
-            </select>
-
-            <div className="inline-flex rounded-xl border border-zinc-800 bg-[#12100E] p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setViewMode("cards")}
-                className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
-                  viewMode === "cards"
-                    ? "bg-[#F97316] text-white"
-                    : "text-zinc-400 hover:text-zinc-100"
-                }`}
-              >
-                Cards
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
-                  viewMode === "table"
-                    ? "bg-[#F97316] text-white"
-                    : "text-zinc-400 hover:text-zinc-100"
-                }`}
-              >
-                Table
-              </button>
+      <main className="mx-auto max-w-[1720px] px-4 py-5 pb-28 sm:px-6 lg:px-8">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+          {/* Left Sticky Filter Sidebar */}
+          <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:sticky lg:top-20">
+            <div>
+              <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Status
+              </div>
+              <div className="flex flex-row flex-wrap lg:flex-col gap-1">
+                {(
+                  [
+                    { key: "all", label: "All Projects", count: portfolioStats.totalProjects, dot: null },
+                    { key: "active", label: "Active", count: portfolioStats.activeCount, dot: "bg-emerald-400" },
+                    { key: "needs_scope", label: "Needs Scope", count: portfolioStats.needsScopeCount, dot: "bg-amber-400" },
+                    { key: "archived", label: "Archived", count: portfolioStats.archivedCount, dot: "bg-zinc-500" },
+                  ] as const
+                ).map((chip) => {
+                  const active = statusFilter === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() => setStatusFilter(chip.key)}
+                      className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                        active
+                          ? "bg-[#F97316] text-white shadow-xs"
+                          : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        {chip.dot && (
+                          <span
+                            className={`h-2 w-2 rounded-full ${active ? "bg-white/90" : chip.dot}`}
+                          />
+                        )}
+                        <span>{chip.label}</span>
+                      </span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${
+                          active ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                        }`}
+                      >
+                        {chip.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        </section>
+
+            <div className="border-t border-[#26211D] pt-4 space-y-3">
+              <div>
+                <label
+                  htmlFor="projects-sort-filter"
+                  className="block px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500"
+                >
+                  Sort By
+                </label>
+                <select
+                  id="projects-sort-filter"
+                  aria-label="Sort projects"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortKey)}
+                  className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs font-medium text-zinc-200 focus:outline-none focus:border-[#F97316] cursor-pointer"
+                >
+                  <option value="recent">Recently Updated</option>
+                  <option value="stories">Most Stories</option>
+                  <option value="progress">Highest Approval</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  View
+                </div>
+                <div className="grid grid-cols-2 rounded-xl border border-[#26211D] bg-[#080706] p-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("cards")}
+                    className={`py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                      viewMode === "cards"
+                        ? "bg-[#F97316] text-white"
+                        : "text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    Cards
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("table")}
+                    className={`py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                      viewMode === "table"
+                        ? "bg-[#F97316] text-white"
+                        : "text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    Table
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {(searchQuery.trim() || statusFilter !== "all" || sortBy !== "recent") && (
+              <div className="border-t border-[#26211D] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setStatusFilter("all");
+                    setSortBy("recent");
+                  }}
+                  className="w-full rounded-xl border border-[#26211D] bg-[#1A1614] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-[#3A322B] hover:text-white transition cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              </div>
+            )}
+          </aside>
+
+          {/* Right Main Projects Content */}
+          <section className="flex-1 min-w-0 space-y-4">
 
         {error && (
           <div className="rounded-xl border border-rose-400/35 bg-rose-500/15 p-4 text-xs sm:text-sm text-rose-300">
@@ -557,8 +609,8 @@ export default function ProjectsPage() {
             </div>
           )
         ) : viewMode === "table" ? (
-          <div className="rounded-2xl border border-zinc-800 bg-[#12100E] overflow-hidden shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
-            <div className="divide-y divide-zinc-800/80">
+          <div className="space-y-2.5">
+            <div className="space-y-2.5">
               {filteredProjects.map((project, idx) => {
                 const total = project.total || 0;
                 const approved = project.approved || 0;
@@ -572,7 +624,7 @@ export default function ProjectsPage() {
                 return (
                   <div
                     key={project.id}
-                    className="px-5 py-4 hover:bg-zinc-900/70 transition flex flex-wrap items-center justify-between gap-4"
+                    className="rounded-2xl border border-[#26211D] bg-[#12100E] px-5 py-4 hover:border-[#3A322B] hover:bg-[#171411] transition flex flex-wrap items-center justify-between gap-4"
                   >
                     <Link
                       href={`/project/${project.id}`}
@@ -765,6 +817,8 @@ export default function ProjectsPage() {
             })}
           </div>
         )}
+          </section>
+        </div>
       </main>
 
       {/* Create Project Modal */}
@@ -805,7 +859,7 @@ export default function ProjectsPage() {
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. OfferNearU, Customer Portal"
+              placeholder="e.g. Customer Portal"
               className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3.5 text-sm text-zinc-100 outline-none transition focus:border-[#F97316]"
             />
           </div>
@@ -821,75 +875,6 @@ export default function ProjectsPage() {
               placeholder="Brief description of the product or initiative..."
               className="w-full rounded-xl border border-zinc-800 bg-[#080706] p-3 text-sm text-zinc-100 outline-none transition focus:border-[#F97316] resize-none"
             />
-          </div>
-
-          {isSuperAdmin && (
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                Assign to Freelancer (Lead)
-              </label>
-              <select
-                value={createOwnerId}
-                onChange={(e) => setCreateOwnerId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-sm text-zinc-100 outline-none transition focus:border-[#F97316] cursor-pointer"
-              >
-                <option value="">Default (Super Admin)</option>
-                {freelancers.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} ({f.email})
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-[11px] text-zinc-400">
-                The mapped freelancer will see this project on their dashboard with project lead
-                access.
-              </p>
-            </div>
-          )}
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                <Users size={12} />
-                Assign Team Members (Optional)
-              </label>
-              {selectedTeamUserIds.length > 0 && (
-                <span className="text-[11px] font-medium text-[#FB923C]">
-                  {selectedTeamUserIds.length} selected
-                </span>
-              )}
-            </div>
-            {loadingTeamUsers ? (
-              <div className="text-xs text-zinc-500 py-2">Loading team members...</div>
-            ) : availableTeamUsers.length === 0 ? (
-              <div className="text-xs text-zinc-500 rounded-xl border border-zinc-800 bg-[#080706] px-3 py-2.5">
-                No active team members found. You can add them anytime inside the project.
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto rounded-xl border border-zinc-800 bg-[#080706] p-2.5">
-                {availableTeamUsers.map((tu) => {
-                  const selected = selectedTeamUserIds.includes(tu.id);
-                  return (
-                    <button
-                      key={tu.id}
-                      type="button"
-                      onClick={() => toggleTeamUserSelection(tu.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium border transition cursor-pointer ${
-                        selected
-                          ? "bg-[#F97316]/20 border-[#F97316]/60 text-[#FB923C]"
-                          : "bg-[#12100E] border-zinc-800 text-zinc-300 hover:border-zinc-700"
-                      }`}
-                    >
-                      {selected && <Check size={12} className="shrink-0" />}
-                      <span>{tu.name}</span>
-                      {tu.role && (
-                        <span className="text-[10px] text-zinc-500">({tu.role})</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           <div>

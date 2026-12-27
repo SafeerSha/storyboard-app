@@ -7,7 +7,7 @@ import { autoSyncStoriesFeedbackStatus } from "@/lib/feedback-store";
 import { cleanStoryDescription, embedStoryTypeInDescription, extractStoryType } from "@/lib/types";
 import { z } from "zod";
 
-const storyTypeSchema = z.enum(["feature", "bug", "improvement"]).default("feature");
+const storyTypeSchema = z.enum(["feature", "bug", "test"]).default("feature");
 
 const schema = z.object({
   project_id: z.string().uuid(),

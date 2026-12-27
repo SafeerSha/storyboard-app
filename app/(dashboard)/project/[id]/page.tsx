@@ -21,6 +21,7 @@ export default function ProjectPage() {
     name: string;
     description?: string | null;
     status?: string | null;
+    ownerId?: string | null;
     organizationId?: string | null;
     organization?: { id: string; name: string; slug: string } | null;
   } | null>(null);
@@ -61,6 +62,7 @@ export default function ProjectPage() {
           name: String(projData.name ?? ""),
           description: projData.description ?? null,
           status: projData.status ?? "active",
+          ownerId: projData.ownerId ?? projData.owner_id ?? null,
           organizationId: projData.organizationId ?? projData.organization_id ?? null,
           organization: projData.organization ?? null,
         });
@@ -140,6 +142,7 @@ export default function ProjectPage() {
       projectName={project.name}
       projectDescription={project.description || undefined}
       projectStatus={project.status || "active"}
+      projectOwnerId={project.ownerId ?? null}
       initialOrganization={project.organization ?? null}
       initialEpics={epics}
       initialStories={stories}

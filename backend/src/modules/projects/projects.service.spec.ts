@@ -16,10 +16,16 @@ describe('ProjectsService organization assignment', () => {
     organizationMember: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
+      findUnique: vi.fn(),
     },
     project: {
       create: vi.fn(),
       update: vi.fn(),
+    },
+    projectMember: {
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
+      findMany: vi.fn(),
     },
     freelancerProfile: {
       findUnique: vi.fn(),
@@ -203,5 +209,56 @@ describe('ProjectsService organization assignment', () => {
     expect(res.organizationId).toBe('org-1');
     expect(res.assignees).toHaveLength(2);
     expect(res.assignees?.map((a) => a.id)).toEqual(['user-1', 'user-2']);
+  });
+
+  it('addProjectMember adds an active organization member to the project', async () => {
+    projectAccessMock.assertProjectOwnerOrAdmin.mockResolvedValue({
+      id: 'proj-1',
+      organizationId: 'org-1',
+    });
+    prismaMock.organizationMember.findUnique.mockResolvedValue({ status: 'active' });
+    prismaMock.projectMember.upsert.mockResolvedValue({
+      projectId: 'proj-1',
+      userId: 'user-2',
+      user: { id: 'user-2', name: 'Bob', reqlyId: 'bob', email: 'bob@example.com', role: 'freelancer', status: 'active' },
+    });
+
+    await service.addProjectMember('proj-1', 'user-2', actor);
+
+    expect(projectAccessMock.assertProjectOwnerOrAdmin).toHaveBeenCalledWith('proj-1', actor);
+    expect(prismaMock.projectMember.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId_userId: { projectId: 'proj-1', userId: 'user-2' } },
+      }),
+    );
+  });
+
+  it('addProjectMember rejects adding a user who is not an active member of the project organization', async () => {
+    projectAccessMock.assertProjectOwnerOrAdmin.mockResolvedValue({
+      id: 'proj-1',
+      organizationId: 'org-1',
+    });
+    prismaMock.organizationMember.findUnique.mockResolvedValue(null);
+
+    await expect(
+      service.addProjectMember('proj-1', 'user-outsider', actor),
+    ).rejects.toThrow(ForbiddenException);
+    expect(prismaMock.projectMember.upsert).not.toHaveBeenCalled();
+  });
+
+  it('removeProjectMember deletes the project member assignment', async () => {
+    projectAccessMock.assertProjectOwnerOrAdmin.mockResolvedValue({
+      id: 'proj-1',
+      organizationId: 'org-1',
+    });
+    prismaMock.projectMember.deleteMany.mockResolvedValue({ count: 1 });
+
+    const res = await service.removeProjectMember('proj-1', 'user-2', actor);
+
+    expect(projectAccessMock.assertProjectOwnerOrAdmin).toHaveBeenCalledWith('proj-1', actor);
+    expect(prismaMock.projectMember.deleteMany).toHaveBeenCalledWith({
+      where: { projectId: 'proj-1', userId: 'user-2' },
+    });
+    expect(res).toEqual({ removed: true });
   });
 });

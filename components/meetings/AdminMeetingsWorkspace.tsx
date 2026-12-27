@@ -310,30 +310,44 @@ export function AdminMeetingsWorkspace({
   };
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-28">
       <DashboardHeader
         category="Workspace"
         title="Meetings & Schedule Center"
         description="Schedule, track, and coordinate review sessions, demos, and calls across all projects."
-        maxWidth="max-w-7xl"
         actions={
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+              />
+              <input
+                type="text"
+                placeholder="Search title, agenda, project..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search meetings"
+                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706]/90 pl-9 pr-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 transition focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 focus:outline-none"
+              />
+            </div>
+
             <Button
-              variant="outline"
+              variant="secondary"
               size="md"
               onClick={() => loadMeetings(true)}
               disabled={refreshing}
-              className="text-xs font-semibold"
+              className="text-xs font-semibold shrink-0"
               leftIcon={<RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />}
             >
-              Refresh
+              <span className="hidden sm:inline">Refresh</span>
             </Button>
 
             <Button
               variant="primary"
               size="md"
               onClick={handleInitiateSchedule}
-              className="text-xs font-semibold shadow-xs"
+              className="text-xs font-semibold shrink-0"
               leftIcon={<Plus size={15} />}
             >
               Schedule Meeting
@@ -342,140 +356,181 @@ export function AdminMeetingsWorkspace({
         }
       />
 
-      <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 py-6">
+      <main className="mx-auto max-w-[1720px] px-4 py-5 pb-28 sm:px-6 lg:px-8">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+          {/* Left Sticky Filter Sidebar */}
+          <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:sticky lg:top-20">
+            <div>
+              <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                Schedule View
+              </div>
+              <div className="flex flex-row flex-wrap lg:flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab("upcoming")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    activeSubTab === "upcoming"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                    Upcoming
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${
+                      activeSubTab === "upcoming" ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                    }`}
+                  >
+                    {upcomingCount}
+                  </span>
+                </button>
 
-      {/* 2. Top KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-4 sm:p-5 shadow-2xs space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-              Upcoming Calls
-            </span>
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">{upcomingCount}</p>
-          <p className="text-[11px] text-emerald-700 font-medium">Scheduled & Active</p>
-        </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab("past")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    activeSubTab === "past"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span>Past / Completed</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${
+                      activeSubTab === "past" ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                    }`}
+                  >
+                    {completedCount}
+                  </span>
+                </button>
 
-        <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-4 sm:p-5 shadow-2xs space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-            Completed
-          </span>
-          <p className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">{completedCount}</p>
-          <p className="text-[11px] text-zinc-500 font-medium">Recorded in archive</p>
-        </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab("cancelled")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    activeSubTab === "cancelled"
+                      ? "bg-rose-500/20 text-rose-200 border border-rose-400/35"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100 border border-transparent"
+                  }`}
+                >
+                  <span>Cancelled</span>
+                  <span className="rounded-full bg-[#1A1614] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                    {cancelledCount}
+                  </span>
+                </button>
 
-        <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-4 sm:p-5 shadow-2xs space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-            Cancelled
-          </span>
-          <p className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">{cancelledCount}</p>
-          <p className="text-[11px] text-rose-600 font-medium">Preserved history</p>
-        </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubTab("all")}
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer lg:w-full ${
+                    activeSubTab === "all"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span>All Meetings</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${
+                      activeSubTab === "all" ? "bg-black/20 text-white" : "bg-[#1A1614] text-zinc-400"
+                    }`}
+                  >
+                    {meetings.length}
+                  </span>
+                </button>
+              </div>
+            </div>
 
-        <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-4 sm:p-5 shadow-2xs space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-            Projects with Calls
-          </span>
-          <p className="text-2xl sm:text-3xl font-extrabold text-[#0F172A]">{uniqueProjectsCount}</p>
-          <p className="text-[11px] text-[#C2410C] font-medium">Across active clients</p>
-        </div>
-      </div>
+            <div className="border-t border-[#26211D] pt-4 space-y-3">
+              <div>
+                <div className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Project
+                </div>
+                <SearchableSelect
+                  options={projectSelectOptions}
+                  value={selectedProjectId}
+                  onChange={setSelectedProjectId}
+                  icon={<FolderKanban size={13} className="text-zinc-400" />}
+                  placeholder="Select a project..."
+                  searchPlaceholder="Search projects..."
+                  ariaLabel="Filter meetings by project"
+                />
+              </div>
 
-      {/* 3. Controls & Filter Bar */}
-      <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-3.5 sm:p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-        {/* Left: Project Selector & Sub-Tabs */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Modern Searchable Project Filter */}
-          <SearchableSelect
-            options={projectSelectOptions}
-            value={selectedProjectId}
-            onChange={setSelectedProjectId}
-            icon={<FolderKanban size={13} className="text-[#64748B]" />}
-            placeholder="Select a project..."
-            searchPlaceholder="Search projects..."
-            ariaLabel="Filter meetings by project"
-          />
+              <div>
+                <div className="px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Type
+                </div>
+                <SearchableSelect
+                  options={meetingTypeOptions}
+                  value={typeFilter}
+                  onChange={setTypeFilter}
+                  searchable={false}
+                  menuWidthClass="w-56"
+                  align="left"
+                  ariaLabel="Filter meetings by type"
+                />
+              </div>
+            </div>
 
-          {/* Sub-Tabs: Upcoming, Past, Cancelled, All */}
-          <div className="flex items-center gap-1 p-1 bg-[#F4F2F8] rounded-xl overflow-x-auto no-scrollbar">
-            <button
-              type="button"
-              onClick={() => setActiveSubTab("upcoming")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                activeSubTab === "upcoming"
-                  ? "bg-white text-[#0F172A] shadow-2xs"
-                  : "text-[#334155] hover:text-[#0F172A]"
-              }`}
-            >
-              Upcoming ({upcomingCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSubTab("past")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                activeSubTab === "past"
-                  ? "bg-white text-[#0F172A] shadow-2xs"
-                  : "text-[#334155] hover:text-[#0F172A]"
-              }`}
-            >
-              Past ({completedCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSubTab("cancelled")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                activeSubTab === "cancelled"
-                  ? "bg-white text-[#0F172A] shadow-2xs"
-                  : "text-[#334155] hover:text-[#0F172A]"
-              }`}
-            >
-              Cancelled ({cancelledCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSubTab("all")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                activeSubTab === "all"
-                  ? "bg-white text-[#0F172A] shadow-2xs"
-                  : "text-[#334155] hover:text-[#0F172A]"
-              }`}
-            >
-              All ({meetings.length})
-            </button>
-          </div>
-        </div>
+            {(searchQuery.trim() || selectedProjectId !== "all" || typeFilter !== "all" || activeSubTab !== "upcoming") && (
+              <div className="border-t border-[#26211D] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedProjectId("all");
+                    setTypeFilter("all");
+                    setActiveSubTab("upcoming");
+                  }}
+                  className="w-full rounded-xl border border-[#26211D] bg-[#1A1614] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-[#3A322B] hover:text-white transition cursor-pointer"
+                >
+                  Reset filters
+                </button>
+              </div>
+            )}
+          </aside>
 
-        {/* Right: Search & Type Filter */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="relative w-full sm:w-64">
-            <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]" />
-            <input
-              type="text"
-              placeholder="Search by title, agenda, project..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] pl-8 pr-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#F97316]"
-            />
-          </div>
+          {/* Right Main Content */}
+          <section className="flex-1 min-w-0 space-y-4">
+            {/* Balanced Dark Metrics Strip */}
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/6 px-4 py-3.5">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Upcoming
+                </span>
+                <span className="text-xl font-bold text-emerald-200 tabular-nums">{upcomingCount}</span>
+              </div>
 
-          <SearchableSelect
-            options={meetingTypeOptions}
-            value={typeFilter}
-            onChange={setTypeFilter}
-            searchable={false}
-            menuWidthClass="w-44 sm:w-48"
-            align="right"
-            ariaLabel="Filter meetings by type"
-          />
-        </div>
-      </div>
+              <div className="flex items-center justify-between rounded-xl border border-[#26211D] bg-[#12100E] px-4 py-3.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Completed
+                </span>
+                <span className="text-xl font-bold text-white tabular-nums">{completedCount}</span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-500/6 px-4 py-3.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">
+                  Cancelled
+                </span>
+                <span className="text-xl font-bold text-rose-200 tabular-nums">{cancelledCount}</span>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border border-[#F97316]/25 bg-[#F97316]/8 px-4 py-3.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#FDBA74]">
+                  Projects
+                </span>
+                <span className="text-xl font-bold text-[#FB923C] tabular-nums">{uniqueProjectsCount}</span>
+              </div>
+            </div>
 
       {/* 4. Meetings Cards Grid */}
       {loading ? (
-        <div className="rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-12 text-center space-y-3">
+        <div className="rounded-2xl border border-[#26211D] bg-[#12100E] p-12 text-center space-y-3">
           <Loader2 size={24} className="animate-spin text-[#F97316] mx-auto" />
-          <p className="text-xs text-[#334155]">Loading meetings across projects...</p>
+          <p className="text-xs text-zinc-400">Loading meetings across projects...</p>
         </div>
       ) : filteredMeetings.length === 0 ? (
         <EmptyState
@@ -506,7 +561,7 @@ export function AdminMeetingsWorkspace({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {filteredMeetings.map((m) => {
             const platformConfig = MEETING_PLATFORM_CONFIG[m.platform];
             const typeConfig = MEETING_TYPE_CONFIG[m.meeting_type];
@@ -519,7 +574,7 @@ export function AdminMeetingsWorkspace({
             return (
               <div
                 key={m.id}
-                className="group relative rounded-2xl border border-[rgba(15,23,42,0.08)] bg-white p-4 shadow-2xs hover:shadow-md hover:border-[#F97316]/30 transition-all flex flex-col justify-between"
+                className="group relative rounded-2xl border border-[#26211D] bg-[#12100E] p-4 hover:border-[#3A322B] hover:bg-[#171411] transition-all flex flex-col justify-between"
               >
                 {/* Header: Project Badge + Status & Menu */}
                 <div>
@@ -732,6 +787,9 @@ export function AdminMeetingsWorkspace({
           })}
         </div>
       )}
+          </section>
+        </div>
+      </main>
 
       {/* 5. Project Picker Modal (when scheduling from All Projects) */}
       <Modal
@@ -877,7 +935,6 @@ export function AdminMeetingsWorkspace({
           }}
         />
       )}
-      </div>
     </div>
   );
 }

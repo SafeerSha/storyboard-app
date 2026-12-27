@@ -30,6 +30,14 @@ interface ToastItemProps {
   onDismiss: (id: string) => void;
 }
 
+const TOAST_GLOW_CLASS: Record<ToastType, string> = {
+  success: "toast-glow-success",
+  warning: "toast-glow-warning",
+  error: "toast-glow-error",
+  info: "",
+  loading: "",
+};
+
 function ToastElement({ item, onDismiss }: ToastItemProps) {
   useEffect(() => {
     if (item.duration && item.duration > 0) {
@@ -77,31 +85,35 @@ function ToastElement({ item, onDismiss }: ToastItemProps) {
     }
   };
 
+  const glowClass = TOAST_GLOW_CLASS[item.type];
+
   return (
     <div
       role={isAlert ? "alert" : "status"}
       aria-live={isAlert ? "assertive" : "polite"}
-      className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-white/90 bg-white/92 p-3.5 sm:px-4 sm:py-3.5 shadow-[0_12px_35px_rgba(15,23,42,0.12)] backdrop-blur-[20px] transition-all animate-in fade-in slide-in-from-bottom-3 duration-200 motion-reduce:transition-none motion-reduce:animate-none w-full select-none"
+      className={`toast-glow-ring ${glowClass} pointer-events-auto w-fit max-w-[min(92vw,340px)] animate-in fade-in slide-in-from-top-3 duration-200 motion-reduce:animate-none select-none`}
     >
-      <div className="mt-0.5">{renderIcon()}</div>
-      <div className="min-w-0 flex-1 pt-0.5">
-        <p className="text-xs sm:text-sm font-semibold tracking-tight text-[#0F172A] leading-snug break-words">
-          {item.message}
-        </p>
-        {item.description && (
-          <p className="mt-0.5 text-xs text-[#334155] leading-relaxed break-words">
-            {item.description}
+      <div className="flex items-start gap-2.5 rounded-[14.5px] bg-[#12100E] px-3.5 py-2.5">
+        <div className="mt-0.5 shrink-0">{renderIcon()}</div>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <p className="text-xs sm:text-[13px] font-semibold tracking-tight text-zinc-100 leading-snug break-words">
+            {item.message}
           </p>
-        )}
+          {item.description && (
+            <p className="mt-0.5 text-[11px] text-zinc-400 leading-relaxed break-words">
+              {item.description}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => onDismiss(item.id)}
+          aria-label="Dismiss notification"
+          className="ml-0.5 -mr-1 grid h-5 w-5 shrink-0 place-items-center rounded-md text-zinc-500 hover:bg-zinc-800 hover:text-zinc-100 transition cursor-pointer"
+        >
+          <X size={13} />
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={() => onDismiss(item.id)}
-        aria-label="Dismiss notification"
-        className="ml-1 -mr-1 -mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9]/30 hover:text-[#0F172A] transition"
-      >
-        <X size={14} />
-      </button>
     </div>
   );
 }
@@ -136,10 +148,10 @@ export function ToastProvider() {
         <RouteChangeObserver />
       </Suspense>
 
-      {/* Toast viewport container: bottom-right on desktop, bottom-center on mobile */}
+      {/* Toast viewport container: top-center compact pill stack */}
       <div
         aria-label="Notifications"
-        className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-[10000] pointer-events-none flex flex-col-reverse gap-2.5 sm:w-auto sm:max-w-sm max-w-[calc(100vw-32px)] mx-auto sm:mx-0 pb-[env(safe-area-inset-bottom)]"
+        className="fixed top-4 left-1/2 -translate-x-1/2 sm:top-6 z-[10000] pointer-events-none flex flex-col items-center gap-2.5 max-w-[92vw] pt-[env(safe-area-inset-top)]"
       >
         {toasts.map((t) => (
           <ToastElement key={t.id} item={t} onDismiss={handleDismiss} />

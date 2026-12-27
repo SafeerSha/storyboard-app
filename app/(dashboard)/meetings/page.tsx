@@ -64,7 +64,7 @@ export default function MeetingsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F8F9FB]">
+    <main className="min-h-screen bg-[#080706]">
       <AdminMeetingsWorkspace
         initialProjects={projects}
         initialMeetings={meetings}

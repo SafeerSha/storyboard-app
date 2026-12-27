@@ -71,18 +71,14 @@ export default function TasksPage() {
   }, []);
 
   return (
-    <div className="w-full min-h-screen pb-16">
+    <div className="w-full min-h-screen">
       <DashboardHeader
+        eyebrow="WORKSPACE"
         title="To-Do Tasks"
         description="Manage and assign project tasks across teams, clients, and user stories."
-        badge={
-          <span className="rounded-full bg-[rgba(249,115,22,0.1)] px-2.5 py-0.5 text-xs font-semibold text-[#C2410C] border border-[rgba(249,115,22,0.18)]">
-            Workspace Tasks
-          </span>
-        }
       />
 
-      <main className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28">
         {loading ? (
           <div className="space-y-4 animate-pulse">
             <div className="h-12 w-full rounded-xl bg-[#12100E] border border-[#26211D]" />

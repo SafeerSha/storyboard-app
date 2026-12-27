@@ -20,6 +20,7 @@ export default function StoryDetailPage() {
   const [projectName, setProjectName] = useState("");
   const [story, setStory] = useState<Story | null>(null);
   const [epics, setEpics] = useState<Epic[]>([]);
+  const [allStories, setAllStories] = useState<Story[]>([]);
 
   useEffect(() => {
     if (!id || !storyId) return;
@@ -29,9 +30,10 @@ export default function StoryDetailPage() {
       setLoading(true);
       setErrorTitle(null);
       try {
-        const [projRes, storyRes] = await Promise.all([
+        const [projRes, storyRes, listRes] = await Promise.all([
           fetch(`/api/projects/${id}`),
           fetch(`/api/stories/${storyId}`),
+          fetch(`/api/stories?projectId=${encodeURIComponent(id)}`),
         ]);
 
         if (!active) return;
@@ -65,6 +67,16 @@ export default function StoryDetailPage() {
         }
 
         setStory(normalizeStory(rawStory));
+
+        if (listRes.ok) {
+          const listJson = await listRes.json();
+          const rawList = Array.isArray(listJson)
+            ? listJson
+            : Array.isArray(listJson?.stories)
+            ? listJson.stories
+            : [];
+          setAllStories(rawList.map(normalizeStory));
+        }
       } catch {
         if (active) setErrorTitle("Story not found");
       } finally {
@@ -106,12 +118,17 @@ export default function StoryDetailPage() {
     );
   }
 
+  const moduleStories = allStories.filter(
+    (s) => (s.epic_id ?? null) === (story.epic_id ?? null)
+  );
+
   return (
     <StoryDetailPageClient
       projectId={id}
       projectName={projectName}
       initialStory={story}
       initialEpics={epics}
+      moduleStories={moduleStories}
     />
   );
 }

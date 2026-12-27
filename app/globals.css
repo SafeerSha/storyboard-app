@@ -693,3 +693,88 @@ html.theme-snapshot *::after {
   animation-duration: 240ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* Moving glowing border for toasts (color driven by toast type) */
+@property --toast-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes toast-glow-spin {
+  to {
+    --toast-angle: 360deg;
+  }
+}
+
+.toast-glow-ring {
+  --toast-glow-rgb: 249, 115, 22;
+  --toast-glow-bright: #fb923c;
+  --toast-glow-core: #f97316;
+  position: relative;
+  padding: 1.5px;
+  border-radius: 1rem;
+  background: conic-gradient(
+    from var(--toast-angle),
+    rgba(var(--toast-glow-rgb), 0.14) 0deg,
+    rgba(var(--toast-glow-rgb), 0.14) 220deg,
+    rgba(var(--toast-glow-rgb), 0.8) 290deg,
+    var(--toast-glow-bright) 330deg,
+    var(--toast-glow-core) 348deg,
+    rgba(var(--toast-glow-rgb), 0.14) 360deg
+  );
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  animation: toast-glow-spin 2.8s linear infinite;
+}
+
+.toast-glow-ring::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: 1.25rem;
+  background: conic-gradient(
+    from var(--toast-angle),
+    transparent 0deg,
+    transparent 210deg,
+    rgba(var(--toast-glow-rgb), 0.55) 285deg,
+    var(--toast-glow-bright) 328deg,
+    rgba(var(--toast-glow-rgb), 0.65) 350deg,
+    transparent 360deg
+  );
+  filter: blur(14px);
+  opacity: 0.78;
+  pointer-events: none;
+  animation: toast-glow-spin 2.8s linear infinite;
+}
+
+.toast-glow-success {
+  --toast-glow-rgb: 34, 197, 94;
+  --toast-glow-bright: #4ade80;
+  --toast-glow-core: #22c55e;
+}
+
+.toast-glow-warning {
+  --toast-glow-rgb: 234, 179, 8;
+  --toast-glow-bright: #facc15;
+  --toast-glow-core: #eab308;
+}
+
+.toast-glow-error {
+  --toast-glow-rgb: 239, 68, 68;
+  --toast-glow-bright: #f87171;
+  --toast-glow-core: #ef4444;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-glow-ring,
+  .toast-glow-ring::before {
+    animation: none;
+  }
+  .toast-glow-ring {
+    background: rgba(var(--toast-glow-rgb), 0.45);
+  }
+  .toast-glow-ring::before {
+    background: rgba(var(--toast-glow-rgb), 0.25);
+  }
+}
