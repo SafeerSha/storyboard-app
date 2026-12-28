@@ -473,6 +473,7 @@ export function StoryDetailPageClient({
                                 <ChevronRight size={11} className="text-zinc-500" />
                               ))}
                             <CheckSquare size={10} className="text-[#F97316]" />
+                            <span>Tasks</span>
                             <span className="font-mono tabular-nums">
                               {doneTasks}/{sTasks.length}
                             </span>
@@ -495,6 +496,7 @@ export function StoryDetailPageClient({
                                 <ChevronRight size={11} className="text-rose-400/70" />
                               )}
                               <Bug size={10} className="text-rose-400" />
+                              <span>Bugs</span>
                               <span className="font-mono tabular-nums">{sBugs.length}</span>
                             </button>
                           )}
@@ -612,7 +614,7 @@ export function StoryDetailPageClient({
           )}
 
           {/* Right Main Panel (Story/Bug Editor or Inline Task Details) */}
-          <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1.5 lg:pb-28 overscroll-contain">
+          <div className="flex-1 min-w-0 lg:h-full lg:overflow-y-auto lg:pr-1.5 lg:pb-36 overscroll-contain">
             {selectedTaskId ? (
               <TaskDetailDrawer
                 taskId={selectedTaskId}

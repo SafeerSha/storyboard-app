@@ -771,8 +771,7 @@ export function TaskModal({
                       { value: "todo", label: "To Do" },
                       { value: "in_progress", label: "In Progress" },
                       { value: "blocked", label: "Blocked" },
-                      { value: "in_review", label: "In Review" },
-                      { value: "done", label: "Completed" },
+                      { value: "done", label: "Done" },
                     ]}
                   />
                 </div>

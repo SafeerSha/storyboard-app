@@ -424,7 +424,7 @@ export function StoryEditor({
   const assignedEpic = epics.find((e) => e.id === value.epic_id);
   const normalizedStatus = normalizeStoryStatus(value.status);
   const effectiveStatus: StoryLifecycleStatus = normalizedStatus;
-  const statusLabel = `${STORY_TYPE_CONFIG[value.story_type].label} · ${getStoryStatusLabel(value.status)}`;
+  const statusLabel = `${(STORY_TYPE_CONFIG[value.story_type] ?? STORY_TYPE_CONFIG.feature).label} · ${getStoryStatusLabel(value.status)}`;
   const [savingStatus, setSavingStatus] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -501,11 +501,11 @@ export function StoryEditor({
               onClick={() => setValue((prev) => ({ ...prev, story_type: t }))}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                 active
-                  ? `${STORY_TYPE_CONFIG[t].badgeClass} border shadow-xs`
+                  ? `${(STORY_TYPE_CONFIG[t] ?? STORY_TYPE_CONFIG.feature).badgeClass} border shadow-xs`
                   : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
               }`}
             >
-              {STORY_TYPE_CONFIG[t].label}
+              {(STORY_TYPE_CONFIG[t] ?? STORY_TYPE_CONFIG.feature).label}
             </button>
           );
         })}
@@ -652,7 +652,13 @@ export function StoryEditor({
       }
     >
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(15,23,42,0.06)] pb-4">
+      <div
+        className={
+          layout === "standalone"
+            ? "sticky top-0 z-20 -mx-5 sm:-mx-7 -mt-5 sm:-mt-7 px-5 sm:px-7 pt-4 pb-3.5 rounded-t-2xl flex flex-wrap items-center justify-between gap-3 border-b border-[#221E1A] bg-[#12100E]/95 backdrop-blur-md"
+            : "flex flex-wrap items-start justify-between gap-3 border-b border-[rgba(15,23,42,0.06)] pb-4"
+        }
+      >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 mb-1">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
@@ -697,9 +703,11 @@ export function StoryEditor({
 
         {layout === "standalone" ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" leftIcon={<ArrowLeft size={14} />} onClick={onCancel}>
-              Back
-            </Button>
+            {!embedded && (
+              <Button variant="outline" size="sm" leftIcon={<ArrowLeft size={14} />} onClick={onCancel}>
+                Back
+              </Button>
+            )}
             {assignedEpic && story.project_id && effectiveViewer === "team_user" && (
               <Link href={`/team?projectId=${story.project_id}&epicId=${assignedEpic.id}`}>
                 <Button variant="outline" size="sm" leftIcon={<ExternalLink size={14} />}>
@@ -915,188 +923,6 @@ export function StoryEditor({
               </div>
             </section>
 
-          </div>
-          <div className="space-y-5 sm:space-y-6">
-            {/* Story Type & Status Control */}
-            {renderTypeSelector()}
-            {renderStatusSelector()}
-
-            {/* Module Assignment */}
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                Assigned Module
-              </label>
-              <SearchableSelect
-                value={value.epic_id || ""}
-                onChange={(val) =>
-                  setValue({ ...value, epic_id: val || null })
-                }
-                placeholder="No Module assigned (Uncategorized)"
-                searchPlaceholder="Search modules..."
-                ariaLabel="Assigned module"
-                size="md"
-                fullWidth
-                options={[
-                  { value: "", label: "No Module assigned (Uncategorized)" },
-                  ...epics.map((epic) => ({
-                    value: epic.id,
-                    label: epic.name,
-                  })),
-                ]}
-              />
-              {story.suggestedEpic && !suggestedEpicExists && (
-                <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[rgba(249,115,22,0.15)] bg-[rgba(249,115,22,0.06)] p-2.5 text-xs text-[#C2410C]">
-                  <span>
-                    Suggested Epic: <strong>{story.suggestedEpic}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onCreateEpic(story.suggestedEpic!)}
-                    className="font-medium text-[#C2410C] hover:underline shrink-0"
-                  >
-                    + Create Epic
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Feature Branch & Pull Request */}
-            {renderGitLinks()}
-
-            {/* Story Reviewers Section */}
-            {projectId && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                    Assigned
-                  </label>
-                  <span className="text-xs text-[#334155]">
-                    {selectedReviewerIds.length} assigned
-                  </span>
-                </div>
-                <p className="text-xs text-[#334155]">
-                  Only assigned members can discuss, request changes, and approve this story.
-                </p>
-
-                {canManageReviewers ? (
-                  loadingTeam ? (
-                    <p className="text-xs text-[#64748B]">Loading team members...</p>
-                  ) : candidateReviewers.length === 0 ? (
-                    <p className="text-xs text-[#334155]">
-                      No team members found in this project yet.
-                    </p>
-                  ) : (
-                    <SearchableSelect
-                      value={selectedAssigneeId}
-                      onChange={handleAssigneeSelectChange}
-                      placeholder="Unassigned"
-                      searchPlaceholder="Search members..."
-                      ariaLabel="Assigned member"
-                      size="md"
-                      fullWidth
-                      options={assigneeOptions}
-                    />
-                  )
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {selectedReviewerIds.length > 0 ? (
-                      selectedReviewerIds.map((rid) => {
-                        const tm =
-                          teamMembers.find((m) => m.id === rid) ||
-                          (story.reviewers || []).find(
-                            (r: any) => r.user_id === rid || r.id === rid || r.team_user_id === rid
-                          );
-                        if (!tm) return null;
-                        return (
-                          <span
-                            key={rid}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-2.5 py-1 text-xs text-[#0F172A]"
-                          >
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            <span>{tm.name}</span>
-                            {tm.username && (
-                              <span className="text-[10px] text-[#334155]">(@{tm.username})</span>
-                            )}
-
-                          </span>
-                        );
-                      })
-                    ) : (
-                      <span className="text-xs text-[#64748B] italic">No reviewers assigned</span>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Linked Tasks Against This Story */}
-            {storyId && projectId && (
-              <div className="space-y-2.5 rounded-xl border border-[rgba(15,23,42,0.11)] bg-[#F8F9FB] p-3.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CheckSquare size={14} className="text-[#C2410C]" />
-                    <label className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
-                      Story Tasks
-                    </label>
-                    <span className="rounded-full bg-[rgba(249,115,22,0.12)] px-2 py-0.2 text-[10px] font-bold text-[#C2410C]">
-                      {storyTasks.length}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTaskModalOpen(true)}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] hover:underline"
-                  >
-                    <Plus size={12} /> Add Task
-                  </button>
-                </div>
-
-                {loadingTasks ? (
-                  <p className="text-xs text-[#64748B]">Loading tasks...</p>
-                ) : storyTasks.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-[rgba(15,23,42,0.1)] p-3 text-center">
-                    <p className="text-xs text-[#334155]">No tasks created against this story yet.</p>
-                    <button
-                      type="button"
-                      onClick={() => setTaskModalOpen(true)}
-                      className="mt-1 text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1"
-                    >
-                      <Plus size={11} /> Create first task
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {storyTasks.map((t) => (
-                      <div
-                        key={t.id}
-                        onClick={() => setSelectedTaskId(t.id)}
-                        className="rounded-lg border border-[rgba(15,23,42,0.08)] bg-white p-2.5 hover:border-[#F97316]/40 transition cursor-pointer flex items-center justify-between gap-2"
-                      >
-                        <div className="flex flex-col min-w-0">
-                          <span className={`text-xs font-semibold text-[#0F172A] truncate ${t.status === "done" ? "line-through text-zinc-400" : ""}`}>
-                            {t.title}
-                          </span>
-                          <span className="text-[10px] text-[#334155] flex items-center gap-1.5 mt-0.5">
-                            {t.assignee_name ? (
-                              <span className="font-medium text-[#0F172A]">
-                                {t.assignee_name}
-                              </span>
-                            ) : (
-                              <span className="text-[#64748B] italic">Unassigned</span>
-                            )}
-                            {t.due_date && <span>• Due {new Date(t.due_date).toLocaleDateString([], { month: "short", day: "numeric" })}</span>}
-                          </span>
-                        </div>
-                        <span className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-zinc-100 text-zinc-700 shrink-0">
-                          {t.status.replace("_", " ")}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* 2. Assumptions */}
             <section className="space-y-3 pt-2">
               <div className="flex items-center justify-between gap-3">
@@ -1294,6 +1120,188 @@ export function StoryEditor({
                   }}
                   onStatusUpdated={handleThreadStatusUpdated}
                 />
+              </div>
+            )}
+
+          </div>
+          <div className="space-y-5 sm:space-y-6">
+            {/* Story Type & Status Control */}
+            {renderTypeSelector()}
+            {renderStatusSelector()}
+
+            {/* Module Assignment */}
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                Assigned Module
+              </label>
+              <SearchableSelect
+                value={value.epic_id || ""}
+                onChange={(val) =>
+                  setValue({ ...value, epic_id: val || null })
+                }
+                placeholder="No Module assigned (Uncategorized)"
+                searchPlaceholder="Search modules..."
+                ariaLabel="Assigned module"
+                size="md"
+                fullWidth
+                options={[
+                  { value: "", label: "No Module assigned (Uncategorized)" },
+                  ...epics.map((epic) => ({
+                    value: epic.id,
+                    label: epic.name,
+                  })),
+                ]}
+              />
+              {story.suggestedEpic && !suggestedEpicExists && (
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-[rgba(249,115,22,0.15)] bg-[rgba(249,115,22,0.06)] p-2.5 text-xs text-[#C2410C]">
+                  <span>
+                    Suggested Epic: <strong>{story.suggestedEpic}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onCreateEpic(story.suggestedEpic!)}
+                    className="font-medium text-[#C2410C] hover:underline shrink-0"
+                  >
+                    + Create Epic
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Feature Branch & Pull Request */}
+            {renderGitLinks()}
+
+            {/* Story Reviewers Section */}
+            {projectId && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                    Assigned
+                  </label>
+                  <span className="text-xs text-[#334155]">
+                    {selectedReviewerIds.length} assigned
+                  </span>
+                </div>
+                <p className="text-xs text-[#334155]">
+                  Only assigned members can discuss, request changes, and approve this story.
+                </p>
+
+                {canManageReviewers ? (
+                  loadingTeam ? (
+                    <p className="text-xs text-[#64748B]">Loading team members...</p>
+                  ) : candidateReviewers.length === 0 ? (
+                    <p className="text-xs text-[#334155]">
+                      No team members found in this project yet.
+                    </p>
+                  ) : (
+                    <SearchableSelect
+                      value={selectedAssigneeId}
+                      onChange={handleAssigneeSelectChange}
+                      placeholder="Unassigned"
+                      searchPlaceholder="Search members..."
+                      ariaLabel="Assigned member"
+                      size="md"
+                      fullWidth
+                      options={assigneeOptions}
+                    />
+                  )
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedReviewerIds.length > 0 ? (
+                      selectedReviewerIds.map((rid) => {
+                        const tm =
+                          teamMembers.find((m) => m.id === rid) ||
+                          (story.reviewers || []).find(
+                            (r: any) => r.user_id === rid || r.id === rid || r.team_user_id === rid
+                          );
+                        if (!tm) return null;
+                        return (
+                          <span
+                            key={rid}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[rgba(15,23,42,0.12)] bg-white px-2.5 py-1 text-xs text-[#0F172A]"
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            <span>{tm.name}</span>
+                            {tm.username && (
+                              <span className="text-[10px] text-[#334155]">(@{tm.username})</span>
+                            )}
+
+                          </span>
+                        );
+                      })
+                    ) : (
+                      <span className="text-xs text-[#64748B] italic">No reviewers assigned</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Linked Tasks Against This Story */}
+            {storyId && projectId && (
+              <div className="space-y-2.5 rounded-xl border border-[rgba(15,23,42,0.11)] bg-[#F8F9FB] p-3.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <CheckSquare size={14} className="text-[#C2410C]" />
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+                      Story Tasks
+                    </label>
+                    <span className="rounded-full bg-[rgba(249,115,22,0.12)] px-2 py-0.2 text-[10px] font-bold text-[#C2410C]">
+                      {storyTasks.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTaskModalOpen(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] hover:underline"
+                  >
+                    <Plus size={12} /> Add Task
+                  </button>
+                </div>
+
+                {loadingTasks ? (
+                  <p className="text-xs text-[#64748B]">Loading tasks...</p>
+                ) : storyTasks.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-[rgba(15,23,42,0.1)] p-3 text-center">
+                    <p className="text-xs text-[#334155]">No tasks created against this story yet.</p>
+                    <button
+                      type="button"
+                      onClick={() => setTaskModalOpen(true)}
+                      className="mt-1 text-xs font-semibold text-[#C2410C] hover:underline inline-flex items-center gap-1"
+                    >
+                      <Plus size={11} /> Create first task
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {storyTasks.map((t) => (
+                      <div
+                        key={t.id}
+                        onClick={() => setSelectedTaskId(t.id)}
+                        className="rounded-lg border border-[rgba(15,23,42,0.08)] bg-white p-2.5 hover:border-[#F97316]/40 transition cursor-pointer flex items-center justify-between gap-2"
+                      >
+                        <div className="flex flex-col min-w-0">
+                          <span className={`text-xs font-semibold text-[#0F172A] truncate ${t.status === "done" ? "line-through text-zinc-400" : ""}`}>
+                            {t.title}
+                          </span>
+                          <span className="text-[10px] text-[#334155] flex items-center gap-1.5 mt-0.5">
+                            {t.assignee_name ? (
+                              <span className="font-medium text-[#0F172A]">
+                                {t.assignee_name}
+                              </span>
+                            ) : (
+                              <span className="text-[#64748B] italic">Unassigned</span>
+                            )}
+                            {t.due_date && <span>• Due {new Date(t.due_date).toLocaleDateString([], { month: "short", day: "numeric" })}</span>}
+                          </span>
+                        </div>
+                        <span className="rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-zinc-100 text-zinc-700 shrink-0">
+                          {t.status.replace("_", " ")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

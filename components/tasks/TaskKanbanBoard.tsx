@@ -11,6 +11,14 @@ interface TaskKanbanBoardProps {
   showProject?: boolean;
   onTaskClick: (task: Task) => void;
   onStatusChange: (taskId: string, newStatus: TaskStatus) => void;
+  onAssigneeChange?: (
+    taskId: string,
+    member: { id: string; name: string; username: string } | null
+  ) => Promise<void> | void;
+  assignableMembersByProject?: Record<
+    string,
+    Array<{ id: string; name: string; username: string }>
+  >;
   onCreateInStatus?: (status: TaskStatus) => void;
 }
 
@@ -27,6 +35,8 @@ export function TaskKanbanBoard({
   showProject = false,
   onTaskClick,
   onStatusChange,
+  onAssigneeChange,
+  assignableMembersByProject,
   onCreateInStatus,
 }: TaskKanbanBoardProps) {
   const [mobileActiveColumn, setMobileActiveColumn] = React.useState<TaskStatus>("todo");
@@ -53,7 +63,7 @@ export function TaskKanbanBoard({
   onStatusChangeRef.current = onStatusChange;
 
   const findColumnAtPoint = React.useCallback((clientX: number, clientY: number): TaskStatus | null => {
-    for (const key of ["todo", "in_progress", "in_review", "done"] as TaskStatus[]) {
+    for (const key of ["todo", "in_progress", "blocked", "done"] as TaskStatus[]) {
       const el = columnRefs.current[key];
       if (!el) continue;
       const rect = el.getBoundingClientRect();
@@ -153,15 +163,15 @@ export function TaskKanbanBoard({
       badgeText: "text-[#FB923C]",
     },
     {
-      id: "in_review",
-      label: "In Review",
-      dotColor: "bg-violet-400",
-      badgeBg: "bg-violet-500/15 border border-violet-400/30",
-      badgeText: "text-violet-300",
+      id: "blocked",
+      label: "Blocked",
+      dotColor: "bg-rose-500",
+      badgeBg: "bg-rose-500/15 border border-rose-400/35",
+      badgeText: "text-rose-300",
     },
     {
       id: "done",
-      label: "Completed",
+      label: "Done",
       dotColor: "bg-emerald-400",
       badgeBg: "bg-emerald-500/15 border border-emerald-400/30",
       badgeText: "text-emerald-300",
@@ -178,7 +188,9 @@ export function TaskKanbanBoard({
     };
 
     for (const task of tasks) {
-      if (map[task.status]) {
+      if (task.status === "in_review") {
+        map.in_progress.push(task);
+      } else if (map[task.status]) {
         map[task.status].push(task);
       } else {
         map.todo.push(task);
@@ -189,7 +201,7 @@ export function TaskKanbanBoard({
   }, [tasks]);
 
   return (
-    <div className="w-full">
+    <div className="w-full lg:h-full lg:flex lg:flex-col lg:min-h-0">
       {/* Mobile Column Tabs for 1-Tap Navigation */}
       <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-2 mb-3 px-0.5">
         {columns.map((col) => {
@@ -221,7 +233,7 @@ export function TaskKanbanBoard({
       </div>
 
       {/* Kanban Board Grid / Swipeable Carousel on Mobile */}
-      <div className="flex md:grid md:grid-cols-2 xl:grid-cols-4 gap-4 overflow-x-auto pb-4 md:pb-0 snap-x snap-mandatory md:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 items-start">
+      <div className="flex md:grid md:grid-cols-2 xl:grid-cols-4 gap-3.5 overflow-x-auto pb-4 md:pb-0 snap-x snap-mandatory md:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 lg:flex-1 lg:min-h-0 items-stretch">
         {columns.map((col) => {
           const colTasks = tasksByStatus[col.id] || [];
 
@@ -231,14 +243,14 @@ export function TaskKanbanBoard({
               ref={(el) => {
                 columnRefs.current[col.id] = el;
               }}
-              className={`w-[85vw] max-w-[340px] md:w-auto shrink-0 md:shrink flex flex-col rounded-2xl border p-3 sm:p-3.5 min-h-[380px] sm:min-h-[450px] snap-center transition-colors ${
+              className={`w-[85vw] max-w-[340px] md:w-auto shrink-0 md:shrink flex flex-col rounded-2xl border p-2.5 sm:p-3 min-h-[380px] lg:min-h-0 lg:h-full snap-center transition-colors ${
                 dragOverColumn === col.id && dragState
                   ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316]/30"
                   : "border-zinc-800 bg-[#111114]"
               }`}
             >
             {/* Column Header */}
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-zinc-800">
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-zinc-800 shrink-0">
               <div className="flex items-center gap-2">
                 <span className={`h-2.5 w-2.5 rounded-full ${col.dotColor}`} />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-100">
@@ -264,7 +276,10 @@ export function TaskKanbanBoard({
             </div>
 
             {/* Task Cards Column */}
-            <div className="space-y-3 flex-1 overflow-y-auto">
+            <div
+              style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+              className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pb-24 overscroll-contain [&::-webkit-scrollbar]:hidden"
+            >
               {colTasks.length > 0 ? (
                 colTasks.map((task) => (
                   <TaskCard
@@ -292,6 +307,12 @@ export function TaskKanbanBoard({
                       onTaskClick(task);
                     }}
                     onStatusChange={(newStatus) => onStatusChange(task.id, newStatus)}
+                    assignableMembers={assignableMembersByProject?.[task.project_id] ?? []}
+                    onAssigneeChange={
+                      onAssigneeChange
+                        ? (member) => onAssigneeChange(task.id, member)
+                        : undefined
+                    }
                   />
                 ))
               ) : (

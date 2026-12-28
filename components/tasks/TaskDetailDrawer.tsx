@@ -213,7 +213,6 @@ export function TaskDetailDrawer({
     { id: "todo", label: "To Do" },
     { id: "in_progress", label: "In Progress" },
     { id: "blocked", label: "Blocked" },
-    { id: "in_review", label: "In Review" },
     { id: "done", label: "Done" },
   ];
 
@@ -598,7 +597,7 @@ export function TaskDetailDrawer({
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
                 Status Lifecycle
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {statusSteps.map((step, idx) => {
                   const isActive = task.status === step.id;
                   const isPast =

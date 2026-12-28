@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   Calendar,
+  Check,
   CheckCircle2,
   Clock,
   FileText,
@@ -26,11 +27,19 @@ import {
   getTaskCategoryBadge,
 } from "@/lib/types/task";
 
+interface AssignableMember {
+  id: string;
+  name: string;
+  username: string;
+}
+
 interface TaskCardProps {
   task: Task;
   showProject?: boolean;
   onClick?: () => void;
   onStatusChange?: (newStatus: TaskStatus) => void;
+  onAssigneeChange?: (member: AssignableMember | null) => Promise<void> | void;
+  assignableMembers?: AssignableMember[];
   onEdit?: () => void;
   onDelete?: () => void;
   draggable?: boolean;
@@ -44,6 +53,8 @@ export function TaskCard({
   showProject = false,
   onClick,
   onStatusChange,
+  onAssigneeChange,
+  assignableMembers,
   onEdit,
   onDelete,
   draggable = false,
@@ -58,6 +69,20 @@ export function TaskCard({
     startTimer,
     stopTimer,
   } = useTimeTracker();
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignBusy, setAssignBusy] = useState(false);
+  const assignRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!assignOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (assignRef.current && !assignRef.current.contains(e.target as Node)) {
+        setAssignOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, [assignOpen]);
   const priorityConfig: Record<
     TaskPriority,
     { label: string; bg: string; text: string; border: string; dot: string }
@@ -192,7 +217,7 @@ export function TaskCard({
               e.stopPropagation();
               const nextStatus: Record<TaskStatus, TaskStatus> = {
                 todo: "in_progress",
-                in_progress: "in_review",
+                in_progress: "done",
                 blocked: "in_progress",
                 in_review: "done",
                 done: "todo",
@@ -239,53 +264,136 @@ export function TaskCard({
 
       {/* Bottom Footer: Multi-Assignees & Meta Counts */}
       <div className="mt-3 pt-2.5 border-t border-[rgba(15,23,42,0.06)] flex items-center justify-between gap-2 text-[11px]">
-        {/* Multi-Assignees */}
-        <div className="flex items-center gap-1 min-w-0">
-          {assigneesList.length > 0 ? (
-            <div
-              className="flex items-center gap-1.5 min-w-0"
-              title={`Assigned to: ${assigneesList.map((a) => a.name).join(", ")}`}
-            >
-              {/* Avatar Stack */}
-              <div className="flex -space-x-1.5 overflow-hidden shrink-0">
-                {assigneesList.slice(0, 3).map((a, i) => {
-                  const inits = a.name
-                    ? a.name
-                        .split(" ")
-                        .map((p: string) => p[0])
-                        .slice(0, 2)
-                        .join("")
-                        .toUpperCase()
-                    : "U";
-                  return (
-                    <div
-                      key={a.id || i}
-                      className="inline-flex h-5 w-5 rounded-full ring-2 ring-white bg-[rgba(249,115,22,0.15)] text-[#C2410C] text-[9px] font-bold items-center justify-center"
-                      title={a.name}
-                    >
-                      {inits}
-                    </div>
-                  );
-                })}
-              </div>
+        {/* Assignees (clickable popover when onAssigneeChange provided) */}
+        <div
+          ref={assignRef}
+          className="relative flex items-center gap-1 min-w-0"
+          onClick={(e) => {
+            if (onAssigneeChange && assignableMembers && task.can_edit !== false) {
+              e.stopPropagation();
+            }
+          }}
+        >
+          {(() => {
+            const canAssignHere = Boolean(
+              onAssigneeChange && assignableMembers && task.can_edit !== false
+            );
+            const current = assigneesList[0] ?? null;
+            const getInit = (n?: string | null) => {
+              const clean = (n || "?").trim();
+              const parts = clean.split(/\s+/);
+              return parts.length >= 2
+                ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+                : clean.slice(0, 2).toUpperCase();
+            };
 
-              <span className="text-[#0F172A] font-medium truncate max-w-[75px] sm:max-w-[110px]">
-                {assigneesList[0].name}
-              </span>
-
-              {assigneesList.length > 1 && (
-                <span className="rounded-full bg-slate-100 text-slate-700 px-1 py-0.2 text-[9px] font-bold shrink-0">
-                  +{assigneesList.length - 1}
+            const chip =
+              assigneesList.length > 0 ? (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex -space-x-1.5 overflow-hidden shrink-0">
+                    {assigneesList.slice(0, 3).map((a, i) => (
+                      <div
+                        key={a.id || i}
+                        className="inline-flex h-5 w-5 rounded-full ring-2 ring-[#12100E] bg-[rgba(249,115,22,0.18)] text-[#FB923C] text-[9px] font-bold items-center justify-center"
+                        title={a.name}
+                      >
+                        {a.name ? getInit(a.name) : "U"}
+                      </div>
+                    ))}
+                  </div>
+                  <span className="text-[#0F172A] font-medium truncate max-w-[75px] sm:max-w-[110px]">
+                    {assigneesList[0].name}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-[#64748B] italic text-[11px] flex items-center gap-1 shrink-0">
+                  <User size={11} /> Unassigned
                 </span>
-              )}
+              );
 
-              {assigneesList.length === 1 && getRoleBadge(assigneesList[0].type)}
-            </div>
-          ) : (
-            <span className="text-[#64748B] italic text-[11px] flex items-center gap-1 shrink-0">
-              <User size={11} /> Unassigned
-            </span>
-          )}
+            if (!canAssignHere) return chip;
+
+            return (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setAssignOpen((prev) => !prev);
+                  }}
+                  title={current?.name ? `Assigned: ${current.name} (click to change)` : "Assign task"}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 -ml-1.5 hover:bg-white/5 transition cursor-pointer"
+                >
+                  {chip}
+                </button>
+
+                {assignOpen && (
+                  <div
+                    className="absolute left-0 bottom-full mb-1.5 z-50 w-52 rounded-xl border border-[#2C2621] bg-[#12100E] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                      Assign Task
+                    </div>
+                    {assignableMembers!.length === 0 ? (
+                      <div className="px-2 py-2 text-[11px] text-zinc-500">
+                        No team members in this project yet.
+                      </div>
+                    ) : (
+                      <div className="max-h-44 overflow-y-auto space-y-0.5">
+                        {assignableMembers!.map((member) => {
+                          const isAssigned = Boolean(
+                            current &&
+                              (current.id === member.id ||
+                                (member.name &&
+                                  current.name?.toLowerCase() === member.name.toLowerCase()))
+                          );
+                          return (
+                            <button
+                              key={member.id}
+                              type="button"
+                              disabled={assignBusy}
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                setAssignBusy(true);
+                                try {
+                                  await onAssigneeChange!(isAssigned ? null : member);
+                                  setAssignOpen(false);
+                                } finally {
+                                  setAssignBusy(false);
+                                }
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition cursor-pointer disabled:opacity-60 ${
+                                isAssigned
+                                  ? "bg-[#F97316]/12 text-zinc-100"
+                                  : "text-zinc-300 hover:bg-[#1C1815] hover:text-white"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1E1A16] border border-[#2E2924] text-[9px] font-bold text-zinc-300">
+                                  {getInit(member.name)}
+                                </span>
+                                <span className="truncate font-medium">{member.name}</span>
+                              </div>
+                              <span
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                  isAssigned
+                                    ? "border-[#F97316] bg-[#F97316] text-white"
+                                    : "border-[#3A322B] bg-[#0B0A09]"
+                                }`}
+                              >
+                                {isAssigned && <Check size={10} strokeWidth={3} />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
 
         {/* Counts & Due Date */}
@@ -302,9 +410,10 @@ export function TaskCard({
                 {formatDurationHms(Number(task.total_logged_seconds ?? 0))}
               </span>
             )}
-          {(task.status === "todo" ||
-            task.status === "in_progress" ||
-            activeTimer?.taskId === task.id) && (
+          {task.can_edit !== false &&
+            (task.status === "todo" ||
+              task.status === "in_progress" ||
+              activeTimer?.taskId === task.id) && (
             <button
               type="button"
               disabled={timerBusy}

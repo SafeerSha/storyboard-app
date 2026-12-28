@@ -302,11 +302,11 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
     >
       {children}
 
-      {/* Floating In-App Timer Pill */}
+      {/* Floating In-App Timer Pill (Top Header Center) */}
       {activeTimer && !isPiPOpen && (
         <div
           data-timer-control="true"
-          className="fixed bottom-20 right-4 sm:bottom-6 sm:right-40 z-40 flex items-center gap-2.5 rounded-2xl border border-[#F97316]/50 bg-[#12100E]/95 px-3.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2.5 rounded-2xl border border-[#F97316]/50 bg-[#12100E]/95 px-3 py-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.55)] backdrop-blur-md"
         >
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F97316]/15 border border-[#F97316]/30 text-[#F97316]">
             <Clock size={15} className="animate-[spin_6s_linear_infinite]" />

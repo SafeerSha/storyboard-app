@@ -85,24 +85,29 @@ export class TasksService {
     }
   }
 
-  async list(actor: AuthActor, projectId?: string) {
+  async list(actor: AuthActor, projectId?: string, storyId?: string) {
     if (projectId) {
       await this.projectAccess.assertProjectAccess(projectId, actor);
     }
 
     const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    const accessScope: Prisma.TaskWhereInput = projectId
+      ? { projectId }
+      : isAdmin
+        ? {}
+        : {
+            OR: [
+              { project: { ownerId: actor.id } },
+              { project: { projectMembers: { some: { userId: actor.id } } } },
+              { project: { projectTeamMembers: { some: { teamUserId: actor.id } } } },
+            ],
+          };
+    const where: Prisma.TaskWhereInput = storyId
+      ? { AND: [accessScope, { storyId }] }
+      : accessScope;
+
     const rawTasks = await this.prisma.task.findMany({
-      where: projectId
-        ? { projectId }
-        : isAdmin
-          ? undefined
-          : {
-              OR: [
-                { project: { ownerId: actor.id } },
-                { project: { projectMembers: { some: { userId: actor.id } } } },
-                { project: { projectTeamMembers: { some: { teamUserId: actor.id } } } },
-              ],
-            },
+      where,
       include: {
         project: { select: { id: true, name: true } },
         story: { select: { id: true, title: true, status: true } },

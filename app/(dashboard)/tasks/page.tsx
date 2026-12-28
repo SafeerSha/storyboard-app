@@ -71,14 +71,16 @@ export default function TasksPage() {
   }, []);
 
   return (
-    <div className="w-full min-h-screen">
-      <DashboardHeader
-        eyebrow="WORKSPACE"
-        title="To-Do Tasks"
-        description="Manage and assign project tasks across teams, clients, and user stories."
-      />
+    <div className="w-full min-h-screen lg:h-screen lg:overflow-hidden lg:flex lg:flex-col">
+      <div className="shrink-0">
+        <DashboardHeader
+          eyebrow="WORKSPACE"
+          title="To-Do Tasks"
+          description="Manage and assign project tasks across teams, clients, and user stories."
+        />
+      </div>
 
-      <main className="max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28">
+      <main className="w-full max-w-[1720px] mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-28 lg:pb-4 lg:flex-1 lg:min-h-0 lg:overflow-hidden">
         {loading ? (
           <div className="space-y-4 animate-pulse">
             <div className="h-12 w-full rounded-xl bg-[#12100E] border border-[#26211D]" />

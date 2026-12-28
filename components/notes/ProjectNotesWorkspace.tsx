@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { MarkdownNoteEditor } from "@/components/notes/MarkdownNoteEditor";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ConvertNoteModal } from "@/components/notes/ConvertNoteModal";
 import { NoteImageGallery } from "@/components/notes/NoteImageGallery";
@@ -725,15 +727,15 @@ export function ProjectNotesWorkspace({
 
               {/* Linked Epic Selector */}
               {epics.length > 0 && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1 shrink-0">
                     <Layers size={12} className="text-[#F97316]" />
                     <span>Linked Epic:</span>
                   </span>
-                  <select
+                  <SearchableSelect
                     value={epicId || ""}
-                    onChange={(e) => {
-                      const nextEpicId = e.target.value || null;
+                    onChange={(val) => {
+                      const nextEpicId = val || null;
                       setEpicId(nextEpicId);
                       saveActiveNote(title, content, tags, images, isClientVisible, nextEpicId);
                       toast.success(
@@ -742,15 +744,19 @@ export function ProjectNotesWorkspace({
                           : "Note detached to project-wide"
                       );
                     }}
-                    className="h-7 rounded-lg border border-[rgba(15,23,42,0.12)] bg-[#F8F9FB] px-2.5 text-xs font-semibold text-[#C2410C] outline-none transition focus:border-[#F97316] cursor-pointer shadow-2xs"
-                  >
-                    <option value="">Project-wide (General Note)</option>
-                    {epics.map((ep) => (
-                      <option key={ep.id} value={ep.id}>
-                        Epic: {ep.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "", label: "Project-wide (General Note)" },
+                      ...epics.map((ep) => ({
+                        value: ep.id,
+                        label: `Epic: ${ep.name}`,
+                      })),
+                    ]}
+                    placeholder="Project-wide (General Note)"
+                    searchPlaceholder="Search epics..."
+                    ariaLabel="Link note to epic"
+                    size="sm"
+                    menuWidthClass="w-72"
+                  />
                 </div>
               )}
 
@@ -796,22 +802,22 @@ export function ProjectNotesWorkspace({
                 />
               </div>
 
-              {/* Content Textarea with Screenshot Paste */}
-              <div className="flex-1 flex flex-col pt-2" onPaste={handlePasteInEditor}>
-                <Textarea
+              {/* Content Editor with Formatting Toolbar & Screenshot Paste */}
+              <div className="flex-1 flex flex-col pt-2">
+                <MarkdownNoteEditor
                   value={content}
-                  onChange={(e) => handleContentChange(e.target.value)}
-                  rows={10}
+                  onChange={handleContentChange}
+                  onPaste={handlePasteInEditor}
+                  rows={12}
                   placeholder={`Capture discussion points, client decisions, and meeting notes here...
 
-Tip: You can paste screenshots (Ctrl+V) directly into this editor.
+Tip: Use the toolbar or Ctrl+B / Ctrl+I / Ctrl+K, and paste screenshots (Ctrl+V) directly.
 
 Example:
-• Client wants multi-tenant team members with custom roles.
-• Login should support Email + Password and Magic Link via Resend.
-• Profile page should allow changing notification preferences.
-• Stripe integration needed for monthly recurring subscriptions.`}
-                  className="w-full flex-1 rounded-xl border border-[rgba(15,23,42,0.10)] p-4 text-xs sm:text-sm text-[#0F172A] leading-relaxed outline-none focus:border-[#F97316] focus:ring-1 focus:ring-[rgba(249,115,22,0.14)] bg-[#F8F9FB]/30 resize-none font-sans"
+## Key Requirements
+- Client wants multi-tenant team members with custom roles.
+- [ ] Login should support **Email + Password** and Magic Link.
+- Profile page should allow changing notification preferences.`}
                 />
               </div>
 

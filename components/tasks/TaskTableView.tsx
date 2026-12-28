@@ -40,8 +40,8 @@ export function TaskTableView({
   const statusOptions: { value: TaskStatus; label: string; color: string }[] = [
     { value: "todo", label: "To Do", color: "bg-slate-100 text-slate-700 border-slate-200" },
     { value: "in_progress", label: "In Progress", color: "bg-[rgba(249,115,22,0.12)] text-[#C2410C] border-[rgba(249,115,22,0.25)]" },
-    { value: "in_review", label: "In Review", color: "bg-purple-100 text-purple-700 border-purple-200" },
-    { value: "done", label: "Completed", color: "bg-emerald-100 text-emerald-700 border-emerald-200" },
+    { value: "blocked", label: "Blocked", color: "bg-rose-100 text-rose-700 border-rose-200" },
+    { value: "done", label: "Done", color: "bg-emerald-100 text-emerald-700 border-emerald-200" },
   ];
 
   const priorityBadge: Record<TaskPriority, { bg: string; text: string; label: string }> = {
@@ -101,7 +101,7 @@ export function TaskTableView({
                     e.stopPropagation();
                     const nextStatus: Record<TaskStatus, TaskStatus> = {
                       todo: "in_progress",
-                      in_progress: "in_review",
+                      in_progress: "done",
                       blocked: "in_progress",
                       in_review: "done",
                       done: "todo",
@@ -284,7 +284,7 @@ export function TaskTableView({
                       onClick={() => {
                         const nextStatus: Record<TaskStatus, TaskStatus> = {
                           todo: "in_progress",
-                          in_progress: "in_review",
+                          in_progress: "done",
                           blocked: "in_progress",
                           in_review: "done",
                           done: "todo",

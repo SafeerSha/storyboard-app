@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Bug,
   Check,
@@ -21,6 +21,7 @@ import {
   Clock,
   Play,
   Square,
+  User,
   UserPlus,
   X,
 } from "lucide-react";
@@ -54,32 +55,37 @@ interface TasksWorkspaceProps {
 
 const STATUS_META: Record<
   TaskStatus,
-  { label: string; dot: string; pill: string }
+  { label: string; dot: string; pill: string; leftBorder: string }
 > = {
   in_progress: {
     label: "In Progress",
     dot: "bg-[#F97316]",
     pill: "bg-[#F97316]/15 text-[#FB923C] border-[#F97316]/35",
+    leftBorder: "border-l-[#F97316]",
   },
   blocked: {
     label: "Blocked",
     dot: "bg-rose-500",
     pill: "bg-rose-500/15 text-rose-300 border-rose-400/35",
+    leftBorder: "border-l-rose-500",
   },
   todo: {
     label: "To Do",
     dot: "bg-zinc-400",
     pill: "bg-zinc-800 text-zinc-200 border-zinc-700",
+    leftBorder: "border-l-zinc-400",
   },
   in_review: {
     label: "In Review",
     dot: "bg-violet-400",
     pill: "bg-violet-500/15 text-violet-300 border-violet-400/30",
+    leftBorder: "border-l-violet-400",
   },
   done: {
-    label: "Completed",
+    label: "Done",
     dot: "bg-emerald-400",
     pill: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+    leftBorder: "border-l-emerald-400",
   },
 };
 
@@ -135,6 +141,7 @@ export function TasksWorkspace({
   fixedProjectId,
   defaultStoryId,
 }: TasksWorkspaceProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const {
     activeTimer,
@@ -159,6 +166,7 @@ export function TasksWorkspace({
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [storyFilter, setStoryFilter] = useState<"all" | "linked" | "standalone">("all");
+  const [storyTypeFilter, setStoryTypeFilter] = useState<"all" | "feature" | "bug" | "test">("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [viewMode, setViewMode] = useState<"list" | "board">("list");
   const [entityTab, setEntityTab] = useState<"tasks" | "stories">(
@@ -214,6 +222,127 @@ export function TasksWorkspace({
   const [openBugAssignId, setOpenBugAssignId] = useState<string | null>(null);
   const [assigningBugId, setAssigningBugId] = useState<string | null>(null);
   const [expandedBugTaskIds, setExpandedBugTaskIds] = useState<Record<string, boolean>>({});
+  const [storyDragState, setStoryDragState] = useState<{
+    story: Story;
+    x: number;
+    y: number;
+    offsetX: number;
+    offsetY: number;
+    width: number;
+  } | null>(null);
+  const [storyDragOverCol, setStoryDragOverCol] = useState<"new" | "active" | "done" | null>(null);
+  const storyColRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const storyPendingDragRef = useRef<{
+    story: Story;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+    width: number;
+  } | null>(null);
+  const storyJustDraggedRef = useRef(false);
+
+  const handleStoryStatusMove = useCallback(async (storyId: string, nextStatus: "new" | "active" | "done") => {
+    let prevStatus: Story["status"] | null = null;
+    setProjectStories((prev) =>
+      prev.map((s) => {
+        if (s.id === storyId) {
+          prevStatus = s.status;
+          return { ...s, status: nextStatus };
+        }
+        return s;
+      })
+    );
+    try {
+      const res = await fetch(`/api/stories/${encodeURIComponent(storyId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data.message)
+          ? data.message.join(", ")
+          : data.error || data.message || "Failed to update story status";
+        throw new Error(msg);
+      }
+      toast.success(`Story moved to ${getStoryStatusLabel(nextStatus)}`);
+    } catch (err) {
+      if (prevStatus) {
+        setProjectStories((prev) =>
+          prev.map((s) => (s.id === storyId ? { ...s, status: prevStatus! } : s))
+        );
+      }
+      toast.error(err instanceof Error ? err.message : "Failed to update story status");
+    }
+  }, []);
+
+  const findStoryColumnAtPoint = useCallback((clientX: number, clientY: number): "new" | "active" | "done" | null => {
+    for (const key of ["new", "active", "done"] as const) {
+      const el = storyColRefs.current[key];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        return key;
+      }
+    }
+    return null;
+  }, []);
+
+  const handleStoryStatusMoveRef = useRef(handleStoryStatusMove);
+  handleStoryStatusMoveRef.current = handleStoryStatusMove;
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      if (storyPendingDragRef.current) {
+        const p = storyPendingDragRef.current;
+        if (Math.hypot(e.clientX - p.startX, e.clientY - p.startY) > 6) {
+          storyPendingDragRef.current = null;
+          storyJustDraggedRef.current = true;
+          setStoryDragState({
+            story: p.story,
+            x: e.clientX,
+            y: e.clientY,
+            offsetX: p.offsetX,
+            offsetY: p.offsetY,
+            width: p.width,
+          });
+          setStoryDragOverCol(findStoryColumnAtPoint(e.clientX, e.clientY));
+        }
+        return;
+      }
+      setStoryDragState((prev) => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null));
+      setStoryDragOverCol((prev) => {
+        const next = findStoryColumnAtPoint(e.clientX, e.clientY);
+        return next !== prev ? next : prev;
+      });
+    };
+    const onUp = (e: PointerEvent) => {
+      storyPendingDragRef.current = null;
+      setStoryDragState((current) => {
+        if (!current) return null;
+        const targetCol = findStoryColumnAtPoint(e.clientX, e.clientY);
+        if (targetCol && targetCol !== normalizeStoryStatus(current.story.status)) {
+          handleStoryStatusMoveRef.current(current.story.id, targetCol);
+        }
+        return null;
+      });
+      setStoryDragOverCol(null);
+      if (storyJustDraggedRef.current) {
+        setTimeout(() => {
+          storyJustDraggedRef.current = false;
+        }, 60);
+      }
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [findStoryColumnAtPoint]);
 
   // Load stories & assignable members for visible projects (including projects with 0 tasks)
   const taskProjectIdsKey = useMemo(() => {
@@ -562,10 +691,28 @@ export function TasksWorkspace({
     return { mine, all: projectStories.length };
   }, [projectStories, currentUser]);
 
+  const storyTypeCounts = useMemo(() => {
+    const base = projectStories.filter((s) => {
+      if (scopeFilter === "mine" && !isStoryAssignedToMe(s)) return false;
+      if (fixedProjectId && s.project_id !== fixedProjectId) return false;
+      if (!fixedProjectId && selectedProjectId !== "all" && s.project_id !== selectedProjectId) {
+        return false;
+      }
+      return true;
+    });
+    return {
+      all: base.length,
+      feature: base.filter((s) => extractStoryType(s) === "feature").length,
+      bug: base.filter((s) => extractStoryType(s) === "bug").length,
+      test: base.filter((s) => extractStoryType(s) === "test").length,
+    };
+  }, [projectStories, scopeFilter, fixedProjectId, selectedProjectId, currentUser]);
+
   const filteredStories = useMemo(() => {
     const projNameMap = new Map(projects.map((p) => [p.id, p.name]));
     return projectStories.filter((s) => {
       if (scopeFilter === "mine" && !isStoryAssignedToMe(s)) return false;
+      if (storyTypeFilter !== "all" && extractStoryType(s) !== storyTypeFilter) return false;
       if (fixedProjectId && s.project_id !== fixedProjectId) return false;
       if (!fixedProjectId && selectedProjectId !== "all" && s.project_id !== selectedProjectId) {
         return false;
@@ -582,7 +729,7 @@ export function TasksWorkspace({
       }
       return true;
     });
-  }, [projectStories, scopeFilter, fixedProjectId, selectedProjectId, searchQuery, projects, currentUser]);
+  }, [projectStories, scopeFilter, storyTypeFilter, fixedProjectId, selectedProjectId, searchQuery, projects, currentUser]);
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
@@ -638,8 +785,9 @@ export function TasksWorkspace({
   const stats = useMemo(() => {
     return {
       total: scopedTasks.length,
-      inProgress: scopedTasks.filter((t) => t.status === "in_progress").length,
       todo: scopedTasks.filter((t) => t.status === "todo").length,
+      inProgress: scopedTasks.filter((t) => t.status === "in_progress").length,
+      blocked: scopedTasks.filter((t) => t.status === "blocked").length,
       inReview: scopedTasks.filter((t) => t.status === "in_review").length,
       done: scopedTasks.filter((t) => t.status === "done").length,
     };
@@ -682,6 +830,54 @@ export function TasksWorkspace({
     }
   };
 
+  const handleTaskAssigneeChange = async (
+    taskId: string,
+    member: { id: string; name: string; username: string } | null
+  ) => {
+    try {
+      const payload = member
+        ? {
+            assignee_id: member.id,
+            assignee_type: "freelancer",
+            assignee_name: member.name,
+            assignees: [
+              {
+                id: member.id,
+                name: member.name,
+                type: "freelancer",
+              },
+            ],
+          }
+        : {
+            assignee_id: null,
+            assignee_type: null,
+            assignee_name: null,
+            assignee_email: null,
+            assignees: [],
+          };
+
+      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data.message)
+          ? data.message.join(", ")
+          : data.error || data.message || "Failed to update assignee";
+        throw new Error(msg);
+      }
+      const updated = data.task ?? data;
+      setTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, ...updated } : t))
+      );
+      toast.success(member ? `Assigned to ${member.name}` : "Task unassigned");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update assignee");
+    }
+  };
+
   const handleTaskSaved = (savedTask: Task) => {
     setTasks((prev) => {
       const exists = prev.some((t) => t.id === savedTask.id);
@@ -705,13 +901,13 @@ export function TasksWorkspace({
     }
   };
 
-  const groupedStatuses: TaskStatus[] = ["in_progress", "blocked", "todo", "in_review", "done"];
+  const groupedStatuses: TaskStatus[] = ["todo", "in_progress", "blocked", "done"];
 
   return (
-    <div className="w-full pb-24">
-      <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+    <div className="w-full pb-24 lg:pb-0 lg:h-full lg:min-h-0">
+      <div className="flex flex-col lg:flex-row lg:items-stretch gap-5 lg:h-full lg:overflow-hidden">
         {/* Left Sticky Filter Sidebar */}
-        <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:sticky lg:top-20">
+        <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:h-full lg:overflow-y-auto overscroll-contain lg:pb-24">
           <div>
             <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
               Status
@@ -720,9 +916,9 @@ export function TasksWorkspace({
               {(
                 [
                   { key: "all", label: "All Tasks", count: stats.total, dot: null },
-                  { key: "in_progress", label: "In Progress", count: stats.inProgress, dot: "bg-[#F97316]" },
                   { key: "todo", label: "To Do", count: stats.todo, dot: "bg-zinc-400" },
-                  { key: "in_review", label: "In Review", count: stats.inReview, dot: "bg-violet-400" },
+                  { key: "in_progress", label: "In Progress", count: stats.inProgress, dot: "bg-[#F97316]" },
+                  { key: "blocked", label: "Blocked", count: stats.blocked, dot: "bg-rose-500" },
                   { key: "done", label: "Done", count: stats.done, dot: "bg-emerald-400" },
                 ] as const
               ).map((pill) => {
@@ -880,9 +1076,9 @@ export function TasksWorkspace({
         </aside>
 
         {/* Right Main Content */}
-        <section className="flex-1 min-w-0 space-y-4">
+        <section className="flex-1 min-w-0 flex flex-col gap-4 lg:h-full lg:min-h-0">
           {/* Single Compact Action Bar: Search + List/Board + New Task */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
             <div className="relative flex-1 max-w-md">
               <Search
                 size={14}
@@ -971,7 +1167,6 @@ export function TasksWorkspace({
                 </button>
               </div>
 
-              {entityTab === "tasks" && (
               <div className="inline-flex rounded-xl border border-[#26211D] bg-[#12100E] p-1 text-xs">
                 <button
                   type="button"
@@ -998,7 +1193,6 @@ export function TasksWorkspace({
                   <span>Board</span>
                 </button>
               </div>
-              )}
 
               <Button
                 variant="primary"
@@ -1017,9 +1211,47 @@ export function TasksWorkspace({
             </div>
           </div>
 
-      {/* Main Content Area */}
+      {/* Main Content Area (Fixed Viewport Scroll Region on Desktop) */}
+      <div
+        className={
+          viewMode === "board"
+            ? "lg:flex-1 lg:min-h-0 lg:overflow-hidden flex flex-col"
+            : "lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1.5 lg:pb-24 overscroll-contain"
+        }
+      >
       {entityTab === "stories" ? (
-        loading ? (
+        <div className={viewMode === "board" ? "flex flex-col gap-3 lg:h-full lg:min-h-0" : "space-y-3"}>
+          {/* Quick Story Type Filter Pills (All | Feature | Bug | Test) */}
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {(
+              [
+                { key: "all", label: "All", count: storyTypeCounts.all, activeClass: "bg-[#F97316]/20 text-[#FB923C] border-[#F97316]/45" },
+                { key: "feature", label: "Feature", count: storyTypeCounts.feature, activeClass: "bg-sky-500/15 text-sky-300 border-sky-400/35" },
+                { key: "bug", label: "Bugs", count: storyTypeCounts.bug, activeClass: "bg-rose-500/18 text-rose-300 border-rose-400/40" },
+                { key: "test", label: "Test", count: storyTypeCounts.test, activeClass: "bg-violet-500/15 text-violet-300 border-violet-400/35" },
+              ] as const
+            ).map((pill) => {
+              const active = storyTypeFilter === pill.key;
+              return (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setStoryTypeFilter(pill.key)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    active
+                      ? pill.activeClass
+                      : "border-[#26211D] bg-[#12100E] text-zinc-400 hover:border-[#3A322B] hover:text-zinc-200"
+                  }`}
+                >
+                  {pill.key === "bug" && <Bug size={11} className={active ? "text-rose-400" : "text-rose-400/70"} />}
+                  <span>{pill.label}</span>
+                  <span className="font-mono text-[10px] opacity-80">{pill.count}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-zinc-400">
             <div className="h-7 w-7 rounded-full border-2 border-[#F97316] border-t-transparent animate-spin mb-3" />
             <p className="text-xs font-semibold">Loading stories...</p>
@@ -1036,8 +1268,301 @@ export function TasksWorkspace({
                 : "Try adjusting your project filter or search query."}
             </p>
           </div>
+        ) : viewMode === "board" ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-stretch lg:flex-1 lg:min-h-0">
+            {(
+              [
+                {
+                  key: "new",
+                  label: "New",
+                  dot: "bg-sky-400",
+                  badge: "bg-sky-500/15 text-sky-300 border-sky-400/30",
+                },
+                {
+                  key: "active",
+                  label: "Active",
+                  dot: "bg-[#F97316]",
+                  badge: "bg-[#F97316]/15 text-[#FB923C] border-[#F97316]/35",
+                },
+                {
+                  key: "done",
+                  label: "Done",
+                  dot: "bg-emerald-400",
+                  badge: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+                },
+              ] as const
+            ).map((col) => {
+              const colStories = filteredStories.filter(
+                (s) => normalizeStoryStatus(s.status) === col.key
+              );
+
+              return (
+                <div
+                  key={col.key}
+                  ref={(el) => {
+                    storyColRefs.current[col.key] = el;
+                  }}
+                  className={`rounded-2xl border p-2.5 flex flex-col gap-2.5 min-h-[260px] lg:h-full lg:min-h-0 transition-colors ${
+                    storyDragOverCol === col.key && storyDragState
+                      ? "border-[#F97316] bg-[#F97316]/[0.06] ring-1 ring-[#F97316]/30"
+                      : "border-[#26211D] bg-[#0E0C0A]/90"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 px-1 shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`h-2 w-2 rounded-full shrink-0 ${col.dot}`} />
+                      <h3 className="text-xs font-semibold text-zinc-200 truncate">
+                        {col.label}
+                      </h3>
+                    </div>
+                    <span
+                      className={`inline-flex h-5 min-w-[20px] items-center justify-center rounded-md border px-1.5 text-[10px] font-bold tabular-nums ${col.badge}`}
+                    >
+                      {colStories.length}
+                    </span>
+                  </div>
+
+                  {colStories.length === 0 ? (
+                    <div className="flex-1 rounded-xl border border-dashed border-zinc-800/80 px-3 py-8 text-center text-[11px] text-zinc-500">
+                      No stories in {col.label}
+                    </div>
+                  ) : (
+                    <div
+                      style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+                      className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pb-24 overscroll-contain [&::-webkit-scrollbar]:hidden"
+                    >
+                      {colStories.map((s) => {
+                        const sType = extractStoryType(s);
+                        const typeMeta = STORY_TYPE_CONFIG[sType];
+                        const statusLabel = getStoryStatusLabel(s.status);
+                        const projName =
+                          projects.find((p) => p.id === s.project_id)?.name || "Project";
+                        const assignee = s.reviewers?.[0] || null;
+                        const assigneeLabel =
+                          assignee?.name || assignee?.username || "Unassigned";
+                        const linkedTaskCount = tasks.filter((t) => t.story_id === s.id).length;
+
+                        const isStoryDragging = storyDragState?.story.id === s.id;
+                        return (
+                          <div
+                            key={s.id}
+                            role="button"
+                            tabIndex={0}
+                            onPointerDown={(e) => {
+                              if (e.button !== 0) return;
+                              const target = e.target as HTMLElement;
+                              if (target.closest("button, a, input, select")) return;
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              storyPendingDragRef.current = {
+                                story: s,
+                                startX: e.clientX,
+                                startY: e.clientY,
+                                offsetX: e.clientX - rect.left,
+                                offsetY: e.clientY - rect.top,
+                                width: rect.width,
+                              };
+                            }}
+                            onClick={() => {
+                              if (storyJustDraggedRef.current) return;
+                              router.push(`/project/${s.project_id}/stories/${s.id}`);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                router.push(`/project/${s.project_id}/stories/${s.id}`);
+                              }
+                            }}
+                            className={`group block select-none rounded-xl border p-3.5 transition space-y-2.5 ${
+                              isStoryDragging
+                                ? "opacity-40 border-[#F97316]/60 bg-[#161311] cursor-grabbing"
+                                : "border-[#26211D] bg-[#12100E] hover:border-[#F97316]/45 hover:bg-[#161311] cursor-grab active:cursor-grabbing"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide shrink-0 ${typeMeta.badgeClass}`}
+                                >
+                                  {typeMeta.label}
+                                </span>
+                                {s.tracking_code && (
+                                  <span className="font-mono text-[10px] font-semibold text-zinc-400 bg-[#1A1614] px-1.5 py-0.5 rounded border border-[#2C2621] tabular-nums shrink-0">
+                                    #{s.tracking_code}
+                                  </span>
+                                )}
+                              </div>
+                              <ExternalLink
+                                size={12}
+                                className="text-zinc-600 group-hover:text-[#FB923C] transition shrink-0"
+                              />
+                            </div>
+
+                            <p className="text-xs font-semibold text-zinc-100 group-hover:text-white leading-snug line-clamp-2">
+                              {s.title}
+                            </p>
+
+                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.05] text-[11px]">
+                              <div className="min-w-0 flex items-center gap-1.5 text-zinc-400">
+                                <span className="truncate">{projName}</span>
+                                {linkedTaskCount > 0 && (
+                                  <span className="shrink-0 text-[#FB923C]">
+                                    · {linkedTaskCount}t
+                                  </span>
+                                )}
+                              </div>
+
+                              <div
+                                className="relative flex items-center gap-1.5 shrink-0"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                }}
+                              >
+                                <span className="text-[10px] text-zinc-500">{statusLabel}</span>
+                                {(() => {
+                                  const isOpen = openBugAssignId === s.id;
+                                  const members = projectMembersMap[s.project_id] || [];
+                                  const getInit = (n?: string | null) => {
+                                    const clean = (n || "?").trim();
+                                    const parts = clean.split(/\s+/);
+                                    return parts.length >= 2
+                                      ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+                                      : clean.slice(0, 2).toUpperCase();
+                                  };
+                                  return (
+                                    <>
+                                      <Tooltip
+                                        content={
+                                          assignee
+                                            ? `Assigned: ${assigneeLabel}`
+                                            : "Assign story"
+                                        }
+                                        align="right"
+                                        disabled={isOpen}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setOpenBugAssignId(isOpen ? null : s.id);
+                                          }}
+                                          aria-label={`Assign ${s.title}`}
+                                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold transition cursor-pointer ${
+                                            assignee
+                                              ? "bg-[#F97316]/20 border-[#F97316]/40 text-[#FB923C] hover:bg-[#F97316]/30"
+                                              : "bg-zinc-900 border-zinc-700 text-zinc-400 hover:border-[#F97316]/50 hover:text-zinc-200"
+                                          }`}
+                                        >
+                                          {assignee ? (
+                                            getInit(assigneeLabel)
+                                          ) : (
+                                            <User size={12} />
+                                          )}
+                                        </button>
+                                      </Tooltip>
+
+                                      {isOpen && (
+                                        <>
+                                          <div
+                                            className="fixed inset-0 z-30"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              setOpenBugAssignId(null);
+                                            }}
+                                          />
+                                          <div
+                                            className="absolute right-0 top-full mt-1.5 z-40 w-52 rounded-xl border border-[#2C2621] bg-[#12100E] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                            }}
+                                          >
+                                            <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                                              Assign Story
+                                            </div>
+                                            {members.length === 0 ? (
+                                              <div className="px-2 py-2 text-[11px] text-zinc-500">
+                                                No team members in this project yet.
+                                              </div>
+                                            ) : (
+                                              <div className="max-h-44 overflow-y-auto space-y-0.5">
+                                                {members.map((member) => {
+                                                  const isAssigned = Boolean(
+                                                    assignee &&
+                                                      (assignee.team_user_id === member.id ||
+                                                        assignee.id === member.id ||
+                                                        (member.username &&
+                                                          assignee.username?.toLowerCase() ===
+                                                            member.username.toLowerCase()) ||
+                                                        (member.name &&
+                                                          assignee.name?.toLowerCase() ===
+                                                            member.name.toLowerCase()))
+                                                  );
+                                                  return (
+                                                    <button
+                                                      key={member.id}
+                                                      type="button"
+                                                      disabled={assigningBugId === s.id}
+                                                      onClick={(e) => {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        handleToggleBugAssignee(
+                                                          s,
+                                                          member,
+                                                          !isAssigned
+                                                        );
+                                                      }}
+                                                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition cursor-pointer disabled:opacity-60 ${
+                                                        isAssigned
+                                                          ? "bg-[#F97316]/12 text-zinc-100"
+                                                          : "text-zinc-300 hover:bg-[#1C1815] hover:text-white"
+                                                      }`}
+                                                    >
+                                                      <div className="flex items-center gap-2 min-w-0">
+                                                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1E1A16] border border-[#2E2924] text-[9px] font-bold text-zinc-300">
+                                                          {getInit(member.name)}
+                                                        </span>
+                                                        <span className="truncate font-medium">
+                                                          {member.name}
+                                                        </span>
+                                                      </div>
+                                                      <span
+                                                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                                          isAssigned
+                                                            ? "border-[#F97316] bg-[#F97316] text-white"
+                                                            : "border-[#3A322B] bg-[#0B0A09]"
+                                                        }`}
+                                                      >
+                                                        {isAssigned && (
+                                                          <Check size={10} strokeWidth={3} />
+                                                        )}
+                                                      </span>
+                                                    </button>
+                                                  );
+                                                })}
+                                              </div>
+                                            )}
+                                          </div>
+                                        </>
+                                      )}
+                                    </>
+                                  );
+                                })()}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         ) : (
-          <div className="rounded-2xl border border-zinc-800 bg-[#12100E] shadow-[0_12px_32px_rgba(0,0,0,0.45)] divide-y divide-zinc-800/80">
+          <div className="space-y-1.5">
             {filteredStories.map((s) => {
               const sType = extractStoryType(s);
               const typeMeta = STORY_TYPE_CONFIG[sType];
@@ -1052,7 +1577,7 @@ export function TasksWorkspace({
                 <Link
                   key={s.id}
                   href={`/project/${s.project_id}/stories/${s.id}`}
-                  className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-zinc-900/70 transition"
+                  className="px-4 py-3 rounded-xl border border-[#26211D] bg-[#12100E] flex flex-wrap items-center justify-between gap-3 hover:border-[#3A322B] hover:bg-[#171411] transition shadow-[0_4px_12px_rgba(0,0,0,0.28)]"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1104,7 +1629,7 @@ export function TasksWorkspace({
                             : "bg-zinc-900 border-zinc-700 text-zinc-500"
                         }`}
                       >
-                        {assignee ? assigneeLabel.slice(0, 1).toUpperCase() : "—"}
+                        {assignee ? assigneeLabel.slice(0, 1).toUpperCase() : <User size={12} />}
                       </span>
                     </Tooltip>
                     <span className="inline-flex h-6 items-center gap-1 rounded-md border border-[#26211D] bg-[#14110E] px-2 text-[10px] font-semibold text-zinc-300">
@@ -1116,7 +1641,8 @@ export function TasksWorkspace({
               );
             })}
           </div>
-        )
+        )}
+        </div>
       ) : loading ? (
         <div className="py-20 flex flex-col items-center justify-center text-zinc-400">
           <div className="h-7 w-7 rounded-full border-2 border-[#F97316] border-t-transparent animate-spin mb-3" />
@@ -1178,6 +1704,8 @@ export function TasksWorkspace({
           showProject={!fixedProjectId && selectedProjectId === "all"}
           onTaskClick={(t) => setDrawerTaskId(t.id)}
           onStatusChange={handleStatusChange}
+          assignableMembersByProject={projectMembersMap}
+          onAssigneeChange={handleTaskAssigneeChange}
           onCreateInStatus={(st) => {
             setEditingTask(null);
             setCreateDefaultStatus(st);
@@ -1197,11 +1725,8 @@ export function TasksWorkspace({
                 const meta = STATUS_META[st];
 
                 return (
-                  <div
-                    key={st}
-                    className="rounded-2xl border border-zinc-800 bg-[#12100E] shadow-[0_12px_32px_rgba(0,0,0,0.45)]"
-                  >
-                    <div className="px-4 py-2.5 rounded-t-2xl border-b border-zinc-800 bg-[#0F0F12] flex items-center justify-between text-xs">
+                  <div key={st} className="space-y-1.5">
+                    <div className="px-3.5 py-2 rounded-xl border border-zinc-800/80 bg-[#0F0F12] flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2 font-semibold text-zinc-200">
                         <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
                         <span>{meta.label}</span>
@@ -1221,7 +1746,7 @@ export function TasksWorkspace({
                       </button>
                     </div>
 
-                    <div className="divide-y divide-zinc-800/80">
+                    <div className="space-y-1.5">
                       {groupTasks.map((task) => {
                         const isSelected = activePeekTask?.id === task.id;
                         const assigneeName =
@@ -1235,7 +1760,14 @@ export function TasksWorkspace({
                         const isBugsOpen = Boolean(expandedBugTaskIds[task.id]) && taskBugs.length > 0;
 
                         return (
-                          <div key={task.id} className={isSelected ? "bg-[#F97316]/[0.06] border-l-2 border-l-[#F97316]" : ""}>
+                          <div
+                            key={task.id}
+                            className={`rounded-xl border border-l-[3px] transition shadow-[0_4px_12px_rgba(0,0,0,0.28)] ${meta.leftBorder} ${
+                              isSelected
+                                ? "bg-[#F97316]/[0.06] border-t-[#F97316]/50 border-r-[#F97316]/50 border-b-[#F97316]/50"
+                                : "border-t-[#26211D] border-r-[#26211D] border-b-[#26211D] bg-[#12100E] hover:border-t-[#3A322B] hover:border-r-[#3A322B] hover:border-b-[#3A322B]"
+                            }`}
+                          >
                           <div
                             onClick={() => {
                               setPeekTaskId(task.id);
@@ -1420,9 +1952,17 @@ export function TasksWorkspace({
                               <Tooltip content={assigneeName} align="right">
                                 <span
                                   aria-label={`Assigned to ${assigneeName}`}
-                                  className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#F97316]/20 border border-[#F97316]/40 text-[#FB923C] text-[11px] font-bold leading-none"
+                                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-bold leading-none ${
+                                    assigneeName !== "Unassigned"
+                                      ? "bg-[#F97316]/20 border-[#F97316]/40 text-[#FB923C]"
+                                      : "bg-zinc-900 border-zinc-700 text-zinc-500"
+                                  }`}
                                 >
-                                  {assigneeName.slice(0, 1).toUpperCase()}
+                                  {assigneeName !== "Unassigned" ? (
+                                    assigneeName.slice(0, 1).toUpperCase()
+                                  ) : (
+                                    <User size={12} />
+                                  )}
                                 </span>
                               </Tooltip>
                               <span className="text-zinc-400 w-14 text-right tabular-nums">
@@ -1628,6 +2168,7 @@ export function TasksWorkspace({
 
         </div>
       )}
+      </div>
         </section>
       </div>
 
@@ -1784,6 +2325,39 @@ export function TasksWorkspace({
           </form>
         )}
       </Modal>
+
+      {/* Story Kanban Drag Ghost */}
+      {storyDragState && (
+        <div
+          style={{
+            position: "fixed",
+            left: storyDragState.x - storyDragState.offsetX,
+            top: storyDragState.y - storyDragState.offsetY,
+            width: storyDragState.width,
+            zIndex: 9999,
+            pointerEvents: "none",
+          }}
+          className="rounded-xl border border-[#F97316] bg-[#161311] p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.65)] rotate-[1.5deg] opacity-95 space-y-2"
+        >
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                STORY_TYPE_CONFIG[extractStoryType(storyDragState.story)].badgeClass
+              }`}
+            >
+              {STORY_TYPE_CONFIG[extractStoryType(storyDragState.story)].label}
+            </span>
+            {storyDragState.story.tracking_code && (
+              <span className="font-mono text-[10px] font-semibold text-zinc-400 bg-[#1A1614] px-1.5 py-0.5 rounded border border-[#2C2621]">
+                #{storyDragState.story.tracking_code}
+              </span>
+            )}
+          </div>
+          <p className="text-xs font-semibold text-white line-clamp-2">
+            {storyDragState.story.title}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

@@ -27,8 +27,12 @@ export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
   @Get('tasks')
-  list(@CurrentActor() actor: AuthActor, @Query('projectId') projectId?: string) {
-    return this.tasksService.list(actor, projectId);
+  list(
+    @CurrentActor() actor: AuthActor,
+    @Query('projectId') projectId?: string,
+    @Query('storyId') storyId?: string,
+  ) {
+    return this.tasksService.list(actor, projectId, storyId);
   }
 
   @Post('tasks')
