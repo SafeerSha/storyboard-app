@@ -183,7 +183,7 @@ export function AppDock({
                       }}
                       aria-label={item.label}
                       aria-current={item.isActive ? "page" : undefined}
-                      className={`relative grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] cursor-pointer ${
+                      className={`relative flex flex-col items-center justify-center gap-1 min-w-[50px] sm:min-w-[58px] px-2 py-1.5 shrink-0 rounded-xl sm:rounded-2xl transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] cursor-pointer ${
                         item.isActive
                           ? "bg-gradient-to-b from-[#F97316]/25 to-[#EA580C]/15 border border-[#F97316]/60 text-[#FB923C] shadow-[0_4px_16px_rgba(249,115,22,0.28)] backdrop-blur-md"
                           : "text-stone-400 hover:bg-white/8 hover:text-white border border-transparent"
@@ -198,11 +198,19 @@ export function AppDock({
                       )}
 
                       <Icon
-                        size={20}
-                        className={`transition-colors duration-150 ${
-                          item.isActive ? "text-[#FB923C]" : "text-stone-400 hover:text-white"
+                        size={18}
+                        className={`transition-colors duration-150 shrink-0 ${
+                          item.isActive ? "text-[#FB923C]" : "text-stone-400 group-hover:text-white"
                         }`}
                       />
+
+                      <span
+                        className={`max-w-[64px] truncate text-[9px] sm:text-[10px] font-medium leading-none ${
+                          item.isActive ? "text-[#FDBA74]" : "text-stone-400"
+                        }`}
+                      >
+                        {item.label}
+                      </span>
 
                       {/* Notification count badge */}
                       {item.badge !== undefined && item.badge !== null && (
@@ -245,9 +253,12 @@ export function AppDock({
             type="button"
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            className="grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl text-zinc-400 hover:bg-white/8 hover:text-zinc-100 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none cursor-pointer border border-transparent"
+            className="flex flex-col items-center justify-center gap-1 min-w-[46px] sm:min-w-[52px] px-2 py-1.5 shrink-0 rounded-xl sm:rounded-2xl text-zinc-400 hover:bg-white/8 hover:text-zinc-100 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 active:scale-95 focus-visible:outline-none cursor-pointer border border-transparent"
           >
-            {theme === "dark" ? <Sun size={19} className="text-[#F97316]" /> : <Moon size={19} className="text-[#7C3AED]" />}
+            {theme === "dark" ? <Sun size={18} className="text-[#F97316]" /> : <Moon size={18} className="text-[#7C3AED]" />}
+            <span className="text-[9px] sm:text-[10px] font-medium leading-none text-stone-400">
+              {theme === "dark" ? "Light" : "Dark"}
+            </span>
           </button>
 
           {hoveredId === "theme-switcher" && (
@@ -276,9 +287,12 @@ export function AppDock({
                 type="button"
                 onClick={onToggleLayout}
                 aria-label="Switch to Sidebar Navigation"
-                className="grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl text-zinc-400 hover:bg-white/8 hover:text-zinc-100 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none cursor-pointer border border-transparent"
+                className="flex flex-col items-center justify-center gap-1 min-w-[48px] sm:min-w-[54px] px-2 py-1.5 shrink-0 rounded-xl sm:rounded-2xl text-zinc-400 hover:bg-white/8 hover:text-zinc-100 transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 active:scale-95 focus-visible:outline-none cursor-pointer border border-transparent"
               >
-                <PanelLeft size={19} />
+                <PanelLeft size={18} />
+                <span className="text-[9px] sm:text-[10px] font-medium leading-none text-stone-400">
+                  Sidebar
+                </span>
               </button>
 
               {/* Tooltip Above */}

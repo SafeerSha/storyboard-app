@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Briefcase,
+  Building2,
   Check,
   Edit3,
   FolderKanban,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
@@ -37,6 +39,16 @@ type Project = {
   updated_at?: string;
   owner_id?: string;
   owner?: { id: string; name: string; email: string; role: string } | null;
+  organization_id?: string | null;
+  organization?: { id: string; name: string; slug: string } | null;
+};
+
+type OrgSummary = {
+  id: string;
+  name: string;
+  slug?: string;
+  role?: string | null;
+  projectCount?: number;
 };
 
 type FilterKey = "all" | "active" | "needs_scope" | "archived";
@@ -69,6 +81,8 @@ function formatRelativeTime(isoDate?: string): string {
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [organizations, setOrganizations] = useState<OrgSummary[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -116,12 +130,29 @@ export default function ProjectsPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/projects");
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load projects");
+      const [projRes, orgRes] = await Promise.all([
+        fetch("/api/projects"),
+        fetch("/api/organizations", { headers: { "x-skip-loader": "1" } }).catch(() => null),
+      ]);
+      const data = await projRes.json();
+      if (!projRes.ok) throw new Error(data.error || "Failed to load projects");
       setProjects(data.projects ?? []);
       setIsSuperAdmin(Boolean(data.isSuperAdmin));
       setFreelancers(data.freelancers ?? []);
+
+      if (orgRes?.ok) {
+        const orgData = await orgRes.json().catch(() => null);
+        const rawOrgs: OrgSummary[] = Array.isArray(orgData?.organizations)
+          ? orgData.organizations
+          : [];
+        const myOrgs = rawOrgs.filter((o) => Boolean(o.role));
+        setOrganizations(myOrgs);
+        const ownOrg = myOrgs.find((o) => o.role === "owner");
+        setSelectedOrgId((prev) => {
+          if (prev !== "all" && myOrgs.some((o) => o.id === prev)) return prev;
+          return ownOrg?.id ?? "all";
+        });
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load projects");
     } finally {
@@ -191,6 +222,7 @@ export default function ProjectsPage() {
           name: name.trim(),
           description: description.trim(),
           owner_id: createOwnerId || undefined,
+          organization_id: selectedOrgId !== "all" ? selectedOrgId : undefined,
         }),
       });
       const data = await res.json();
@@ -320,18 +352,58 @@ export default function ProjectsPage() {
     }
   }
 
+  const orgOptions = useMemo(() => {
+    const ownOrg = organizations.find((o) => o.role === "owner");
+    const otherOrgs = organizations.filter((o) => o.id !== ownOrg?.id);
+    const items: Array<{
+      value: string;
+      label: string;
+      badge?: string;
+      icon: React.ReactNode;
+    }> = [
+      {
+        value: "all",
+        label: "All",
+        icon: <Building2 size={14} className="text-zinc-400" />,
+      },
+    ];
+    if (ownOrg) {
+      items.push({
+        value: ownOrg.id,
+        label: ownOrg.name,
+        badge: "Mine",
+        icon: <Building2 size={14} className="text-[#FB923C]" />,
+      });
+    }
+    for (const org of otherOrgs) {
+      items.push({
+        value: org.id,
+        label: org.name,
+        icon: <Building2 size={14} className="text-zinc-400" />,
+      });
+    }
+    return items;
+  }, [organizations]);
+
+  const orgScopedProjects = useMemo(() => {
+    if (selectedOrgId === "all") return projects;
+    return projects.filter(
+      (p) => (p.organization_id || p.organization?.id || null) === selectedOrgId
+    );
+  }, [projects, selectedOrgId]);
+
   const portfolioStats = useMemo(() => {
-    const totalProjects = projects.length;
-    const totalEpics = projects.reduce((sum, p) => sum + (p.epics || 0), 0);
-    const totalStories = projects.reduce((sum, p) => sum + (p.total || 0), 0);
-    const totalApproved = projects.reduce((sum, p) => sum + (p.approved || 0), 0);
+    const totalProjects = orgScopedProjects.length;
+    const totalEpics = orgScopedProjects.reduce((sum, p) => sum + (p.epics || 0), 0);
+    const totalStories = orgScopedProjects.reduce((sum, p) => sum + (p.total || 0), 0);
+    const totalApproved = orgScopedProjects.reduce((sum, p) => sum + (p.approved || 0), 0);
     const signedOffPct = totalStories ? Math.round((totalApproved / totalStories) * 100) : 0;
 
-    const activeCount = projects.filter(
+    const activeCount = orgScopedProjects.filter(
       (p) => (p.status || "active").toLowerCase() === "active"
     ).length;
-    const needsScopeCount = projects.filter((p) => (p.approved || 0) === 0).length;
-    const archivedCount = projects.filter(
+    const needsScopeCount = orgScopedProjects.filter((p) => (p.approved || 0) === 0).length;
+    const archivedCount = orgScopedProjects.filter(
       (p) => (p.status || "active").toLowerCase() === "archived"
     ).length;
 
@@ -344,11 +416,11 @@ export default function ProjectsPage() {
       needsScopeCount,
       archivedCount,
     };
-  }, [projects]);
+  }, [orgScopedProjects]);
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = projects.filter((p) => {
+    const list = orgScopedProjects.filter((p) => {
       const matchesSearch =
         !q ||
         p.name.toLowerCase().includes(q) ||
@@ -377,7 +449,7 @@ export default function ProjectsPage() {
         Date.parse(b.updated_at || b.created_at || "") -
         Date.parse(a.updated_at || a.created_at || "")
     );
-  }, [projects, searchQuery, statusFilter, sortBy]);
+  }, [orgScopedProjects, searchQuery, statusFilter, sortBy]);
 
   function openEditModal(project: Project) {
     setEditing(project);
@@ -415,6 +487,17 @@ export default function ProjectsPage() {
         }
         actions={
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            <Select
+              value={selectedOrgId}
+              onChange={(val) => setSelectedOrgId(val)}
+              options={orgOptions}
+              ariaLabel="Switch organization"
+              size="sm"
+              align="right"
+              menuWidthClass="w-60"
+              className="shrink-0"
+              triggerClassName="group inline-flex h-9 max-w-[200px] items-center gap-2 rounded-xl border border-[#26211D] bg-[#080706]/90 px-3 text-xs font-semibold text-zinc-100 outline-none transition hover:border-[#F97316]/50 focus:outline-none focus-visible:border-[#F97316] focus-visible:ring-2 focus-visible:ring-[#F97316]/20 cursor-pointer"
+            />
             <div className="relative flex-1 sm:w-64">
               <Search
                 size={14}
