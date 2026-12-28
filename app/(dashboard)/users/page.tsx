@@ -963,12 +963,12 @@ export default function UsersPage() {
         ) : (
           <div className="space-y-2.5">
             {/* Desktop Column Header */}
-            <div className="hidden md:grid md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_44px] items-center gap-4 px-5 py-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="hidden lg:grid lg:grid-cols-[minmax(0,2.2fr)_124px_minmax(0,1.4fr)_86px_40px] xl:grid-cols-[minmax(0,2.4fr)_128px_minmax(0,1.6fr)_92px_92px_40px] items-center gap-3 xl:gap-4 px-5 py-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
               <span>User</span>
               <span>Role</span>
               <span>Projects</span>
               <span>Status</span>
-              <span>Added</span>
+              <span className="hidden xl:block">Added</span>
               <span className="sr-only">Actions</span>
             </div>
 
@@ -981,7 +981,7 @@ export default function UsersPage() {
                 return (
                   <div
                     key={`${u.userType}-${u.id}`}
-                    className="relative flex flex-col md:grid md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_44px] md:items-center gap-3 md:gap-4 rounded-2xl border border-[#26211D] bg-[#12100E] px-4 py-3.5 md:px-5 hover:border-[#3A322B] hover:bg-[#171411] transition"
+                    className="relative flex flex-col lg:grid lg:grid-cols-[minmax(0,2.2fr)_124px_minmax(0,1.4fr)_86px_40px] xl:grid-cols-[minmax(0,2.4fr)_128px_minmax(0,1.6fr)_92px_92px_40px] lg:items-center gap-3 xl:gap-4 rounded-2xl border border-[#26211D] bg-[#12100E] px-4 py-3.5 lg:px-5 hover:border-[#3A322B] hover:bg-[#171411] transition min-w-0"
                   >
                     {/* User Identity */}
                     <div className="flex items-center gap-3 min-w-0">
@@ -1016,9 +1016,9 @@ export default function UsersPage() {
                     </div>
 
                     {/* Role */}
-                    <div className="flex items-center gap-2 md:gap-0 pl-12 md:pl-0">
+                    <div className="flex items-center gap-2 lg:gap-0 pl-12 lg:pl-0 min-w-0">
                       {renderRoleBadge(u)}
-                      <span className="md:hidden inline-flex items-center gap-1.5 text-[11px] font-medium">
+                      <span className="lg:hidden inline-flex items-center gap-1.5 text-[11px] font-medium">
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
                             u.status === "active" ? "bg-emerald-400" : "bg-zinc-500"
@@ -1031,15 +1031,15 @@ export default function UsersPage() {
                     </div>
 
                     {/* Projects */}
-                    <div className="flex flex-wrap items-center gap-1.5 pl-12 md:pl-0">
+                    <div className="flex flex-wrap items-center gap-1.5 pl-12 lg:pl-0 min-w-0">
                       {userProjects.length > 0 ? (
                         userProjects.map((p) => (
                           <span
                             key={p.id}
-                            className="inline-flex items-center gap-1 rounded-md bg-[#F97316]/10 px-2 py-0.5 text-[11px] font-medium text-[#FDBA74] border border-[#F97316]/20"
+                            className="inline-flex items-center gap-1 rounded-md bg-[#F97316]/10 px-2 py-0.5 text-[11px] font-medium text-[#FDBA74] border border-[#F97316]/20 max-w-full min-w-0"
                           >
                             <FolderKanban size={10} className="text-[#F97316] shrink-0" />
-                            <span className="truncate max-w-[140px]">{p.name}</span>
+                            <span className="truncate">{p.name}</span>
                           </span>
                         ))
                       ) : u.userType === "super_admin" ? (
@@ -1052,7 +1052,7 @@ export default function UsersPage() {
                     </div>
 
                     {/* Status (Desktop) */}
-                    <div className="hidden md:flex items-center">
+                    <div className="hidden lg:flex items-center shrink-0">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
                           u.status === "active"
@@ -1069,13 +1069,13 @@ export default function UsersPage() {
                       </span>
                     </div>
 
-                    {/* Added Date (Desktop) */}
-                    <div className="hidden md:block text-xs text-zinc-400 tabular-nums">
+                    {/* Added Date (Desktop XL+) */}
+                    <div className="hidden xl:block text-xs text-zinc-400 tabular-nums whitespace-nowrap">
                       {u.created_at ? new Date(u.created_at).toLocaleDateString() : "—"}
                     </div>
 
                     {/* Actions Menu */}
-                    <div className="flex items-center justify-end shrink-0 absolute right-4 top-3.5 md:static md:right-auto md:top-auto">
+                    <div className="flex items-center justify-end shrink-0 absolute right-4 top-3.5 lg:static lg:right-auto lg:top-auto">
                       <DropdownMenu
                         ariaLabel={`Actions for ${u.name}`}
                         items={[

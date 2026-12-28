@@ -20,6 +20,7 @@ import { PortalsModule } from './modules/portals/portals.module.js';
 import { WorkspaceModule } from './modules/workspace/workspace.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { McpTokensModule } from './modules/mcp-tokens/mcp-tokens.module.js';
+import { RealtimeModule } from './modules/realtime/realtime.module.js';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { McpTokensModule } from './modules/mcp-tokens/mcp-tokens.module.js';
     WorkspaceModule,
     OrganizationsModule,
     McpTokensModule,
+    RealtimeModule,
   ],
   controllers: [AppController],
   providers: [

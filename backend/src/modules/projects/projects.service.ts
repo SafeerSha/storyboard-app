@@ -2,14 +2,26 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  InternalServerErrorException,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { OrganizationAccessService } from '../../common/auth/organization-access.service.js';
+import { AiService } from '../../common/services/ai.service.js';
+import { StorageService } from '../../common/services/storage.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
+import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
+  ConvertNoteCommitDto,
+  ConvertNotePreviewDto,
   CreateProjectDto,
   CreateProjectMeetingDto,
   CreateProjectNoteDto,
@@ -19,12 +31,32 @@ import type {
   UpdateProjectNoteDto,
 } from './projects.dto.js';
 
+const MAX_NOTE_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_MIMES = new Set(['image/webp', 'image/png', 'image/jpeg', 'image/jpg']);
+
+function isValidImageBuffer(buffer: Buffer): boolean {
+  if (buffer.length < 12) return false;
+  const isWebp =
+    buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46 &&
+    buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50;
+  const isPng =
+    buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47 &&
+    buffer[4] === 0x0d && buffer[5] === 0x0a && buffer[6] === 0x1a && buffer[7] === 0x0a;
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  return isWebp || isPng || isJpeg;
+}
+
 @Injectable()
 export class ProjectsService {
+  private readonly logger = new Logger(ProjectsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
     private readonly orgAccess: OrganizationAccessService,
+    private readonly aiService: AiService,
+    private readonly storageService: StorageService,
+    @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
   async list(actor: AuthActor) {
@@ -54,7 +86,12 @@ export class ProjectsService {
       });
     } else {
       projects = await this.prisma.project.findMany({
-        where: { ownerId: actor.id },
+        where: {
+          OR: [
+            { ownerId: actor.id },
+            { projectMembers: { some: { userId: actor.id } } },
+          ],
+        },
         include: orgInclude,
         orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
       });
@@ -370,8 +407,8 @@ export class ProjectsService {
   }
 
   async listTeamMembers(projectId: string, actor: AuthActor) {
-    await this.projectAccess.assertProjectAccess(projectId, actor);
-    const [legacyRows, orgMemberRows] = await Promise.all([
+    const project = await this.projectAccess.assertProjectAccess(projectId, actor);
+    const [legacyRows, orgMemberRows, activeOrgMemberIds] = await Promise.all([
       this.prisma.projectTeamMember.findMany({
         where: { projectId },
         include: {
@@ -389,10 +426,28 @@ export class ProjectsService {
         },
         orderBy: { assignedAt: 'asc' },
       }),
+      project.organizationId
+        ? this.prisma.organizationMember.findMany({
+            where: { organizationId: project.organizationId, status: 'active' },
+            select: { userId: true },
+          })
+        : Promise.resolve(null),
     ]);
+
+    const allowedOrgIds = activeOrgMemberIds
+      ? new Set<string>([
+          ...activeOrgMemberIds.map((m) => m.userId),
+          ...(project.ownerId ? [project.ownerId] : []),
+        ])
+      : null;
+
+    const filteredMembers = allowedOrgIds
+      ? orgMemberRows.filter((r) => allowedOrgIds.has(r.userId)).map((r) => r.user)
+      : orgMemberRows.map((r) => r.user);
+
     return {
       teamMembers: legacyRows.map((r) => r.teamUser),
-      members: orgMemberRows.map((r) => r.user),
+      members: filteredMembers,
     };
   }
 
@@ -437,7 +492,7 @@ export class ProjectsService {
       );
     }
 
-    return this.prisma.projectMember.upsert({
+    const memberRow = await this.prisma.projectMember.upsert({
       where: { projectId_userId: { projectId, userId } },
       create: { projectId, userId, assignedBy: actor.id },
       update: {},
@@ -447,6 +502,18 @@ export class ProjectsService {
         },
       },
     });
+    this.realtime?.emitToProject(projectId, 'project:members_updated', { projectId });
+    this.realtime?.emitToUser(userId, 'project:list_updated', { projectId, action: 'added' });
+    if (userId !== actor.id) {
+      await this.realtime?.notifyUser({
+        userId,
+        type: 'project_member_added',
+        title: 'Added to Project',
+        message: `${actor.name} added you to project "${project.name}".`,
+        link: `/project/${projectId}`,
+      });
+    }
+    return memberRow;
   }
 
   async removeProjectMember(projectId: string, userId: string, actor: AuthActor) {
@@ -459,6 +526,8 @@ export class ProjectsService {
     await this.prisma.projectMember.deleteMany({
       where: { projectId, userId },
     });
+    this.realtime?.emitToProject(projectId, 'project:members_updated', { projectId });
+    this.realtime?.emitToUser(userId, 'project:list_updated', { projectId, action: 'removed' });
     return { removed: true };
   }
 
@@ -658,5 +727,315 @@ export class ProjectsService {
         lastSharedChannel: dto.channel,
       },
     });
+  }
+
+  async convertNotePreview(
+    projectId: string,
+    noteId: string,
+    dto: ConvertNotePreviewDto,
+    actor: AuthActor,
+  ) {
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+    const note = await this.prisma.projectNote.findFirst({
+      where: { id: noteId, projectId },
+    });
+    if (!note) throw new NotFoundException('Note not found.');
+    if (!note.content && !note.title) {
+      throw new BadRequestException(
+        'Note is empty. Please add discussion points before converting.',
+      );
+    }
+
+    let targetEpicName = '';
+    if (dto.targetEpicId) {
+      const epic = await this.prisma.epic.findFirst({
+        where: { id: dto.targetEpicId, projectId },
+        select: { name: true },
+      });
+      if (epic) targetEpicName = epic.name;
+    }
+
+    const prompt = [
+      'Convert the following project discussion note into structured software requirements.',
+      'Return ONLY valid JSON with shape:',
+      '{ "epic": { "name": string, "description": string }, "stories": [{ "title": string, "description": string, "acceptanceCriteria": string[], "assumptions": string[], "clarifications": string[] }], "meetingActionItems": string[] }',
+      targetEpicName ? `Target Epic: ${targetEpicName}` : '',
+      `Note Title: ${note.title || 'Discussion Note'}`,
+      `Note Content:\n${note.content || note.title}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const raw = await this.aiService.generateText(prompt);
+    if (!raw) {
+      throw new InternalServerErrorException(
+        'Failed to generate conversion preview. Please verify AI configuration.',
+      );
+    }
+
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    let parsed: Record<string, any>;
+    try {
+      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
+    } catch {
+      throw new InternalServerErrorException('AI returned an invalid JSON preview.');
+    }
+
+    const stories = Array.isArray(parsed.stories)
+      ? parsed.stories.map((s: any) => ({ ...s, enabled: true }))
+      : [];
+
+    return {
+      epic: parsed.epic ?? {
+        name: targetEpicName || note.title || 'New Epic',
+        description: note.content || '',
+      },
+      stories,
+      meetingActionItems: Array.isArray(parsed.meetingActionItems)
+        ? parsed.meetingActionItems
+        : [],
+    };
+  }
+
+  async convertNoteCommit(
+    projectId: string,
+    noteId: string,
+    dto: ConvertNoteCommitDto,
+    actor: AuthActor,
+  ) {
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+    const note = await this.prisma.projectNote.findFirst({
+      where: { id: noteId, projectId },
+    });
+    if (!note) throw new NotFoundException('Note not found.');
+
+    const mode = dto.mode ?? 'new_epic_and_stories';
+    let finalEpic: any = null;
+    let finalEpicId: string | null = null;
+
+    if (mode === 'existing_epic_stories') {
+      if (!dto.targetEpicId) {
+        throw new BadRequestException(
+          'Target Epic ID is required for existing epic conversion.',
+        );
+      }
+      const existingEpic = await this.prisma.epic.findFirst({
+        where: { id: dto.targetEpicId, projectId },
+      });
+      if (!existingEpic) {
+        throw new NotFoundException('Target Epic not found in this project.');
+      }
+      finalEpic = existingEpic;
+      finalEpicId = existingEpic.id;
+    } else {
+      const epicName = String(dto.epic?.name || note.title || 'New Epic').trim();
+      const epicDescription = String(dto.epic?.description || note.content || '').trim();
+      finalEpic = await this.prisma.epic.create({
+        data: {
+          projectId,
+          name: epicName,
+          description: epicDescription || null,
+          status: 'active',
+          sortOrder: 0,
+        },
+      });
+      finalEpicId = finalEpic.id;
+    }
+
+    const insertedStories: any[] = [];
+    if (mode !== 'epic_only' && Array.isArray(dto.stories) && dto.stories.length > 0) {
+      for (const s of dto.stories) {
+        if (!s || !String(s.title || '').trim()) continue;
+        const trackingCode = await generateUniqueTrackingCode(async (code) =>
+          Boolean(await this.prisma.story.findUnique({ where: { trackingCode: code }, select: { id: true } })),
+        );
+        const created = await this.prisma.story.create({
+          data: {
+            projectId,
+            trackingCode,
+            epicId: s.epic_id !== undefined ? s.epic_id : finalEpicId,
+            title: String(s.title).trim(),
+            description: String(s.description || '').trim(),
+            acceptanceCriteria: Array.isArray(s.acceptanceCriteria)
+              ? s.acceptanceCriteria
+              : [],
+            assumptions: Array.isArray(s.assumptions) ? s.assumptions : [],
+            clarifications: Array.isArray(s.clarifications) ? s.clarifications : [],
+            rawRequirement: note.content || note.title,
+            status: typeof s.status === 'string' && s.status ? s.status : 'draft',
+          },
+        });
+        insertedStories.push(created);
+      }
+    }
+
+    const updatedNote = await this.prisma.projectNote.update({
+      where: { id: noteId },
+      data: {
+        status: 'converted',
+        convertedEpicId: finalEpicId,
+        convertedAt: new Date(),
+      },
+    });
+
+    return {
+      epic: finalEpic,
+      stories: insertedStories,
+      note: updatedNote,
+    };
+  }
+
+  async uploadNoteImage(
+    projectId: string,
+    noteId: string,
+    file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined,
+    meta: { name?: string; width?: string; height?: string; originalSize?: string },
+    actor: AuthActor,
+  ) {
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+    if (!file) throw new BadRequestException('No image file provided');
+    if (file.size > MAX_NOTE_IMAGE_BYTES) {
+      throw new BadRequestException('File size exceeds the 5MB limit');
+    }
+    if (!ALLOWED_IMAGE_MIMES.has(file.mimetype.toLowerCase())) {
+      throw new BadRequestException(
+        'Invalid file type. Only WebP, PNG, and JPEG images are allowed',
+      );
+    }
+    if (!isValidImageBuffer(file.buffer)) {
+      throw new BadRequestException('Corrupted or invalid image content');
+    }
+
+    const note = await this.prisma.projectNote.findFirst({
+      where: { id: noteId, projectId },
+    });
+    if (!note) throw new NotFoundException('Note not found');
+
+    const safeName = path
+      .basename(meta.name || file.originalname || 'discussion-note-image.webp')
+      .replace(/[^a-zA-Z0-9._-]/g, '_');
+    const imageId = randomUUID();
+    const storageKey = `Project-Notes/${projectId}/${noteId}/${imageId}.webp`;
+
+    let imageUrl = '';
+    if (this.storageService.isConfigured()) {
+      try {
+        const uploaded = await this.storageService.uploadObject(
+          storageKey,
+          file.buffer,
+          'image/webp',
+        );
+        const publicUrl = (process.env.R2_PUBLIC_URL ?? '').trim();
+        if (uploaded && publicUrl && !publicUrl.includes('r2.cloudflarestorage.com')) {
+          imageUrl = uploaded.url;
+        } else if (uploaded) {
+          imageUrl = `/api/projects/${projectId}/notes/${noteId}/images/${imageId}`;
+        }
+      } catch (err) {
+        this.logger.warn(
+          `R2 note image upload failed: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
+      }
+    }
+
+    if (!imageUrl) {
+      const baseDir = path.resolve(process.cwd(), 'uploads', 'notes');
+      const targetDir = path.resolve(baseDir, projectId, noteId);
+      if (!targetDir.startsWith(baseDir + path.sep)) {
+        throw new BadRequestException('Invalid destination directory');
+      }
+      await fs.mkdir(targetDir, { recursive: true });
+      await fs.writeFile(path.join(targetDir, `${imageId}.webp`), file.buffer);
+      imageUrl = `/api/projects/${projectId}/notes/${noteId}/images/${imageId}`;
+    }
+
+    const width = meta.width ? parseInt(meta.width, 10) : undefined;
+    const height = meta.height ? parseInt(meta.height, 10) : undefined;
+    const originalSize = meta.originalSize ? parseInt(meta.originalSize, 10) : file.size;
+
+    const newImage = {
+      id: imageId,
+      name: safeName,
+      url: imageUrl,
+      key: storageKey,
+      size: file.buffer.length,
+      originalSize: Number.isFinite(originalSize) ? originalSize : file.size,
+      type: 'image/webp',
+      ...(Number.isFinite(width) ? { width } : {}),
+      ...(Number.isFinite(height) ? { height } : {}),
+      created_at: new Date().toISOString(),
+    };
+
+    const currentImages = Array.isArray(note.images) ? (note.images as any[]) : [];
+    const updatedImages = [...currentImages, newImage];
+
+    await this.prisma.projectNote.update({
+      where: { id: noteId },
+      data: { images: updatedImages as Prisma.InputJsonValue },
+    });
+
+    return { success: true, image: newImage, images: updatedImages };
+  }
+
+  async deleteNoteImage(
+    projectId: string,
+    noteId: string,
+    imageId: string,
+    actor: AuthActor,
+  ) {
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+    const note = await this.prisma.projectNote.findFirst({
+      where: { id: noteId, projectId },
+    });
+    if (!note) throw new NotFoundException('Note not found');
+
+    const currentImages = Array.isArray(note.images) ? (note.images as any[]) : [];
+    const imageToDelete = currentImages.find((img) => img?.id === imageId);
+
+    if (imageToDelete?.key && this.storageService.isConfigured()) {
+      await this.storageService.deleteObject(imageToDelete.key).catch(() => {});
+    }
+
+    const baseDir = path.resolve(process.cwd(), 'uploads', 'notes');
+    const localPath = path.resolve(baseDir, projectId, noteId, `${imageId}.webp`);
+    if (localPath.startsWith(baseDir + path.sep)) {
+      await fs.unlink(localPath).catch(() => {});
+    }
+
+    const remainingImages = currentImages.filter((img) => img?.id !== imageId);
+    await this.prisma.projectNote.update({
+      where: { id: noteId },
+      data: { images: remainingImages as Prisma.InputJsonValue },
+    });
+
+    return { success: true, images: remainingImages };
+  }
+
+  async getNoteImage(
+    projectId: string,
+    noteId: string,
+    imageId: string,
+    actor: AuthActor,
+  ): Promise<{ body: Buffer; contentType: string }> {
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+    const storageKey = `Project-Notes/${projectId}/${noteId}/${imageId}.webp`;
+
+    const r2Obj = await this.storageService.getObject(storageKey);
+    if (r2Obj) {
+      return { body: Buffer.from(r2Obj.body), contentType: r2Obj.contentType || 'image/webp' };
+    }
+
+    const baseDir = path.resolve(process.cwd(), 'uploads', 'notes');
+    const localPath = path.resolve(baseDir, projectId, noteId, `${imageId}.webp`);
+    if (localPath.startsWith(baseDir + path.sep)) {
+      try {
+        const buffer = await fs.readFile(localPath);
+        return { body: buffer, contentType: 'image/webp' };
+      } catch {
+        // Not found locally
+      }
+    }
+
+    throw new NotFoundException('Image not found');
   }
 }

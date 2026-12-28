@@ -13,6 +13,7 @@ import {
   UserPlus,
   Check,
 } from "lucide-react";
+import { DeleteConfirmPopover } from "@/components/ui/DeleteConfirmPopover";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Select } from "@/components/ui/Select";
 import {
@@ -129,6 +130,14 @@ export function StoryCard({
             >
               {typeConfig.label}
             </span>
+            {story.tracking_code && (
+              <span
+                className="font-mono text-[10px] font-semibold text-zinc-400 bg-[#1A1614] px-1.5 py-0.5 rounded border border-[#2C2621] tabular-nums"
+                title={`Tracking ID: #${story.tracking_code}`}
+              >
+                #{story.tracking_code}
+              </span>
+            )}
             <span className="text-[rgba(15,23,42,0.2)] text-xs">•</span>
             <span className="text-[11px] font-medium text-[#334155]">
               {criteriaCount} {criteriaCount === 1 ? "criterion" : "criteria"}
@@ -437,18 +446,13 @@ export function StoryCard({
             </button>
           )}
           {onDelete && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete(story);
-              }}
-              aria-label={`Delete ${story.title}`}
-              title="Delete story"
+            <DeleteConfirmPopover
+              label={storyType === "bug" ? "Delete bug?" : "Delete story?"}
+              title={storyType === "bug" ? "Delete bug" : "Delete story"}
+              ariaLabel={`Delete ${story.title}`}
+              onConfirm={() => onDelete(story)}
               className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-transparent text-zinc-400 hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-500 transition cursor-pointer"
-            >
-              <Trash2 size={13} />
-            </button>
+            />
           )}
         </div>
       </div>

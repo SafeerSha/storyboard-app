@@ -1,7 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   BatchTasksDto,
@@ -18,6 +20,7 @@ export class TasksService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
+    @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
   async list(actor: AuthActor, projectId?: string) {
@@ -75,6 +78,7 @@ export class TasksService {
 
       return {
         ...t,
+        tracking_code: t.trackingCode ?? null,
         project_id: t.projectId,
         story_id: t.storyId,
         due_date: t.dueDate,
@@ -121,8 +125,39 @@ export class TasksService {
     });
 
     const allowedIds = new Set(activeMembers.map((m) => m.userId));
-    const disallowed = uniqueIds.find((id) => !allowedIds.has(id));
-    if (disallowed) {
+    let disallowedIds = uniqueIds.filter((id) => !allowedIds.has(id));
+
+    // Resolve shadow team_users IDs (from story.reviewers) against active org members
+    if (disallowedIds.length > 0 && typeof this.prisma.teamUser?.findMany === 'function') {
+      const teamUsers = await this.prisma.teamUser.findMany({
+        where: { id: { in: disallowedIds } },
+        select: { id: true, email: true, username: true },
+      });
+      if (teamUsers.length > 0) {
+        const orgMembersWithProfiles = await this.prisma.organizationMember.findMany({
+          where: { organizationId: project.organizationId, status: 'active' },
+          select: {
+            user: { select: { id: true, email: true, reqlyId: true } },
+          },
+        });
+        const orgEmails = new Set<string>();
+        const orgUsernames = new Set<string>();
+        for (const m of orgMembersWithProfiles) {
+          if (m.user?.email) orgEmails.add(m.user.email.toLowerCase().trim());
+          if (m.user?.reqlyId) orgUsernames.add(m.user.reqlyId.toLowerCase().trim());
+        }
+        for (const tu of teamUsers) {
+          const email = (tu.email || '').toLowerCase().trim();
+          const username = (tu.username || '').toLowerCase().trim();
+          if ((email && orgEmails.has(email)) || (username && orgUsernames.has(username))) {
+            allowedIds.add(tu.id);
+          }
+        }
+        disallowedIds = uniqueIds.filter((id) => !allowedIds.has(id));
+      }
+    }
+
+    if (disallowedIds.length > 0) {
       throw new ForbiddenException(
         'Only active members of the project organization can be assigned to tasks.',
       );
@@ -140,10 +175,15 @@ export class TasksService {
     ];
     await this.assertAssigneesBelongToProjectOrg(dto.projectId, requestedAssigneeIds);
 
+    const trackingCode = await generateUniqueTrackingCode(async (code) =>
+      Boolean(await this.prisma.task.findUnique({ where: { trackingCode: code }, select: { id: true } })),
+    );
+
     const created = await this.prisma.task.create({
       data: {
         projectId: dto.projectId,
         storyId: dto.storyId ?? null,
+        trackingCode,
         title: dto.title,
         description: dto.description ?? '',
         status: dto.status ?? 'todo',
@@ -161,6 +201,7 @@ export class TasksService {
     });
     const normalized = {
       ...created,
+      tracking_code: created.trackingCode ?? null,
       project_id: created.projectId,
       story_id: created.storyId,
       due_date: created.dueDate,
@@ -173,6 +214,16 @@ export class TasksService {
       created_at: created.createdAt,
       updated_at: created.updatedAt,
     };
+    if (this.realtime && created.assigneeId && created.assigneeId !== actor.id) {
+      const codePrefix = created.trackingCode ? `#${created.trackingCode} ` : '';
+      await this.realtime.notifyUser({
+        userId: created.assigneeId,
+        type: 'task_assigned',
+        title: 'Task Assigned to You',
+        message: `${actor.name} assigned you to ${codePrefix}"${created.title}".`,
+        link: `/project/${created.projectId}?taskId=${created.id}`,
+      });
+    }
     return { ...normalized, task: normalized };
   }
 
@@ -335,6 +386,7 @@ export class TasksService {
 
     const normalized = {
       ...updated,
+      tracking_code: updated.trackingCode ?? null,
       project_id: updated.projectId,
       story_id: updated.storyId,
       due_date: updated.dueDate,
@@ -348,13 +400,55 @@ export class TasksService {
       created_at: updated.createdAt,
       updated_at: updated.updatedAt,
     };
+
+    if (this.realtime) {
+      const codePrefix = updated.trackingCode ? `#${updated.trackingCode} ` : '';
+      const taskLink = `/project/${updated.projectId}?taskId=${updated.id}`;
+
+      // Notify new assignee on reassignment
+      if (
+        updated.assigneeId &&
+        updated.assigneeId !== existing.assigneeId &&
+        updated.assigneeId !== actor.id
+      ) {
+        await this.realtime.notifyUser({
+          userId: updated.assigneeId,
+          type: 'task_assigned',
+          title: 'Task Assigned to You',
+          message: `${actor.name} assigned you to ${codePrefix}"${updated.title}".`,
+          link: taskLink,
+        });
+      }
+
+      // Notify project owner when task is marked done
+      if (updated.status === 'done' && existing.status !== 'done') {
+        const proj = await this.prisma.project.findUnique({
+          where: { id: updated.projectId },
+          select: { ownerId: true },
+        });
+        if (proj?.ownerId && proj.ownerId !== actor.id) {
+          await this.realtime.notifyUser({
+            userId: proj.ownerId,
+            type: 'task_completed',
+            title: 'Task Completed',
+            message: `${actor.name} marked ${codePrefix}"${updated.title}" as done.`,
+            link: taskLink,
+          });
+        }
+      }
+    }
+
     return { ...normalized, task: normalized };
   }
 
   async remove(id: string, actor: AuthActor) {
     const existing = await this.prisma.task.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Task not found');
-    await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
+    if (existing.createdById && existing.createdById === actor.id) {
+      await this.projectAccess.assertProjectAccess(existing.projectId, actor);
+    } else {
+      await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
+    }
     await this.prisma.task.delete({ where: { id } });
     return { deleted: true };
   }

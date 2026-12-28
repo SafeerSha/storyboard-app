@@ -94,14 +94,26 @@ const nextConfig = {
         : "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
-      [
-        "connect-src 'self'",
-        "https://*.supabase.co",
-        "wss://*.supabase.co",
-        isDev ? "ws://localhost:*" : "",
-      ]
-        .filter(Boolean)
-        .join(" "),
+      (() => {
+        const origins = [
+          "connect-src 'self'",
+          "https://*.supabase.co",
+          "wss://*.supabase.co",
+          isDev ? "ws://localhost:* http://localhost:4000 ws://127.0.0.1:* http://127.0.0.1:4000" : "",
+        ];
+        if (process.env.NEXT_PUBLIC_SOCKET_URL) {
+          try {
+            const parsed = new URL(process.env.NEXT_PUBLIC_SOCKET_URL);
+            origins.push(parsed.origin);
+            origins.push(
+              `${parsed.protocol === "https:" ? "wss:" : "ws:"}//${parsed.host}`
+            );
+          } catch {
+            // ignore invalid url
+          }
+        }
+        return origins.filter(Boolean).join(" ");
+      })(),
       (() => {
         let r2Origin = "";
         try {

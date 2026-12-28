@@ -4,10 +4,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { OrganizationAccessService } from '../../common/auth/organization-access.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   AcceptOrgInviteDto,
@@ -40,6 +42,7 @@ export class OrganizationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly orgAccess: OrganizationAccessService,
+    @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
   private normalizeSlug(input: string): string {
@@ -407,17 +410,27 @@ export class OrganizationsService {
       },
     });
 
-    await this.prisma.notification
-      .create({
-        data: {
-          userId: targetUser.id,
-          title: `Added to ${access.organization.name}`,
-          message: `${actor.name} added you to ${access.organization.name} as ${role}.`,
-          type: 'organization_member_added',
-          link: '/organizations',
-        },
-      })
-      .catch(() => undefined);
+    if (this.realtime) {
+      await this.realtime.notifyUser({
+        userId: targetUser.id,
+        title: `Added to ${access.organization.name}`,
+        message: `${actor.name} added you to ${access.organization.name} as ${role}.`,
+        type: 'organization_member_added',
+        link: '/organizations',
+      });
+    } else {
+      await this.prisma.notification
+        .create({
+          data: {
+            userId: targetUser.id,
+            title: `Added to ${access.organization.name}`,
+            message: `${actor.name} added you to ${access.organization.name} as ${role}.`,
+            type: 'organization_member_added',
+            linkUrl: '/organizations',
+          },
+        })
+        .catch(() => undefined);
+    }
 
     await this.recordAudit('org.member_added', actor, orgId, {
       memberId: membership.id,
@@ -782,8 +795,108 @@ export class OrganizationsService {
       await this.assertNotLastOwner(orgId, target.id);
     }
 
-    await this.prisma.organizationMember.delete({ where: { id: memberId } });
-    await this.recordAudit('org.member_removed', actor, orgId, { memberId });
+    const orgProjects = await this.prisma.project.findMany({
+      where: { organizationId: orgId },
+      select: { id: true, ownerId: true },
+    });
+    const orgProjectIds = orgProjects.map((p) => p.id);
+    const nonOwnedProjectIds = orgProjects
+      .filter((p) => p.ownerId !== target.userId)
+      .map((p) => p.id);
+
+    const removedProfile = await this.prisma.freelancerProfile.findUnique({
+      where: { id: target.userId },
+      select: { email: true, reqlyId: true },
+    });
+
+    const syncedTeamUsers = removedProfile
+      ? await this.prisma.teamUser.findMany({
+          where: {
+            OR: [
+              ...(removedProfile.email
+                ? [{ email: { equals: removedProfile.email, mode: 'insensitive' as const } }]
+                : []),
+              ...(removedProfile.reqlyId ? [{ username: removedProfile.reqlyId }] : []),
+            ],
+          },
+          select: { id: true },
+        })
+      : [];
+    const removedAssigneeIds = new Set<string>([
+      target.userId,
+      ...syncedTeamUsers.map((t) => t.id),
+    ]);
+
+    await this.prisma.$transaction(async (tx) => {
+      // Remove organization membership (audit logs & historical tracking are preserved)
+      await tx.organizationMember.delete({ where: { id: memberId } });
+
+      // Remove from non-owned projects in this organization
+      if (nonOwnedProjectIds.length > 0) {
+        await tx.projectMember.deleteMany({
+          where: { projectId: { in: nonOwnedProjectIds }, userId: target.userId },
+        });
+      }
+
+      // Unassign from stories in this organization's projects
+      if (orgProjectIds.length > 0 && syncedTeamUsers.length > 0) {
+        await tx.storyReviewer.deleteMany({
+          where: {
+            teamUserId: { in: syncedTeamUsers.map((t) => t.id) },
+            story: { projectId: { in: orgProjectIds } },
+          },
+        });
+      }
+
+      // Unassign from tasks in this organization's projects (keep task records & audit history)
+      if (orgProjectIds.length > 0) {
+        const tasks = await tx.task.findMany({
+          where: { projectId: { in: orgProjectIds } },
+          select: { id: true, assigneeId: true, assignees: true },
+        });
+        for (const task of tasks) {
+          const currentAssignees = Array.isArray(task.assignees)
+            ? (task.assignees as Array<Record<string, unknown>>)
+            : [];
+          const filteredAssignees = currentAssignees.filter(
+            (a) => !removedAssigneeIds.has(String(a?.id ?? '')),
+          );
+          const primaryRemoved = Boolean(task.assigneeId && removedAssigneeIds.has(task.assigneeId));
+          if (primaryRemoved || filteredAssignees.length !== currentAssignees.length) {
+            const nextPrimary = primaryRemoved ? filteredAssignees[0] : undefined;
+            await tx.task.update({
+              where: { id: task.id },
+              data: {
+                assignees: filteredAssignees as any,
+                ...(primaryRemoved
+                  ? {
+                      assigneeId: nextPrimary?.id ? String(nextPrimary.id) : null,
+                      assigneeType: nextPrimary?.type ? String(nextPrimary.type) : null,
+                      assigneeName: nextPrimary?.name ? String(nextPrimary.name) : null,
+                      assigneeEmail: nextPrimary?.email ? String(nextPrimary.email) : null,
+                    }
+                  : {}),
+              },
+            });
+          }
+        }
+      }
+    });
+
+    await this.recordAudit('org.member_removed', actor, orgId, {
+      memberId,
+      removedUserId: target.userId,
+      cleanedProjects: nonOwnedProjectIds.length,
+    });
+
+    for (const pid of orgProjectIds) {
+      this.realtime?.emitToProject(pid, 'project:members_updated', { projectId: pid });
+    }
+    this.realtime?.emitToUser(target.userId, 'project:list_updated', {
+      organizationId: orgId,
+      action: 'removed',
+    });
+
     return { removed: true };
   }
 }

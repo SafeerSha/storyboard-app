@@ -415,12 +415,33 @@ export function TaskDetailDrawer({
       {/* Drawer Container (Side Slide-over on Desktop, Full Drawer on Mobile) */}
       <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col bg-white shadow-2xl overscroll-contain animate-in slide-in-from-right duration-250">
         {/* Top Header */}
-        <div className="flex items-center justify-between border-b border-[rgba(15,23,42,0.08)] px-4 sm:px-5 py-3.5 sm:py-4 bg-[#F8F9FB]">
-          <div className="flex flex-col min-w-0 pr-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-              {task?.project?.name || "Project Task"}
-            </span>
-            <h2 className="text-base font-bold text-[#0F172A] truncate">
+        <div className="flex items-start justify-between gap-3 border-b border-[rgba(15,23,42,0.08)] px-4 sm:px-5 py-3.5 sm:py-4 bg-[#F8F9FB]">
+          <div className="flex flex-col min-w-0 flex-1 pr-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                {task?.project?.name || "Project Task"}
+              </span>
+              {task?.tracking_code && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = `#${task.tracking_code}`;
+                    navigator.clipboard?.writeText(code);
+                    toast.success(`Copied ${code}`);
+                  }}
+                  title="Click to copy tracking ID"
+                  className="inline-flex items-center font-mono text-[10px] font-semibold text-zinc-300 bg-[#1A1614] px-1.5 py-0.5 rounded border border-[#2C2621] hover:border-[#F97316]/50 hover:text-[#FDBA74] transition tabular-nums cursor-pointer"
+                >
+                  #{task.tracking_code}
+                </button>
+              )}
+              {task?.created_by_name && (
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  · By {task.created_by_name}
+                </span>
+              )}
+            </div>
+            <h2 className="mt-0.5 text-base font-bold text-[#0F172A] break-words leading-snug">
               {loading ? "Loading task..." : task?.title}
             </h2>
           </div>
@@ -463,13 +484,13 @@ export function TaskDetailDrawer({
             <Loader2 size={24} className="animate-spin text-[#F97316]" />
           </div>
         ) : task ? (
-          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5 sm:space-y-6">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
             {/* Status Progress Stepper */}
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
                 Status Lifecycle
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                 {statusSteps.map((step, idx) => {
                   const isActive = task.status === step.id;
                   const isPast =
@@ -480,7 +501,7 @@ export function TaskDetailDrawer({
                       key={step.id}
                       type="button"
                       onClick={() => handleStatusChange(step.id)}
-                      className={`flex items-center justify-center p-2.5 rounded-xl border text-xs font-semibold transition-all ${
+                      className={`flex items-center justify-center px-2 py-2 rounded-xl border text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
                         isActive
                           ? "border-[#F97316] bg-[rgba(249,115,22,0.12)] text-[#C2410C] shadow-xs"
                           : isPast
@@ -540,47 +561,55 @@ export function TaskDetailDrawer({
                     <Loader2 size={12} className="animate-spin text-[#F97316]" />
                   )}
                 </div>
-                <SearchableSelect
-                  value={task.assignee_id || ""}
-                  onChange={(val) => handleAssigneeChange(val)}
-                  disabled={updatingAssignee}
-                  placeholder="Unassigned"
-                  searchPlaceholder="Search assignees..."
-                  ariaLabel="Task assignee"
-                  size="sm"
-                  fullWidth
-                  options={[
+                {(() => {
+                  const currentPrimary =
+                    (Array.isArray(task.assignees) && task.assignees[0]) ||
+                    (task.assignee_id || task.assignee_name
+                      ? {
+                          id: task.assignee_id || "",
+                          name: task.assignee_name || "",
+                          email: task.assignee_email || null,
+                        }
+                      : null);
+                  const matchedOpt = currentPrimary
+                    ? assigneeOptions.find(
+                        (a) =>
+                          (currentPrimary.id && a.id === currentPrimary.id) ||
+                          (currentPrimary.email &&
+                            a.email &&
+                            a.email.toLowerCase().trim() ===
+                              currentPrimary.email.toLowerCase().trim()) ||
+                          (currentPrimary.name &&
+                            a.name &&
+                            a.name.toLowerCase().trim() ===
+                              currentPrimary.name.toLowerCase().trim())
+                      )
+                    : undefined;
+                  const resolvedValue = matchedOpt?.id || currentPrimary?.id || "";
+                  const options = [
                     { value: "", label: "Unassigned" },
                     ...assigneeOptions.map((a) => ({
                       value: a.id,
-                      label: `${a.name} (${a.type === "team_user" ? "Team" : a.type === "client" ? "Client" : "Owner"})`,
+                      label: a.name,
                     })),
-                  ]}
-                />
-
-                {task.assignees && task.assignees.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {task.assignees.map((a) => (
-                      <span
-                        key={a.id}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white border border-[rgba(15,23,42,0.12)] text-xs text-[#0F172A] font-medium shadow-2xs"
-                      >
-                        <span className="h-4 w-4 rounded-full bg-[#F97316]/20 text-[#C2410C] text-[9px] font-bold grid place-items-center">
-                          {a.name?.[0]?.toUpperCase() || "U"}
-                        </span>
-                        <span>{a.name}</span>
-                        <span className="text-[9px] uppercase px-1 py-0.2 rounded bg-slate-100 text-slate-700 font-bold">
-                          {a.type === "team_user" ? "Team" : a.type === "client" ? "Client" : "Owner"}
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                ) : task.assignee_name ? (
-                  <p className="mt-1 text-[11px] text-[#334155] flex items-center gap-1">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    Assigned: <strong>{task.assignee_name}</strong>
-                  </p>
-                ) : null}
+                    ...(!matchedOpt && currentPrimary?.id && currentPrimary?.name
+                      ? [{ value: currentPrimary.id, label: currentPrimary.name }]
+                      : []),
+                  ];
+                  return (
+                    <SearchableSelect
+                      value={resolvedValue}
+                      onChange={(val) => handleAssigneeChange(val)}
+                      disabled={updatingAssignee}
+                      placeholder="Unassigned"
+                      searchPlaceholder="Search assignees..."
+                      ariaLabel="Task assignee"
+                      size="sm"
+                      fullWidth
+                      options={options}
+                    />
+                  );
+                })()}
               </div>
 
               {/* Linked Story Box */}
@@ -620,49 +649,9 @@ export function TaskDetailDrawer({
                     })),
                   ]}
                 />
-                <p className="mt-1 text-[11px] text-[#64748B]">
-                  {task.story_id ? "Linked to active story" : "Click to link to a story"}
-                </p>
               </div>
             </div>
 
-            {/* Priority & Due Date Pills */}
-            <div className="flex flex-wrap items-center gap-4 text-xs text-[#334155]">
-              {task.category && (() => {
-                const catBadge = getTaskCategoryBadge(task.category);
-                if (!catBadge) return null;
-                return (
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-[#0F172A]">Domain:</span>
-                    <span
-                      className={`inline-block rounded px-2 py-0.5 text-[11px] font-bold border ${catBadge.bg} ${catBadge.text} ${catBadge.border}`}
-                    >
-                      {catBadge.label}
-                    </span>
-                  </div>
-                );
-              })()}
-
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-[#0F172A]">Priority:</span>
-                <span className="capitalize font-bold text-[#C2410C]">
-                  {getTaskPriorityLabel(task.priority)}
-                </span>
-              </div>
-              {task.due_date && (
-                <div className="flex items-center gap-1.5">
-                  <Calendar size={13} />
-                  <span>Due: {new Date(task.due_date).toLocaleDateString()}</span>
-                </div>
-              )}
-              {task.created_by_name && (
-                <div className="flex items-center gap-1.5 text-[#64748B]">
-                  <span>Created by {task.created_by_name}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Description */}
             {/* Time Tracker Bar */}
             {(() => {
               const isRunningHere = activeTimer?.taskId === task.id;
@@ -728,24 +717,6 @@ export function TaskDetailDrawer({
                         <span>Start Timer</span>
                       </button>
                     )}
-
-                    <div className="inline-flex items-center rounded-lg border border-[#26211D] bg-[#080706] p-0.5">
-                      {[
-                        { label: "+15m", secs: 900 },
-                        { label: "+30m", secs: 1800 },
-                        { label: "+1h", secs: 3600 },
-                      ].map((p) => (
-                        <button
-                          key={p.label}
-                          type="button"
-                          disabled={loggingManual}
-                          onClick={() => handleManualLog(p.secs)}
-                          className="rounded-md px-2 py-1 text-[11px] font-semibold text-zinc-300 hover:bg-[#1A1614] hover:text-white cursor-pointer disabled:opacity-50"
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 </div>
               );

@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, IsUrl, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUrl, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateInboxItemDto {
   @IsString()
@@ -95,4 +95,39 @@ export class CreateInboxInsightDto {
 
   @IsString()
   aiResponse!: string;
+}
+
+export class UpdateInboxInsightDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  type?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  ai_response_summary?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  question_summary?: string;
+}
+
+export class CreateAiThreadDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  title?: string;
+}
+
+export class CreateAiThreadMessageDto {
+  @IsString()
+  @MaxLength(6000)
+  content!: string;
 }

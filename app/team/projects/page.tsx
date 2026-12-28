@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAuthenticatedTeamUser } from "@/lib/team-session";
+import { backendFetchJson, isNestBackendEnabled } from "@/lib/backend-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getTeamUserAssignedProjects } from "@/lib/team-projects";
 import { ProjectsClient, ProjectWithStats } from "./ProjectsClient";
@@ -10,6 +11,36 @@ export const metadata = {
 };
 
 export default async function TeamProjectsPage() {
+  if (isNestBackendEnabled()) {
+    const me = await backendFetchJson<{
+      actorType?: string;
+      user?: { id?: string; name?: string } | null;
+    }>("/api/auth/me");
+    if (!me?.user?.id || me.actorType !== "team_user") {
+      redirect("/login");
+    }
+
+    const assignedRaw = await backendFetchJson<any>("/api/team/projects");
+    const projectsList = Array.isArray(assignedRaw)
+      ? assignedRaw
+      : (assignedRaw?.projects ?? []);
+
+    const enrichedProjects: ProjectWithStats[] = projectsList.map((p: any) => ({
+      ...p,
+      totalStories: p.totalStories ?? p.total ?? 0,
+      approvedStories: p.approvedStories ?? p.approved ?? 0,
+      epicsCount: p.epicsCount ?? 0,
+      pendingReviewCount: p.pendingReviewCount ?? 0,
+    }));
+
+    return (
+      <ProjectsClient
+        projects={enrichedProjects}
+        userName={me.user.name || "Team Member"}
+      />
+    );
+  }
+
   const teamUser = await getAuthenticatedTeamUser();
   if (!teamUser) {
     redirect("/login");

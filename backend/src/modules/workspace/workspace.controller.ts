@@ -16,6 +16,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { AiService } from '../../common/services/ai.service.js';
 import { StorageService } from '../../common/services/storage.service.js';
@@ -175,6 +176,7 @@ export class WorkspaceController {
     const notifications = rawNotifications.map((n) => ({
       ...n,
       user_id: n.userId,
+      link_url: n.linkUrl ?? null,
       is_read: n.isRead,
       created_at: n.createdAt,
     }));
@@ -374,12 +376,22 @@ export class WorkspaceController {
       };
     }
 
+    const createdCodes: string[] = [];
+    for (let i = 0; i < generated.length; i++) {
+      const code = await generateUniqueTrackingCode(async (c) =>
+        createdCodes.includes(c) ||
+        Boolean(await this.prisma.story.findUnique({ where: { trackingCode: c }, select: { id: true } })),
+      );
+      createdCodes.push(code);
+    }
+
     const created = await this.prisma.$transaction(
-      generated.map((g) =>
+      generated.map((g, idx) =>
         this.prisma.story.create({
           data: {
             projectId: dto.projectId,
             epicId: epic!.id,
+            trackingCode: createdCodes[idx],
             title: g.title,
             description: g.description,
             acceptanceCriteria: g.acceptanceCriteria ?? [],

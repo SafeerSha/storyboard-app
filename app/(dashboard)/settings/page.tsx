@@ -24,7 +24,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ChangePasswordModal } from "@/components/ChangePasswordModal";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
 import { RemunerationClient } from "@/app/(dashboard)/remuneration/RemunerationClient";
 import { McpServerTab } from "@/components/settings/McpServerTab";
@@ -171,12 +170,7 @@ export default function SettingsPage() {
           setName(data.user.name || data.user.fullName || "");
         }
       })
-      .catch(() => {
-        const supabase = createClient();
-        supabase.auth.getUser().then(({ data }) => {
-          if (data?.user?.email) setEmail(data.user.email);
-        });
-      })
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
@@ -194,8 +188,7 @@ export default function SettingsPage() {
   }
 
   async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     toast.flash("success", "Signed out successfully");
     window.location.href = "/login";
   }

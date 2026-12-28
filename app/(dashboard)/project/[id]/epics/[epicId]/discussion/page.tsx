@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { backendFetchJson, isNestBackendEnabled } from "@/lib/backend-server";
 import { EpicFeedbackThread } from "@/components/epics/EpicFeedbackThread";
 import { ArrowLeft } from "lucide-react";
 
@@ -19,7 +20,16 @@ export default async function AdminEpicDiscussionPage({
   let viewerId = headerList.get("x-user-id");
   let viewerType = headerList.get("x-user-role") as any;
 
-  if (!viewerId) {
+  if (!viewerId && isNestBackendEnabled()) {
+    const me = await backendFetchJson<{
+      actorType?: string;
+      user?: { id: string; role?: string } | null;
+    }>("/api/auth/me");
+    if (me?.user?.id) {
+      viewerId = me.user.id;
+      viewerType = me.user.role || me.actorType || "freelancer";
+    }
+  } else if (!viewerId) {
     // Fallback to supabase auth
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -47,14 +57,45 @@ export default async function AdminEpicDiscussionPage({
     redirect("/login");
   }
 
-  const admin = createAdminClient();
+  let epic: { id: string; project_id: string; name: string; description?: string | null } | null = null;
+  let project: { name?: string | null; owner_id?: string | null } | null = null;
 
-  // Fetch the epic
-  const { data: epic } = await admin
-    .from("epics")
-    .select("id, project_id, name, description")
-    .eq("id", epicId)
-    .maybeSingle();
+  if (isNestBackendEnabled()) {
+    const [projRes, epicsRes] = await Promise.all([
+      backendFetchJson<any>(`/api/projects/${projectId}`),
+      backendFetchJson<any>(`/api/epics?projectId=${projectId}`),
+    ]);
+    const p = projRes?.project ?? projRes;
+    if (p?.id) {
+      project = { name: p.name, owner_id: p.ownerId ?? p.owner_id ?? null };
+    }
+    const list = Array.isArray(epicsRes) ? epicsRes : (epicsRes?.epics ?? []);
+    const found = list.find((e: any) => e.id === epicId);
+    if (found) {
+      epic = {
+        id: found.id,
+        project_id: found.projectId ?? found.project_id ?? projectId,
+        name: found.name,
+        description: found.description ?? null,
+      };
+    }
+  } else {
+    const admin = createAdminClient();
+    const { data: epicData } = await admin
+      .from("epics")
+      .select("id, project_id, name, description")
+      .eq("id", epicId)
+      .maybeSingle();
+    epic = epicData;
+    if (epicData) {
+      const { data: projectData } = await admin
+        .from("projects")
+        .select("name, owner_id")
+        .eq("id", epicData.project_id)
+        .maybeSingle();
+      project = projectData;
+    }
+  }
 
   if (!epic || epic.project_id !== projectId) {
     return (
@@ -77,13 +118,6 @@ export default async function AdminEpicDiscussionPage({
       </main>
     );
   }
-
-  // Fetch project and authorize viewer
-  const { data: project } = await admin
-    .from("projects")
-    .select("name, owner_id")
-    .eq("id", epic.project_id)
-    .maybeSingle();
 
   const isSuperAdmin = viewerType === "super_admin";
   const isOwner = project?.owner_id === viewerId;

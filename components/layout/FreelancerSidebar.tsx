@@ -22,7 +22,6 @@ import {
   BotMessageSquare,
 } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
 import { DashboardUser, useDashboard } from "./FreelancerLayout";
 import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
@@ -68,22 +67,7 @@ export function FreelancerSidebar({
           }
         })
         .catch(() => {
-          // Fallback to client-side supabase fetch
-          const supabase = createClient();
-          supabase.auth.getUser().then(({ data }) => {
-            if (data?.user?.email) {
-              setUserEmail(data.user.email);
-              supabase
-                .from("freelancer_profiles")
-                .select("name, role")
-                .eq("id", data.user.id)
-                .single()
-                .then((res) => {
-                  if (res.data?.role) setUserRole(res.data.role);
-                  if (res.data?.name) setUserNameState(res.data.name);
-                });
-            }
-          });
+          // Handled by NestJS /api/auth/me
         });
     }
   }, [initialUser]);
@@ -102,12 +86,6 @@ export function FreelancerSidebar({
 
   async function handleSignOut() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore when running purely on NestJS backend
-    }
     toast.flash("success", "Signed out successfully");
     window.location.href = "/login";
   }

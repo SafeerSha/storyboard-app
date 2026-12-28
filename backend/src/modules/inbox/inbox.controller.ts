@@ -7,16 +7,20 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { AllowedActors, CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
   AddInboxMemberDto,
+  CreateAiThreadDto,
+  CreateAiThreadMessageDto,
   CreateConversationDto,
   CreateInboxInsightDto,
   CreateInboxItemDto,
   CreateInboxLinkDto,
   CreateInboxMessageDto,
+  UpdateInboxInsightDto,
   UpdateInboxItemDto,
 } from './inbox.dto.js';
 import { InboxService } from './inbox.service.js';
@@ -174,6 +178,16 @@ export class InboxController {
     return this.inboxService.createInsight(id, dto, actor);
   }
 
+  @Patch(':id/insights/:insightId')
+  updateInsight(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('insightId', ParseUUIDPipe) insightId: string,
+    @Body() dto: UpdateInboxInsightDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.inboxService.updateInsight(id, insightId, dto, actor);
+  }
+
   @Delete(':id/insights/:insightId')
   removeInsight(
     @Param('id', ParseUUIDPipe) id: string,
@@ -181,5 +195,50 @@ export class InboxController {
     @CurrentActor() actor: AuthActor,
   ) {
     return this.inboxService.removeInsight(id, insightId, actor);
+  }
+
+  @Get(':id/collaborator-candidates')
+  listCollaboratorCandidates(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('query') query: string | undefined,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.inboxService.listCollaboratorCandidates(id, query, actor);
+  }
+
+  @Get(':id/ai/threads')
+  listAiThreads(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.inboxService.listAiThreads(id, actor);
+  }
+
+  @Post(':id/ai/threads')
+  createAiThread(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateAiThreadDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.inboxService.createAiThread(id, dto, actor);
+  }
+
+  @Get(':id/ai/threads/:threadId/messages')
+  listAiThreadMessages(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('threadId', ParseUUIDPipe) threadId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.inboxService.listAiThreadMessages(id, threadId, actor);
+  }
+
+  @Post(':id/ai/threads/:threadId/messages')
+  sendAiThreadMessage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('threadId', ParseUUIDPipe) threadId: string,
+    @Body() dto: CreateAiThreadMessageDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.inboxService.sendAiThreadMessage(id, threadId, dto, actor);
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -52,6 +53,29 @@ export class StorageService {
     const publicBase = (process.env.R2_PUBLIC_URL ?? '').replace(/\/+$/, '');
     const url = publicBase ? `${publicBase}/${key}` : key;
     return { key, url };
+  }
+
+  async getObject(
+    key: string,
+  ): Promise<{ body: Uint8Array; contentType: string } | null> {
+    if (!this.isConfigured()) return null;
+    try {
+      const client = this.createClient();
+      const res = await client.send(
+        new GetObjectCommand({
+          Bucket: process.env.R2_BUCKET_NAME!,
+          Key: key,
+        }),
+      );
+      if (!res.Body) return null;
+      const body = await res.Body.transformToByteArray();
+      return {
+        body,
+        contentType: res.ContentType || 'application/octet-stream',
+      };
+    } catch {
+      return null;
+    }
   }
 
   async deleteObject(key: string): Promise<boolean> {

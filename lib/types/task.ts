@@ -53,6 +53,7 @@ export interface Task {
   id: string;
   project_id: string;
   story_id?: string | null;
+  tracking_code?: string | null;
   title: string;
   description: string;
   status: TaskStatus;

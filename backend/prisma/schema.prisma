@@ -237,6 +237,7 @@ model Story {
   id                   String    @id @default(uuid()) @db.Uuid
   projectId            String    @map("project_id") @db.Uuid
   epicId               String?   @map("epic_id") @db.Uuid
+  trackingCode         String?   @unique(map: "uq_stories_tracking_code") @map("tracking_code") @db.VarChar(6)
   rawRequirement       String?   @map("raw_requirement")
   title                String
   description          String    @default("")
@@ -623,6 +624,7 @@ model Task {
   id            String    @id @default(uuid()) @db.Uuid
   projectId     String    @map("project_id") @db.Uuid
   storyId       String?   @map("story_id") @db.Uuid
+  trackingCode  String?   @unique(map: "uq_tasks_tracking_code") @map("tracking_code") @db.VarChar(6)
   title         String
   description   String    @default("")
   status        String    @default("todo")   // 'todo' | 'in_progress' | 'blocked' | 'in_review' | 'done'

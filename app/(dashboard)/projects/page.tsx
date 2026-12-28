@@ -22,6 +22,7 @@ import { ProjectCardSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Textarea } from "@/components/ui/Textarea";
 import { toast } from "@/lib/toast";
+import { getRealtimeSocket } from "@/lib/realtime";
 
 type Project = {
   id: string;
@@ -130,6 +131,20 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     load();
+
+    const socket = getRealtimeSocket();
+    const handleProjectListUpdated = () => {
+      fetch("/api/projects", { headers: { "x-skip-loader": "1" } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.projects) setProjects(data.projects);
+        })
+        .catch(() => {});
+    };
+    socket.on("project:list_updated", handleProjectListUpdated);
+    return () => {
+      socket.off("project:list_updated", handleProjectListUpdated);
+    };
   }, []);
 
   async function loadTeamUsersIfNeeded() {

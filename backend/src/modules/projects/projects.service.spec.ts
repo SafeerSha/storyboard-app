@@ -47,6 +47,17 @@ describe('ProjectsService organization assignment', () => {
     assertOrgMember: vi.fn(),
   };
 
+  const aiServiceMock = {
+    generateText: vi.fn(),
+  };
+
+  const storageServiceMock = {
+    isConfigured: vi.fn(() => false),
+    uploadObject: vi.fn(),
+    getObject: vi.fn(),
+    deleteObject: vi.fn(),
+  };
+
   let service: ProjectsService;
 
   beforeEach(() => {
@@ -55,6 +66,8 @@ describe('ProjectsService organization assignment', () => {
       prismaMock as any,
       projectAccessMock as any,
       orgAccessMock as any,
+      aiServiceMock as any,
+      storageServiceMock as any,
     );
   });
 

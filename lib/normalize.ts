@@ -31,9 +31,11 @@ export function normalizeStory(raw: Record<string, any>): Story {
     id: String(raw.id),
     project_id: String(raw.project_id ?? raw.projectId ?? ""),
     epic_id: (raw.epic_id ?? raw.epicId ?? null) as string | null,
+    tracking_code: (raw.tracking_code ?? raw.trackingCode ?? null) as string | null,
     story_type: extractStoryType({ story_type: rawType, description: rawDesc }),
     title: String(raw.title ?? ""),
     description: cleanStoryDescription(rawDesc),
+    raw_requirement: (raw.raw_requirement ?? raw.rawRequirement ?? null) as string | null,
     acceptance_criteria: Array.isArray(raw.acceptance_criteria ?? raw.acceptanceCriteria)
       ? (raw.acceptance_criteria ?? raw.acceptanceCriteria)
       : [],

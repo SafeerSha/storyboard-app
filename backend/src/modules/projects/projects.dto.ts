@@ -137,6 +137,29 @@ export class UpdateProjectNoteDto {
   is_client_visible?: boolean;
 }
 
+export class ConvertNotePreviewDto {
+  @IsOptional()
+  @IsUUID()
+  targetEpicId?: string | null;
+}
+
+export class ConvertNoteCommitDto {
+  @IsOptional()
+  @IsIn(['new_epic_and_stories', 'existing_epic_stories', 'epic_only'])
+  mode?: 'new_epic_and_stories' | 'existing_epic_stories' | 'epic_only';
+
+  @IsOptional()
+  @IsUUID()
+  targetEpicId?: string | null;
+
+  @IsOptional()
+  epic?: Record<string, any>;
+
+  @IsOptional()
+  @IsArray()
+  stories?: Record<string, any>[];
+}
+
 export class CreateProjectMeetingDto {
   @IsString()
   title!: string;

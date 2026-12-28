@@ -592,14 +592,14 @@ export function TaskModal({
                 aiHighlight ? "ring-2 ring-[#F97316] bg-amber-50/20" : ""
               }`}
             >
-              <input
-                type="text"
+              <textarea
+                rows={title.length > 60 ? 2 : 1}
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => setTitle(e.target.value.replace(/\r?\n/g, " "))}
                 placeholder="e.g. Implement client review dashboard component"
                 required
                 autoFocus
-                className="h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3.5 text-sm text-[#0F172A] focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20"
+                className="min-h-[40px] w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3.5 py-2 text-sm leading-snug text-[#0F172A] focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20 resize-none"
               />
             </div>
           </div>
@@ -684,239 +684,101 @@ export function TaskModal({
           </div>
 
           {/* ========================================================= */}
-          {/* 👥 ASSIGNEES                                              */}
+          {/* 👥 ASSIGNEE & STATUS (edit mode only)                     */}
           {/* ========================================================= */}
-          <div className="relative" ref={assigneeDropdownRef}>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider">
-                Assign To
-              </label>
-              <div className="flex items-center gap-2">
-                {selectedAssignees.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearAllAssignees}
-                    className="text-[11px] text-[#716B7E] hover:text-rose-600"
-                  >
-                    Clear All
-                  </button>
-                )}
-                {assigneeOptions.some((a) => a.type === "team_user") && (
-                  <button
-                    type="button"
-                    onClick={selectAllTeam}
-                    className="text-[11px] text-[#C2410C] hover:underline font-medium"
-                  >
-                    + Add All Team
-                  </button>
-                )}
+          {isEditing && (() => {
+            const seenIds = new Set<string>();
+            const seenNames = new Set<string>();
+            const dedupedOptions = assigneeOptions.filter((opt) => {
+              const id = String(opt.id);
+              const nameKey = (opt.name || "").toLowerCase().trim();
+              if (seenIds.has(id) || (nameKey && seenNames.has(nameKey))) return false;
+              seenIds.add(id);
+              if (nameKey) seenNames.add(nameKey);
+              return true;
+            });
+            const currentPrimary = selectedAssignees[0] || null;
+            const matchedOpt = currentPrimary
+              ? dedupedOptions.find(
+                  (a) =>
+                    a.id === currentPrimary.id ||
+                    (currentPrimary.email &&
+                      a.email &&
+                      a.email.toLowerCase().trim() ===
+                        currentPrimary.email.toLowerCase().trim()) ||
+                    (currentPrimary.name &&
+                      a.name &&
+                      a.name.toLowerCase().trim() ===
+                        currentPrimary.name.toLowerCase().trim())
+                )
+              : undefined;
+            const selectedValue = matchedOpt?.id || currentPrimary?.id || "";
+            const selectOptions = [
+              { value: "", label: "Unassigned" },
+              ...dedupedOptions.map((a) => ({
+                value: a.id,
+                label: a.name,
+              })),
+              ...(!matchedOpt && currentPrimary?.id && currentPrimary?.name
+                ? [{ value: currentPrimary.id, label: currentPrimary.name }]
+                : []),
+            ];
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
+                    Assign To
+                  </label>
+                  <SearchableSelect
+                    value={selectedValue}
+                    onChange={(val) => {
+                      if (!val) {
+                        setSelectedAssignees([]);
+                        return;
+                      }
+                      const found = dedupedOptions.find((a) => a.id === val);
+                      if (found) {
+                        setSelectedAssignees([found]);
+                      } else if (currentPrimary && currentPrimary.id === val) {
+                        setSelectedAssignees([currentPrimary]);
+                      }
+                    }}
+                    disabled={loadingAssignees}
+                    placeholder={loadingAssignees ? "Loading members..." : "Unassigned"}
+                    searchPlaceholder="Search members..."
+                    ariaLabel="Assign task to"
+                    size="md"
+                    fullWidth
+                    options={selectOptions}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
+                    Status
+                  </label>
+                  <SearchableSelect
+                    value={status}
+                    onChange={(val) => setStatus(val as TaskStatus)}
+                    searchable
+                    ariaLabel="Select task status"
+                    searchPlaceholder="Search status..."
+                    menuWidthClass="w-full min-w-[180px]"
+                    className="w-full"
+                    triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#080706] px-3.5 text-sm text-zinc-100 transition hover:border-[#F97316]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/20 cursor-pointer"
+                    options={[
+                      { value: "todo", label: "To Do" },
+                      { value: "in_progress", label: "In Progress" },
+                      { value: "blocked", label: "Blocked" },
+                      { value: "in_review", label: "In Review" },
+                      { value: "done", label: "Completed" },
+                    ]}
+                  />
+                </div>
               </div>
-            </div>
-
-            {/* Selected Assignees Chips Container */}
-            <div
-              onClick={() => setIsAssigneeDropdownOpen(!isAssigneeDropdownOpen)}
-              className={`min-h-[40px] w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 py-1.5 text-sm text-[#0F172A] cursor-pointer hover:border-[#F97316] transition-all flex flex-wrap items-center gap-1.5 ${
-                aiHighlight ? "ring-2 ring-[#F97316] bg-amber-50/20" : ""
-              }`}
-            >
-              {selectedAssignees.length === 0 ? (
-                <span className="text-[#64748B] text-xs px-2 py-1 flex items-center gap-1.5">
-                  <User size={13} />
-                  Click to select assignees (Connected team members or clients)...
-                </span>
-              ) : (
-                selectedAssignees.map((assignee) => (
-                  <span
-                    key={assignee.id}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[rgba(249,115,22,0.1)] border border-[rgba(249,115,22,0.25)] px-2 py-1 text-xs text-[#C2410C] font-medium max-w-full"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <span className="h-4 w-4 rounded-full bg-[#F97316] text-white text-[9px] font-bold grid place-items-center shrink-0">
-                      {assignee.name?.[0]?.toUpperCase() || "U"}
-                    </span>
-                    <span className="truncate max-w-[95px] sm:max-w-[150px]">{assignee.name}</span>
-                    <span className="text-[9px] uppercase px-1 py-0.2 rounded bg-white/80 text-[#C2410C] font-bold shrink-0">
-                      {assignee.type === "team_user" ? "Team" : assignee.type === "client" ? "Client" : "Owner"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeAssignee(assignee.id)}
-                      className="text-[#C2410C] hover:text-rose-600 p-1 min-w-[20px] min-h-[20px] flex items-center justify-center rounded-md shrink-0 transition-colors"
-                      aria-label={`Remove ${assignee.name}`}
-                    >
-                      <X size={13} />
-                    </button>
-                  </span>
-                ))
-              )}
-
-              <div className="ml-auto flex items-center pr-1 text-[#64748B]">
-                <ChevronDown size={16} />
-              </div>
-            </div>
-
-            {/* Dropdown Popover */}
-            {isAssigneeDropdownOpen && (
-              <div className="absolute z-30 mt-1.5 w-full rounded-2xl border border-[rgba(15,23,42,0.15)] bg-white p-3 shadow-xl max-h-64 overflow-y-auto space-y-2 animate-in fade-in-0 zoom-in-95 duration-100">
-                {/* Search Bar */}
-                {assigneeOptions.length > 3 && (
-                  <div className="relative mb-2">
-                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
-                    <input
-                      type="text"
-                      value={assigneeSearch}
-                      onChange={(e) => setAssigneeSearch(e.target.value)}
-                      placeholder="Search members or clients..."
-                      className="w-full pl-7 pr-3 py-1.5 text-xs rounded-lg border border-[rgba(15,23,42,0.1)] bg-slate-50 focus:outline-none focus:border-[#F97316]"
-                    />
-                  </div>
-                )}
-
-                {loadingAssignees ? (
-                  <div className="py-4 text-center text-xs text-[#64748B]">
-                    Loading assignees...
-                  </div>
-                ) : filteredAssignees.length === 0 ? (
-                  <div className="py-4 text-center text-xs text-[#64748B]">
-                    No matching assignees found.
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    {filteredAssignees.map((opt) => {
-                      const isSelected = selectedAssignees.some((a) => a.id === opt.id);
-                      return (
-                        <div
-                          key={opt.id}
-                          onClick={() => toggleAssignee(opt)}
-                          className={`flex items-center justify-between p-2.5 rounded-xl text-xs cursor-pointer transition-all ${
-                            isSelected
-                              ? "bg-[rgba(249,115,22,0.12)] border border-[rgba(249,115,22,0.3)] text-[#C2410C] font-semibold"
-                              : "hover:bg-slate-50 text-[#0F172A]"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className="h-6 w-6 rounded-full bg-[rgba(249,115,22,0.15)] text-[#C2410C] font-bold text-[10px] grid place-items-center shrink-0">
-                              {opt.name?.[0]?.toUpperCase() || <User size={12} />}
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="truncate">{opt.name}</span>
-                              <span className="text-[10px] text-[#64748B] truncate">
-                                {opt.role || opt.email || opt.username || "Connected Member"}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span
-                              className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${
-                                opt.type === "client"
-                                  ? "bg-sky-50 text-sky-700 border-sky-200"
-                                  : opt.type === "team_user"
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-purple-50 text-purple-700 border-purple-200"
-                              }`}
-                            >
-                              {opt.type === "team_user" ? "Team" : opt.type === "client" ? "Client" : "Owner"}
-                            </span>
-
-                            {isSelected ? (
-                              <CheckSquare size={16} className="text-[#C2410C]" />
-                            ) : (
-                              <Square size={16} className="text-gray-300" />
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Notification alert banner */}
-            {selectedAssignees.length > 0 && (
-              <div className="mt-2 flex items-center gap-2 rounded-lg bg-[rgba(249,115,22,0.06)] border border-[rgba(249,115,22,0.18)] p-2.5 text-xs text-[#C2410C]">
-                <Bell size={14} className="shrink-0 text-[#F97316]" />
-                <span>
-                  <strong>
-                    {selectedAssignees.length === 1
-                      ? selectedAssignees[0].name
-                      : `${selectedAssignees.length} assigned members`}
-                  </strong>{" "}
-                  will receive in-app and email notifications.
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Status, Priority & Due Date (edit mode only; defaults apply on create) */}
-          {isEditing && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
-                  Status
-                </label>
-                <SearchableSelect
-                  value={status}
-                  onChange={(val) => setStatus(val as TaskStatus)}
-                  searchable
-                  ariaLabel="Select task status"
-                  searchPlaceholder="Search status..."
-                  menuWidthClass="w-full min-w-[180px]"
-                  className="w-full"
-                  triggerClassName="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#080706] px-3.5 text-sm text-zinc-100 transition hover:border-[#F97316]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/20 cursor-pointer"
-                  options={[
-                    { value: "todo", label: "To Do" },
-                    { value: "in_progress", label: "In Progress" },
-                    { value: "blocked", label: "Blocked" },
-                    { value: "in_review", label: "In Review" },
-                    { value: "done", label: "Completed" },
-                  ]}
-                />
-              </div>
-
-            {/* Priority */}
-            <div>
-              <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
-                Priority
-              </label>
-              <SearchableSelect
-                value={priority}
-                onChange={(val) => setPriority(val as TaskPriority)}
-                searchable
-                ariaLabel="Select task priority"
-                searchPlaceholder="Search priority..."
-                menuWidthClass="w-full min-w-[180px]"
-                className="w-full"
-                triggerClassName={`flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-[#26211D] bg-[#080706] px-3.5 text-sm text-zinc-100 transition hover:border-[#F97316]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/20 cursor-pointer ${
-                  aiHighlight ? "ring-2 ring-[#F97316]" : ""
-                }`}
-                options={[
-                  { value: "low", label: "Low" },
-                  { value: "medium", label: "Medium" },
-                  { value: "high", label: "High" },
-                  { value: "urgent", label: "Urgent" },
-                ]}
-              />
-            </div>
-
-            {/* Due Date */}
-            <div>
-              <label className="block text-xs font-semibold text-[#0F172A] uppercase tracking-wider mb-1.5">
-                Due Date
-              </label>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className={`h-10 w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-white px-3 text-sm text-[#0F172A] focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20 transition-all ${
-                  aiHighlight ? "ring-2 ring-[#F97316] bg-amber-50/20" : ""
-                }`}
-              />
-            </div>
-          </div>
-          )}
+            );
+          })()}
 
           {/* Description */}
           <div>

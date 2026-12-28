@@ -18,8 +18,19 @@ export class ProjectAccessService {
       return project;
     }
 
-    if (actor.actorType === 'freelancer' && project.ownerId === actor.id) {
-      return project;
+    if (actor.actorType === 'freelancer') {
+      if (project.ownerId === actor.id) {
+        return project;
+      }
+      const member = await this.prisma.projectMember.findUnique({
+        where: {
+          projectId_userId: { projectId: project.id, userId: actor.id },
+        },
+        select: { id: true },
+      });
+      if (member) {
+        return project;
+      }
     }
 
     if (actor.actorType === 'client' && actor.projectId === project.id) {
@@ -56,6 +67,6 @@ export class ProjectAccessService {
       return project;
     }
 
-    throw new ForbiddenException('Only project owner or admin can perform this action');
+    throw new ForbiddenException('Only project owner can perform this action');
   }
 }

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -8,12 +9,19 @@ import {
   Patch,
   Post,
   Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { AllowedActors, CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
   AddProjectMemberDto,
   AddProjectTeamMemberDto,
+  ConvertNoteCommitDto,
+  ConvertNotePreviewDto,
   CreateProjectDto,
   CreateProjectMeetingDto,
   CreateProjectNoteDto,
@@ -181,6 +189,81 @@ export class ProjectsController {
     @CurrentActor() actor: AuthActor,
   ) {
     return this.projectsService.deleteNote(id, noteId, actor);
+  }
+
+  @Post(':id/notes/:noteId/convert/preview')
+  convertNotePreview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @Body() dto: ConvertNotePreviewDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.convertNotePreview(id, noteId, dto, actor);
+  }
+
+  @Post(':id/notes/:noteId/convert/commit')
+  convertNoteCommit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @Body() dto: ConvertNoteCommitDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.convertNoteCommit(id, noteId, dto, actor);
+  }
+
+  @Post(':id/notes/:noteId/images')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  uploadNoteImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @UploadedFile()
+    file:
+      | { originalname: string; mimetype: string; size: number; buffer: Buffer }
+      | undefined,
+    @Body() body: { name?: string; width?: string; height?: string; originalSize?: string },
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.uploadNoteImage(id, noteId, file, body ?? {}, actor);
+  }
+
+  @Delete(':id/notes/:noteId/images')
+  deleteNoteImageByQuery(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @Query('imageId') imageIdQuery: string | undefined,
+    @Body() body: { imageId?: string } | undefined,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    const imageId = imageIdQuery || body?.imageId;
+    if (!imageId) throw new BadRequestException('Valid Image ID is required');
+    return this.projectsService.deleteNoteImage(id, noteId, imageId, actor);
+  }
+
+  @Get(':id/notes/:noteId/images/:imageId')
+  async getNoteImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @Param('imageId', ParseUUIDPipe) imageId: string,
+    @CurrentActor() actor: AuthActor,
+    @Res() res: Response,
+  ) {
+    const data = await this.projectsService.getNoteImage(id, noteId, imageId, actor);
+    res.setHeader('Content-Type', data.contentType);
+    res.setHeader('Cache-Control', 'private, no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.send(data.body);
+  }
+
+  @Delete(':id/notes/:noteId/images/:imageId')
+  deleteNoteImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @Param('imageId', ParseUUIDPipe) imageId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.projectsService.deleteNoteImage(id, noteId, imageId, actor);
   }
 
   @Get(':id/meetings')

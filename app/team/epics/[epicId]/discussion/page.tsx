@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getAuthenticatedTeamUser } from "@/lib/team-session";
+import { backendFetchJson, isNestBackendEnabled } from "@/lib/backend-server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { EpicFeedbackThread } from "@/components/epics/EpicFeedbackThread";
 import { ArrowLeft } from "lucide-react";
@@ -10,20 +11,62 @@ export default async function TeamEpicDiscussionPage({
 }: {
   params: Promise<{ epicId: string }>;
 }) {
-  const teamUser = await getAuthenticatedTeamUser();
-  if (!teamUser) {
-    redirect("/login");
-  }
-
   const { epicId } = await params;
-  const admin = createAdminClient();
+  let viewerId = "";
+  let epic: { id: string; project_id: string; name: string; description?: string | null } | null = null;
+  let project: { name?: string | null } | null = null;
 
-  // Fetch the epic
-  const { data: epic } = await admin
-    .from("epics")
-    .select("id, project_id, name, description")
-    .eq("id", epicId)
-    .maybeSingle();
+  if (isNestBackendEnabled()) {
+    const me = await backendFetchJson<{
+      actorType?: string;
+      user?: { id: string } | null;
+    }>("/api/auth/me");
+    if (!me?.user?.id || me.actorType !== "team_user") {
+      redirect("/login");
+    }
+    viewerId = me.user.id;
+
+    const assignedRaw = await backendFetchJson<any>("/api/team/projects");
+    const projects = Array.isArray(assignedRaw) ? assignedRaw : (assignedRaw?.projects ?? []);
+    for (const p of projects) {
+      const epicsRes = await backendFetchJson<any>(`/api/epics?projectId=${p.id}`);
+      const list = Array.isArray(epicsRes) ? epicsRes : (epicsRes?.epics ?? []);
+      const found = list.find((e: any) => e.id === epicId);
+      if (found) {
+        epic = {
+          id: found.id,
+          project_id: found.projectId ?? found.project_id ?? p.id,
+          name: found.name,
+          description: found.description ?? null,
+        };
+        project = { name: p.name };
+        break;
+      }
+    }
+  } else {
+    const teamUser = await getAuthenticatedTeamUser();
+    if (!teamUser) {
+      redirect("/login");
+    }
+    viewerId = teamUser.id;
+
+    const admin = createAdminClient();
+    const { data: epicData } = await admin
+      .from("epics")
+      .select("id, project_id, name, description")
+      .eq("id", epicId)
+      .maybeSingle();
+
+    if (epicData) {
+      epic = epicData;
+      const { data: projectData } = await admin
+        .from("projects")
+        .select("name")
+        .eq("id", epicData.project_id)
+        .maybeSingle();
+      project = projectData;
+    }
+  }
 
   if (!epic) {
     return (
@@ -46,13 +89,6 @@ export default async function TeamEpicDiscussionPage({
       </main>
     );
   }
-
-  // Fetch project name for context
-  const { data: project } = await admin
-    .from("projects")
-    .select("name")
-    .eq("id", epic.project_id)
-    .maybeSingle();
 
   return (
     <main className="mx-auto max-w-4xl p-4 sm:p-8">
@@ -88,7 +124,7 @@ export default async function TeamEpicDiscussionPage({
         <EpicFeedbackThread
           epicId={epic.id}
           sectionType="general"
-          viewerId={teamUser.id}
+          viewerId={viewerId}
           viewerType="team_user"
         />
       </div>

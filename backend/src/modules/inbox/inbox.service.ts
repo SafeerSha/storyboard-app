@@ -1,19 +1,32 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { AiService } from '../../common/services/ai.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   AddInboxMemberDto,
+  CreateAiThreadDto,
+  CreateAiThreadMessageDto,
   CreateConversationDto,
   CreateInboxInsightDto,
   CreateInboxItemDto,
   CreateInboxLinkDto,
   CreateInboxMessageDto,
+  UpdateInboxInsightDto,
   UpdateInboxItemDto,
 } from './inbox.dto.js';
 
 @Injectable()
 export class InboxService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly aiService: AiService,
+  ) {}
 
   private async assertInboxAccess(itemId: string, actor: AuthActor) {
     const item = await this.prisma.projectInboxItem.findUnique({
@@ -256,11 +269,229 @@ export class InboxService {
     });
   }
 
+  async updateInsight(
+    id: string,
+    insightId: string,
+    dto: UpdateInboxInsightDto,
+    actor: AuthActor,
+  ) {
+    const item = await this.assertInboxAccess(id, actor);
+    const insight = await this.prisma.projectInboxInsight.findFirst({
+      where: { id: insightId, inboxItemId: id },
+    });
+    if (!insight) throw new NotFoundException('Insight not found.');
+
+    const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    if (!isAdmin && item.ownerId !== actor.id && insight.savedBy !== actor.id) {
+      throw new ForbiddenException('You can only edit insights you saved.');
+    }
+
+    const updated = await this.prisma.projectInboxInsight.update({
+      where: { id: insightId },
+      data: {
+        ...(dto.type !== undefined ? { type: dto.type } : {}),
+        ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+        ...(dto.ai_response_summary !== undefined
+          ? { aiResponseSummary: dto.ai_response_summary.trim() }
+          : {}),
+        ...(dto.question_summary !== undefined
+          ? { questionSummary: dto.question_summary.trim() }
+          : {}),
+      },
+    });
+    return { success: true, insight: updated };
+  }
+
   async removeInsight(id: string, insightId: string, actor: AuthActor) {
     await this.assertInboxAccess(id, actor);
     await this.prisma.projectInboxInsight.deleteMany({
       where: { id: insightId, inboxItemId: id },
     });
     return { deleted: true };
+  }
+
+  async listCollaboratorCandidates(
+    id: string,
+    query: string | undefined,
+    actor: AuthActor,
+  ) {
+    const item = await this.assertInboxAccess(id, actor);
+    const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    if (!isAdmin && item.ownerId !== actor.id) {
+      throw new ForbiddenException('Only the item owner can manage collaborators.');
+    }
+
+    const currentMembers = await this.prisma.projectInboxMember.findMany({
+      where: { inboxItemId: id },
+      select: { userId: true },
+    });
+    const excludedIds = new Set<string>(currentMembers.map((m) => m.userId));
+    excludedIds.add(item.ownerId);
+
+    const actorProjects = await this.prisma.project.findMany({
+      where: { ownerId: item.ownerId },
+      select: { id: true },
+    });
+    const projectIds = actorProjects.map((p) => p.id);
+    if (projectIds.length === 0) return { candidates: [] };
+
+    const search = (query ?? '').trim().toLowerCase();
+    const teamUsers = await this.prisma.teamUser.findMany({
+      where: {
+        status: 'active',
+        OR: [
+          { projectId: { in: projectIds } },
+          { projectMembers: { some: { projectId: { in: projectIds } } } },
+        ],
+      },
+      select: { id: true, name: true, username: true },
+      orderBy: { name: 'asc' },
+      take: 50,
+    });
+
+    const candidates = teamUsers
+      .filter((u) => !excludedIds.has(u.id))
+      .filter(
+        (u) =>
+          !search ||
+          u.name.toLowerCase().includes(search) ||
+          u.username.toLowerCase().includes(search),
+      )
+      .slice(0, 25)
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        username: u.username,
+        type: 'team_user' as const,
+        roleTitle: 'Team Member',
+      }));
+
+    return { candidates };
+  }
+
+  async listAiThreads(id: string, actor: AuthActor) {
+    await this.assertInboxAccess(id, actor);
+    const threads = await this.prisma.projectInboxAiThread.findMany({
+      where: { inboxItemId: id },
+      orderBy: { createdAt: 'asc' },
+    });
+    return { threads };
+  }
+
+  async createAiThread(id: string, dto: CreateAiThreadDto, actor: AuthActor) {
+    const item = await this.assertInboxAccess(id, actor);
+    const isAdmin = actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    if (!isAdmin && item.ownerId !== actor.id) {
+      throw new ForbiddenException('Only the item owner can create discussion threads.');
+    }
+
+    const thread = await this.prisma.projectInboxAiThread.create({
+      data: {
+        inboxItemId: id,
+        title: dto.title?.trim() || 'New Discussion',
+      },
+    });
+    return { thread };
+  }
+
+  async listAiThreadMessages(id: string, threadId: string, actor: AuthActor) {
+    await this.assertInboxAccess(id, actor);
+    const thread = await this.prisma.projectInboxAiThread.findFirst({
+      where: { id: threadId, inboxItemId: id },
+      select: { id: true },
+    });
+    if (!thread) throw new NotFoundException('Thread not found.');
+
+    const messages = await this.prisma.projectInboxAiMessage.findMany({
+      where: { threadId },
+      orderBy: { createdAt: 'asc' },
+    });
+    return { messages };
+  }
+
+  async sendAiThreadMessage(
+    id: string,
+    threadId: string,
+    dto: CreateAiThreadMessageDto,
+    actor: AuthActor,
+  ) {
+    const item = await this.assertInboxAccess(id, actor);
+    const thread = await this.prisma.projectInboxAiThread.findFirst({
+      where: { id: threadId, inboxItemId: id },
+      select: { id: true },
+    });
+    if (!thread) throw new NotFoundException('Thread not found.');
+
+    const content = dto.content.trim();
+    if (!content) {
+      throw new BadRequestException('Message content cannot be empty.');
+    }
+
+    const links = await this.prisma.projectInboxLink.findMany({
+      where: { inboxItemId: id },
+      select: { title: true, url: true },
+    });
+
+    const userMessage = await this.prisma.projectInboxAiMessage.create({
+      data: {
+        threadId,
+        role: 'user',
+        content,
+      },
+    });
+
+    const historyRows = await this.prisma.projectInboxAiMessage.findMany({
+      where: { threadId },
+      orderBy: { createdAt: 'asc' },
+      take: 20,
+      select: { role: true, content: true },
+    });
+    const history = historyRows
+      .slice(0, -1)
+      .map((m) => `${m.role === 'assistant' ? 'Assistant' : 'User'}: ${m.content}`)
+      .join('\n\n');
+
+    const linkLines = links.length
+      ? links.map((l) => `- ${l.title}: ${l.url}`).join('\n')
+      : 'None';
+
+    const prompt = [
+      'You are a concise, practical product thinking partner helping refine a project idea.',
+      `Idea Title: ${item.title}`,
+      item.description ? `Description: ${item.description}` : '',
+      item.notes ? `Notes: ${item.notes}` : '',
+      `Reference Links:\n${linkLines}`,
+      history ? `Conversation History:\n${history}` : '',
+      `User Message: ${content}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const aiText = await this.aiService.generateText(prompt);
+    if (!aiText) {
+      throw new BadGatewayException("AI couldn't respond right now. Please try again.");
+    }
+
+    const assistantMessage = await this.prisma.projectInboxAiMessage.create({
+      data: {
+        threadId,
+        role: 'assistant',
+        content: aiText,
+      },
+    });
+
+    const now = new Date();
+    await Promise.all([
+      this.prisma.projectInboxAiThread.update({
+        where: { id: threadId },
+        data: { updatedAt: now },
+      }),
+      this.prisma.projectInboxItem.update({
+        where: { id },
+        data: { updatedAt: now },
+      }),
+    ]);
+
+    return { userMessage, assistantMessage };
   }
 }

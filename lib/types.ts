@@ -177,6 +177,7 @@ export type Story = {
   id: string;
   project_id: string;
   epic_id: string | null;
+  tracking_code?: string | null;
   story_type?: StoryType | null;
   title: string;
   description: string;

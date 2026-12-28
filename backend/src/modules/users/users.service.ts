@@ -43,7 +43,7 @@ export class UsersService {
     const unifiedUsers: Array<Record<string, unknown>> = [];
 
     if (isSuperAdmin) {
-      const [freelancers, teamUsers, clients] = await Promise.all([
+      const [freelancers, teamUsers, clients, projectMemberRows] = await Promise.all([
         this.prisma.freelancerProfile.findMany({
           select: {
             id: true,
@@ -58,6 +58,9 @@ export class UsersService {
           orderBy: { createdAt: 'desc' },
         }),
         this.prisma.teamUser.findMany({
+          where: {
+            NOT: { passwordHash: { startsWith: 'synced-disabled:' } },
+          },
           select: {
             id: true,
             projectId: true,
@@ -87,11 +90,28 @@ export class UsersService {
           },
           orderBy: { createdAt: 'desc' },
         }),
+        this.prisma.projectMember.findMany({
+          select: {
+            userId: true,
+            project: { select: { id: true, name: true } },
+          },
+        }),
       ]);
+
+      const memberProjectsByUser = new Map<string, Array<{ id: string; name: string }>>();
+      for (const pm of projectMemberRows) {
+        const list = memberProjectsByUser.get(pm.userId) ?? [];
+        list.push(pm.project);
+        memberProjectsByUser.set(pm.userId, list);
+      }
 
       for (const fp of freelancers) {
         const isSuper = fp.role === 'super_admin';
-        const projects = ownedByFreelancer.get(fp.id) ?? [];
+        const combined = [
+          ...(ownedByFreelancer.get(fp.id) ?? []),
+          ...(memberProjectsByUser.get(fp.id) ?? []),
+        ];
+        const projects = Array.from(new Map(combined.map((p) => [p.id, p])).values());
         unifiedUsers.push({
           id: fp.id,
           userType: isSuper ? 'super_admin' : 'freelancer',
@@ -168,6 +188,7 @@ export class UsersService {
     } else {
       const teamUsers = await this.prisma.teamUser.findMany({
         where: {
+          NOT: { passwordHash: { startsWith: 'synced-disabled:' } },
           OR: [
             { project: { ownerId: actor.id } },
             { projectMembers: { some: { project: { ownerId: actor.id } } } },

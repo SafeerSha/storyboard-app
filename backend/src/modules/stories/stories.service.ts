@@ -1,8 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
+import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   AddFeedbackMessageDto,
@@ -17,16 +19,54 @@ export class StoriesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
+    @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
   private readonly reviewerInclude = {
     reviewers: {
       include: {
-        teamUser: { select: { id: true, name: true, username: true, role: true } },
+        teamUser: { select: { id: true, name: true, username: true, email: true, role: true } },
       },
       orderBy: { createdAt: 'asc' as const },
     },
   };
+
+  private async getActiveOrgReviewerMatcher(projectId: string) {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { ownerId: true, organizationId: true },
+    });
+    if (!project?.organizationId) return null;
+
+    const orgMembers = await this.prisma.organizationMember.findMany({
+      where: { organizationId: project.organizationId, status: 'active' },
+      select: {
+        user: { select: { id: true, email: true, reqlyId: true } },
+      },
+    });
+    const emails = new Set<string>();
+    const usernames = new Set<string>();
+    for (const m of orgMembers) {
+      if (m.user.email) emails.add(m.user.email.toLowerCase().trim());
+      if (m.user.reqlyId) usernames.add(m.user.reqlyId.toLowerCase().trim());
+    }
+    if (project.ownerId) {
+      const owner = await this.prisma.freelancerProfile.findUnique({
+        where: { id: project.ownerId },
+        select: { email: true, reqlyId: true },
+      });
+      if (owner?.email) emails.add(owner.email.toLowerCase().trim());
+      if (owner?.reqlyId) usernames.add(owner.reqlyId.toLowerCase().trim());
+    }
+
+    return (reviewer: any) => {
+      const tu = reviewer?.teamUser;
+      if (!tu) return false;
+      const email = String(tu.email ?? '').toLowerCase().trim();
+      const username = String(tu.username ?? '').toLowerCase().trim();
+      return Boolean((email && emails.has(email)) || (username && usernames.has(username)));
+    };
+  }
 
   private normalizeStory<T extends Record<string, any>>(s: T) {
     const reviewers = Array.isArray(s.reviewers)
@@ -58,6 +98,7 @@ export class StoriesService {
 
     return {
       ...s,
+      tracking_code: s.trackingCode ?? null,
       project_id: s.projectId,
       epic_id: s.epicId ?? null,
       raw_requirement: s.rawRequirement ?? null,
@@ -112,12 +153,23 @@ export class StoriesService {
 
   async list(projectId: string, actor: AuthActor, epicId?: string) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    const rows = await this.prisma.story.findMany({
-      where: { projectId, ...(epicId ? { epicId } : {}) },
-      include: this.reviewerInclude,
-      orderBy: { createdAt: 'asc' },
-    });
-    return { stories: rows.map((s) => this.normalizeStory(s)) };
+    const [rows, isAllowedReviewer] = await Promise.all([
+      this.prisma.story.findMany({
+        where: { projectId, ...(epicId ? { epicId } : {}) },
+        include: this.reviewerInclude,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.getActiveOrgReviewerMatcher(projectId),
+    ]);
+    return {
+      stories: rows.map((s) =>
+        this.normalizeStory(
+          isAllowedReviewer && Array.isArray(s.reviewers)
+            ? { ...s, reviewers: s.reviewers.filter(isAllowedReviewer) }
+            : s,
+        ),
+      ),
+    };
   }
 
   private async syncEpicStatus(epicId: string | null | undefined): Promise<void> {
@@ -159,9 +211,13 @@ export class StoriesService {
       throw new BadRequestException('projectId must be a UUID');
     }
     await this.projectAccess.assertProjectAccess(projectId, actor);
+    const trackingCode = await generateUniqueTrackingCode(async (code) =>
+      Boolean(await this.prisma.story.findUnique({ where: { trackingCode: code }, select: { id: true } })),
+    );
     const created = await this.prisma.story.create({
       data: {
         projectId,
+        trackingCode,
         epicId: dto.epicId ?? dto.epic_id ?? null,
         rawRequirement: dto.rawRequirement ?? dto.raw_requirement ?? null,
         title: dto.title,
@@ -178,6 +234,27 @@ export class StoriesService {
     });
     await this.syncEpicStatus(created.epicId);
     const normalized = this.normalizeStory(created);
+    this.realtime?.emitToProject(created.projectId, 'story:created', {
+      projectId: created.projectId,
+      storyId: created.id,
+      story: normalized,
+    });
+    if (this.realtime && created.storyType === 'bug') {
+      const proj = await this.prisma.project.findUnique({
+        where: { id: created.projectId },
+        select: { ownerId: true },
+      });
+      if (proj?.ownerId && proj.ownerId !== actor.id) {
+        const codePrefix = created.trackingCode ? `#${created.trackingCode} ` : '';
+        await this.realtime.notifyUser({
+          userId: proj.ownerId,
+          type: 'bug_raised',
+          title: 'Bug Raised',
+          message: `${actor.name} raised bug ${codePrefix}"${created.title}".`,
+          link: `/project/${created.projectId}/stories/${created.id}`,
+        });
+      }
+    }
     return { ...normalized, story: normalized };
   }
 
@@ -191,7 +268,12 @@ export class StoriesService {
     });
     if (!story) throw new NotFoundException('Story not found');
     await this.projectAccess.assertProjectAccess(story.projectId, actor);
-    return this.normalizeStory(story);
+    const isAllowedReviewer = await this.getActiveOrgReviewerMatcher(story.projectId);
+    const filteredStory =
+      isAllowedReviewer && Array.isArray(story.reviewers)
+        ? { ...story, reviewers: story.reviewers.filter(isAllowedReviewer) }
+        : story;
+    return this.normalizeStory(filteredStory);
   }
 
   async update(id: string, dto: UpdateStoryDto, actor: AuthActor) {
@@ -262,6 +344,35 @@ export class StoriesService {
     }
 
     const normalized = this.normalizeStory(updated);
+    this.realtime?.emitToProject(existing.projectId, 'story:updated', {
+      projectId: existing.projectId,
+      storyId: updated.id,
+      story: normalized,
+    });
+    if (
+      this.realtime &&
+      updated.status !== existing.status &&
+      (updated.status === 'review' || updated.status === 'done')
+    ) {
+      const proj = await this.prisma.project.findUnique({
+        where: { id: existing.projectId },
+        select: { ownerId: true },
+      });
+      if (proj?.ownerId && proj.ownerId !== actor.id) {
+        const isBug = updated.storyType === 'bug';
+        const codePrefix = updated.trackingCode ? `#${updated.trackingCode} ` : '';
+        const statusText = updated.status === 'done' ? 'Done' : 'Review';
+        await this.realtime.notifyUser({
+          userId: proj.ownerId,
+          type: isBug ? 'bug_status_updated' : 'story_status_updated',
+          title: isBug
+            ? `Bug Marked ${statusText}`
+            : `Story Marked ${statusText}`,
+          message: `${actor.name} moved ${codePrefix}"${updated.title}" to ${statusText}.`,
+          link: `/project/${existing.projectId}/stories/${updated.id}`,
+        });
+      }
+    }
     return { ...normalized, story: normalized };
   }
 
@@ -271,6 +382,10 @@ export class StoriesService {
     await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
     await this.prisma.story.delete({ where: { id } });
     await this.syncEpicStatus(existing.epicId);
+    this.realtime?.emitToProject(existing.projectId, 'story:deleted', {
+      projectId: existing.projectId,
+      storyId: id,
+    });
     return { deleted: true };
   }
 
@@ -439,8 +554,31 @@ export class StoriesService {
       : baseUsername;
 
     // Synced shadow team_user row with an unusable random password hash.
-    // Live Postgres requires team_users.owner_id (NOT NULL FK -> auth.users.id).
-    const ownerIdForRow = project?.ownerId || profile.id;
+    // Live Postgres requires team_users.owner_id (NOT NULL FK -> auth.users.id),
+    // which NestJS-registered freelancer_profiles users may not have in auth.users.
+    const candidateOwnerId = project?.ownerId || profile.id;
+    const ownerCheck = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM auth.users WHERE id = ${candidateOwnerId}::uuid LIMIT 1
+    `;
+    let ownerIdForRow = ownerCheck[0]?.id;
+    if (!ownerIdForRow) {
+      const profileCheck = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM auth.users WHERE id = ${profile.id}::uuid LIMIT 1
+      `;
+      ownerIdForRow = profileCheck[0]?.id;
+    }
+    if (!ownerIdForRow) {
+      const fallbackOwner = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM auth.users ORDER BY created_at ASC LIMIT 1
+      `;
+      ownerIdForRow = fallbackOwner[0]?.id;
+    }
+    if (!ownerIdForRow) {
+      throw new BadRequestException(
+        'Cannot assign member: no legacy auth.users record available for team_users.owner_id.',
+      );
+    }
+
     const passwordHash = `synced-disabled:${randomBytes(32).toString('hex')}`;
     const roleForRow = profile.role === 'super_admin' ? 'admin' : 'member';
     const inserted = await this.prisma.$queryRaw<
@@ -465,10 +603,21 @@ export class StoriesService {
     return inserted[0];
   }
 
+  private async assertCanManageStoryAssignee(
+    story: { projectId: string; createdById: string | null },
+    actor: AuthActor,
+  ) {
+    if (story.createdById && story.createdById === actor.id) {
+      await this.projectAccess.assertProjectAccess(story.projectId, actor);
+      return;
+    }
+    await this.projectAccess.assertProjectOwnerOrAdmin(story.projectId, actor);
+  }
+
   async assignReviewer(storyId: string, teamUserId: string, actor: AuthActor) {
     const story = await this.prisma.story.findUnique({ where: { id: storyId } });
     if (!story) throw new NotFoundException('Story not found');
-    await this.projectAccess.assertProjectOwnerOrAdmin(story.projectId, actor);
+    await this.assertCanManageStoryAssignee(story, actor);
     const resolvedTeamUser = await this.resolveTeamUserForStory(story.projectId, teamUserId);
     const row = await this.prisma.$transaction(async (tx) => {
       // Enforce single assignee per story
@@ -481,13 +630,59 @@ export class StoriesService {
         update: {},
       });
     });
-    return { ...row, teamUser: resolvedTeamUser };
+
+    const publicReviewer = {
+      id: resolvedTeamUser.id,
+      team_user_id: resolvedTeamUser.id,
+      name: resolvedTeamUser.name || resolvedTeamUser.username || 'Member',
+      username: resolvedTeamUser.username || '',
+      role: resolvedTeamUser.role || 'member',
+    };
+
+    // Realtime project room broadcast (no email leaked)
+    this.realtime?.emitToProject(story.projectId, 'story:assigned', {
+      projectId: story.projectId,
+      storyId: story.id,
+      reviewers: [publicReviewer],
+      reviewer_ids: [resolvedTeamUser.id],
+    });
+
+    // Resolve assignee's real freelancer_profiles.id for in-app notification
+    if (this.realtime) {
+      const targetProfile = await this.prisma.freelancerProfile.findFirst({
+        where: {
+          OR: [
+            { id: teamUserId },
+            ...(resolvedTeamUser.email
+              ? [{ email: { equals: resolvedTeamUser.email, mode: 'insensitive' as const } }]
+              : []),
+            ...(resolvedTeamUser.username
+              ? [{ reqlyId: resolvedTeamUser.username }]
+              : []),
+          ],
+        },
+        select: { id: true },
+      });
+      if (targetProfile && targetProfile.id !== actor.id) {
+        const isBug = story.storyType === 'bug';
+        const codePrefix = story.trackingCode ? `#${story.trackingCode} ` : '';
+        await this.realtime.notifyUser({
+          userId: targetProfile.id,
+          type: isBug ? 'bug_assigned' : 'story_assigned',
+          title: isBug ? 'Bug Assigned to You' : 'Story Assigned to You',
+          message: `${actor.name} assigned you to ${codePrefix}"${story.title}".`,
+          link: `/project/${story.projectId}/stories/${story.id}`,
+        });
+      }
+    }
+
+    return { ...row, teamUser: publicReviewer };
   }
 
   async removeReviewer(storyId: string, teamUserId: string, actor: AuthActor) {
     const story = await this.prisma.story.findUnique({ where: { id: storyId } });
     if (!story) throw new NotFoundException('Story not found');
-    await this.projectAccess.assertProjectOwnerOrAdmin(story.projectId, actor);
+    await this.assertCanManageStoryAssignee(story, actor);
     const deleted = await this.prisma.storyReviewer.deleteMany({
       where: { storyId, teamUserId },
     });
@@ -515,6 +710,12 @@ export class StoriesService {
         }
       }
     }
+    this.realtime?.emitToProject(story.projectId, 'story:assigned', {
+      projectId: story.projectId,
+      storyId: story.id,
+      reviewers: [],
+      reviewer_ids: [],
+    });
     return { removed: true };
   }
 

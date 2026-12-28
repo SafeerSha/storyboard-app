@@ -28,6 +28,7 @@ export default function ProjectPage() {
   const [epics, setEpics] = useState<Epic[]>([]);
   const [stories, setStories] = useState<Story[]>([]);
   const [notes, setNotes] = useState<ProjectNote[]>([]);
+  const [viewerId, setViewerId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!id) return;
@@ -37,10 +38,11 @@ export default function ProjectPage() {
       setLoading(true);
       setNotFound(false);
       try {
-        const [projRes, storiesRes, notesRes] = await Promise.all([
+        const [projRes, storiesRes, notesRes, meRes] = await Promise.all([
           fetch(`/api/projects/${id}`),
           fetch(`/api/stories?projectId=${encodeURIComponent(id)}`),
           fetch(`/api/projects/${id}/notes`),
+          fetch(`/api/auth/me`, { headers: { "x-skip-loader": "1" } }).catch(() => null),
         ]);
 
         if (!active) return;
@@ -69,6 +71,12 @@ export default function ProjectPage() {
 
         const rawEpics = Array.isArray(projData.epics) ? projData.epics : [];
         setEpics(rawEpics.map(normalizeEpic));
+
+        if (meRes && meRes.ok) {
+          const meJson = await meRes.json().catch(() => null);
+          const uid = meJson?.user?.id ?? meJson?.actor?.id ?? meJson?.id;
+          if (uid) setViewerId(String(uid));
+        }
 
         if (storiesRes.ok) {
           const storiesJson = await storiesRes.json();
@@ -147,6 +155,7 @@ export default function ProjectPage() {
       initialEpics={epics}
       initialStories={stories}
       initialNotes={notes}
+      viewerId={viewerId}
     />
   );
 }

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  Bug,
   Building2,
   Check,
   CheckCircle2,
@@ -21,12 +22,15 @@ import {
   Sparkles,
   Trash2,
   MessageSquare,
+  Play,
   FileText,
   Filter,
   CheckSquare,
   LayoutGrid,
   Receipt,
   Calendar,
+  Square,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -43,11 +47,17 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { DeleteConfirmPopover } from "@/components/ui/DeleteConfirmPopover";
 import { Select } from "@/components/ui/Select";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { toast } from "@/lib/toast";
+import { getRealtimeSocket } from "@/lib/realtime";
+import {
+  formatDurationHms,
+  useTimeTracker,
+} from "@/components/time-tracker/TimeTrackerProvider";
 import type { Story, Epic, StoryStatus, ProjectNote, StoryLifecycleStatus, StoryType } from "@/lib/types";
 import {
   STORY_QUICK_STATUSES,
@@ -113,10 +123,43 @@ export function ProjectWorkspace({
   >([]);
   const [projectTasks, setProjectTasks] = useState<Task[]>([]);
   const [storyTaskModalOpen, setStoryTaskModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [bugSourceTask, setBugSourceTask] = useState<{
+    id: string;
+    trackingCode?: string | null;
+    title: string;
+    storyTitle: string;
+    storyCode?: string | null;
+  } | null>(null);
+  const [bugSeverity, setBugSeverity] = useState<"low" | "medium" | "high">("medium");
+  const [bugSteps, setBugSteps] = useState("");
+  const [bugExpected, setBugExpected] = useState("");
+  const [bugActual, setBugActual] = useState("");
+
+  // Open TaskDetailDrawer automatically when linked via ?taskId=...
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const linkedTaskId = params.get("taskId");
+    if (linkedTaskId) {
+      setTaskDetailId(linkedTaskId);
+    }
+  }, []);
   const [storyForTask, setStoryForTask] = useState<Story | null>(null);
   const [expandedStoryTaskIds, setExpandedStoryTaskIds] = useState<Record<string, boolean>>({});
+  const [expandedStoryBugIds, setExpandedStoryBugIds] = useState<Record<string, boolean>>({});
   const [taskDetailId, setTaskDetailId] = useState<string | null>(null);
   const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
+  const [openTaskAssignId, setOpenTaskAssignId] = useState<string | null>(null);
+  const [assigningTaskId, setAssigningTaskId] = useState<string | null>(null);
+  const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
+  const {
+    activeTimer,
+    elapsedSeconds,
+    busy: timerBusy,
+    startTimer,
+    stopTimer,
+  } = useTimeTracker();
   const [storyGitLink, setStoryGitLink] = useState<{ story: Story; field: StoryGitLinkField } | null>(null);
 
   const [generatingEpicId, setGeneratingEpicId] = useState<string | null>(null);
@@ -157,6 +200,106 @@ export function ProjectWorkspace({
     Array<{ id: string; name: string; reqlyId?: string | null; email?: string | null; role?: string | null }>
   >([]);
   const [loadingOrgMembers, setLoadingOrgMembers] = useState(false);
+
+  // Realtime Socket.IO subscription for this project room
+  useEffect(() => {
+    if (!projectId) return;
+    const socket = getRealtimeSocket();
+
+    const joinRoom = () => {
+      socket.emit("project:join", { projectId });
+    };
+    if (socket.connected) {
+      joinRoom();
+    }
+    socket.on("connect", joinRoom);
+
+    const handleStoryAssigned = (payload: {
+      projectId?: string;
+      storyId?: string;
+      reviewers?: Story["reviewers"];
+      reviewer_ids?: string[];
+    }) => {
+      if (payload?.projectId !== projectId || !payload?.storyId) return;
+      setStories((prev) =>
+        prev.map((s) =>
+          s.id === payload.storyId
+            ? {
+                ...s,
+                reviewers: payload.reviewers ?? [],
+                reviewer_ids: payload.reviewer_ids ?? [],
+              }
+            : s
+        )
+      );
+      setEditing((prev: any) =>
+        prev && prev.id === payload.storyId
+          ? {
+              ...prev,
+              reviewers: payload.reviewers ?? [],
+              reviewer_ids: payload.reviewer_ids ?? [],
+            }
+          : prev
+      );
+    };
+
+    const handleStoryCreated = (payload: { projectId?: string; story?: Story }) => {
+      if (payload?.projectId !== projectId || !payload?.story?.id) return;
+      setStories((prev) => {
+        if (prev.some((s) => s.id === payload.story!.id)) return prev;
+        return [...prev, payload.story!];
+      });
+    };
+
+    const handleStoryUpdated = (payload: { projectId?: string; story?: Story }) => {
+      if (payload?.projectId !== projectId || !payload?.story?.id) return;
+      setStories((prev) =>
+        prev.map((s) => (s.id === payload.story!.id ? payload.story! : s))
+      );
+      setEditing((prev: any) =>
+        prev && prev.id === payload.story!.id ? payload.story! : prev
+      );
+    };
+
+    const handleStoryDeleted = (payload: { projectId?: string; storyId?: string }) => {
+      if (payload?.projectId !== projectId || !payload?.storyId) return;
+      setStories((prev) => prev.filter((s) => s.id !== payload.storyId));
+      setEditing((prev: any) => (prev?.id === payload.storyId ? null : prev));
+    };
+
+    const handleMembersUpdated = (payload: { projectId?: string }) => {
+      if (payload?.projectId !== projectId) return;
+      fetch(`/api/projects/${projectId}/team-members?forReviewers=false`, {
+        headers: { "x-skip-loader": "1" },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data) return;
+          if (data.teamMembers) setProjectTeamMembers(data.teamMembers);
+          if (Array.isArray(data.members)) {
+            setAssignedProjectMembers(data.members);
+            setAssignedOrgMemberIds(data.members.map((m: any) => String(m.id)));
+          }
+        })
+        .catch(() => {});
+    };
+
+    socket.on("story:assigned", handleStoryAssigned);
+    socket.on("story:created", handleStoryCreated);
+    socket.on("story:updated", handleStoryUpdated);
+    socket.on("story:deleted", handleStoryDeleted);
+    socket.on("project:members_updated", handleMembersUpdated);
+
+    return () => {
+      socket.off("connect", joinRoom);
+      socket.off("story:assigned", handleStoryAssigned);
+      socket.off("story:created", handleStoryCreated);
+      socket.off("story:updated", handleStoryUpdated);
+      socket.off("story:deleted", handleStoryDeleted);
+      socket.off("project:members_updated", handleMembersUpdated);
+      socket.emit("project:leave", { projectId });
+    };
+  }, [projectId]);
 
   const storyAssignableMembers = useMemo(() => {
     const out: Array<{ id: string; name: string; username?: string | null; email?: string | null; role?: string | null }> = [];
@@ -215,19 +358,27 @@ export function ProjectWorkspace({
       }
     }
 
-    // 4. Legacy team_users assigned via project_team_members
-    for (const tu of projectTeamMembers) {
-      pushUnique({
-        id: tu.id,
-        name: tu.name,
-        username: tu.username || null,
-        email: null,
-        role: tu.role || "member",
-      });
+    // 4. Legacy team_users assigned via project_team_members (only when project has no org)
+    if (!projectOrg) {
+      for (const tu of projectTeamMembers) {
+        pushUnique({
+          id: tu.id,
+          name: tu.name,
+          username: tu.username || null,
+          email: null,
+          role: tu.role || "member",
+        });
+      }
+    }
+
+    if (projectOrg && orgMembers.length > 0) {
+      const allowedOrgMemberIds = new Set(orgMembers.map((m) => m.id));
+      if (projectOwnerId) allowedOrgMemberIds.add(projectOwnerId);
+      return out.filter((m) => allowedOrgMemberIds.has(m.id));
     }
 
     return out;
-  }, [projectOwnerId, orgMembers, assignedProjectMembers, assignedOrgMemberIds, projectTeamMembers]);
+  }, [projectOrg, projectOwnerId, orgMembers, assignedProjectMembers, assignedOrgMemberIds, projectTeamMembers]);
 
   useEffect(() => {
     setProjectOrg(initialOrganization ?? null);
@@ -469,6 +620,134 @@ export function ProjectWorkspace({
       setTogglingTaskId(null);
     }
   }, []);
+
+  const handleToggleTaskAssignee = useCallback(
+    async (
+      task: Task,
+      member: { id: string; name: string; username?: string | null; email?: string | null; role?: string | null },
+      assign: boolean
+    ) => {
+      const prevTask = task;
+      const nextAssignees = assign
+        ? [
+            {
+              id: member.id,
+              name: member.name,
+              type: "freelancer" as const,
+              email: member.email || null,
+              username: member.username || null,
+            },
+          ]
+        : [];
+      setAssigningTaskId(task.id);
+      setProjectTasks((prev) =>
+        prev.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                assignee_id: assign ? member.id : null,
+                assignee_name: assign ? member.name : null,
+                assignee_email: assign ? member.email || null : null,
+                assignee_type: assign ? "freelancer" : null,
+                assignees: nextAssignees,
+              }
+            : t
+        )
+      );
+      try {
+        const res = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "x-skip-loader": "1" },
+          body: JSON.stringify({
+            assignee_id: assign ? member.id : null,
+            assignee_name: assign ? member.name : null,
+            assignee_email: assign ? member.email || null : null,
+            assignee_type: assign ? "freelancer" : null,
+            assignees: nextAssignees,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || data.message || "Failed to update task assignee");
+        }
+        toast.success(
+          assign ? `Assigned ${member.name} to task` : `Unassigned ${member.name} from task`
+        );
+        setOpenTaskAssignId(null);
+      } catch (err) {
+        setProjectTasks((prev) => prev.map((t) => (t.id === task.id ? prevTask : t)));
+        toast.error(err instanceof Error ? err.message : "Failed to update task assignee");
+      } finally {
+        setAssigningTaskId(null);
+      }
+    },
+    []
+  );
+
+  const deleteStoryById = useCallback(async (id: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/stories/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to delete story");
+      }
+      setStories((prev) => prev.filter((s) => s.id !== id));
+      setEditing((prev: any) => (prev?.id === id ? null : prev));
+      toast.success("Deleted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const handleDeleteTask = useCallback(async (task: Task) => {
+    setDeletingTaskId(task.id);
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
+        method: "DELETE",
+        headers: { "x-skip-loader": "1" },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || data.message || "Failed to delete task");
+      }
+      setProjectTasks((prev) => prev.filter((t) => t.id !== task.id));
+      toast.success("Task deleted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete task");
+    } finally {
+      setDeletingTaskId(null);
+    }
+  }, []);
+
+  const handleRaiseBugFromTask = useCallback(
+    (task: Task, story: Story) => {
+      setBugSourceTask({
+        id: task.id,
+        trackingCode: task.tracking_code || null,
+        title: task.title,
+        storyTitle: story.title,
+        storyCode: story.tracking_code || null,
+      });
+      setBugSeverity("medium");
+      setBugSteps("");
+      setBugExpected("");
+      setBugActual("");
+      setAddStoryForm({
+        epic_id: story.epic_id || epics[0]?.id || "",
+        title: `[Bug] ${task.title}`,
+        description: "",
+        story_type: "bug",
+        status: "new",
+        acceptance_criteria_text: "",
+      });
+      setAddStoryMode("manual");
+      setAddStoryModalOpen(true);
+    },
+    [epics, projectId]
+  );
 
   const loadFeedbackCounts = useCallback(async () => {
     try {
@@ -755,19 +1034,44 @@ export function ProjectWorkspace({
     setAiStoryError("");
     try {
       const targetEpicId = addStoryForm.epic_id || "";
+      const selectedType = addStoryForm.story_type;
+      const typeDirective =
+        selectedType === "bug"
+          ? `Classify generated stories as storyType "bug" and format description with Severity (Low/Medium/High), Steps to Reproduce, Expected, and Actual behavior.`
+          : selectedType === "test"
+          ? `Classify generated stories as storyType "test" focused on test cases, QA verification, and validation checks.`
+          : `Classify generated stories as storyType "feature".`;
+      const headerLines = [
+        bugSourceTask
+          ? `[BUG REPORT raised from Task: "${bugSourceTask.title}" (${bugSourceTask.id})${bugSourceTask.trackingCode ? ` | TaskCode: #${bugSourceTask.trackingCode}` : ""} | Story: "${bugSourceTask.storyTitle}" | /project/${projectId}?taskId=${bugSourceTask.id}]`
+          : "",
+        typeDirective,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const requirementText = `${headerLines}\n\n${aiRequirement.trim()}`;
       const res = await fetch("/api/generate-stories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           projectId,
           ...(targetEpicId ? { epicId: targetEpicId } : {}),
-          requirement: aiRequirement.trim(),
+          requirement: requirementText,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to generate stories");
 
-      const newStories = Array.isArray(data.stories) ? (data.stories as Story[]) : [];
+      const newStories = Array.isArray(data.stories)
+        ? (data.stories as Story[]).map((s) =>
+            bugSourceTask && !s.raw_requirement
+              ? {
+                  ...s,
+                  raw_requirement: `Raised from task: ${bugSourceTask.title} (${bugSourceTask.id})${bugSourceTask.trackingCode ? ` | TaskCode: #${bugSourceTask.trackingCode}` : ""} | Story: ${bugSourceTask.storyTitle} | /project/${projectId}?taskId=${bugSourceTask.id}`,
+                }
+              : s
+          )
+        : [];
       if (newStories.length > 0) {
         setStories((prev) => [...newStories, ...prev]);
         if (targetEpicId) {
@@ -775,6 +1079,7 @@ export function ProjectWorkspace({
           setDrawerEpicId(targetEpicId);
         }
       }
+      setBugSourceTask(null);
       setAiRequirement("");
       setAddStoryModalOpen(false);
       toast.success(
@@ -800,6 +1105,26 @@ export function ProjectWorkspace({
         .map((line) => line.trim())
         .filter(Boolean);
 
+      if (addStoryForm.story_type === "bug" && !bugActual.trim()) {
+        toast.error("Please describe the actual behavior for this bug.");
+        return;
+      }
+
+      const formattedDescription =
+        addStoryForm.story_type === "bug"
+          ? [
+              `Severity: ${bugSeverity.charAt(0).toUpperCase() + bugSeverity.slice(1)}`,
+              bugSteps.trim() ? `Steps to Reproduce:\n${bugSteps.trim()}` : "",
+              bugExpected.trim() ? `Expected: ${bugExpected.trim()}` : "",
+              bugActual.trim() ? `Actual: ${bugActual.trim()}` : "",
+              addStoryForm.description.trim()
+                ? `Notes:\n${addStoryForm.description.trim()}`
+                : "",
+            ]
+              .filter(Boolean)
+              .join("\n\n")
+          : addStoryForm.description.trim();
+
       const res = await fetch("/api/stories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -808,7 +1133,12 @@ export function ProjectWorkspace({
           epic_id: addStoryForm.epic_id || null,
           story_type: addStoryForm.story_type,
           title: addStoryForm.title.trim(),
-          description: addStoryForm.description.trim(),
+          description: formattedDescription,
+          ...(bugSourceTask
+            ? {
+                raw_requirement: `Raised from task: ${bugSourceTask.title} (${bugSourceTask.id})${bugSourceTask.trackingCode ? ` | TaskCode: #${bugSourceTask.trackingCode}` : ""} | Story: ${bugSourceTask.storyTitle} | /project/${projectId}?taskId=${bugSourceTask.id}`,
+              }
+            : {}),
           acceptance_criteria: criteria,
           status: addStoryForm.status,
         }),
@@ -826,6 +1156,10 @@ export function ProjectWorkspace({
       );
 
       if (addAnother) {
+        setBugSeverity("medium");
+        setBugSteps("");
+        setBugExpected("");
+        setBugActual("");
         setAddStoryForm((prev) => ({
           ...prev,
           title: "",
@@ -833,6 +1167,11 @@ export function ProjectWorkspace({
           acceptance_criteria_text: "",
         }));
       } else {
+        setBugSourceTask(null);
+        setBugSeverity("medium");
+        setBugSteps("");
+        setBugExpected("");
+        setBugActual("");
         setAddStoryModalOpen(false);
         setEditing(createdStory);
       }
@@ -1058,7 +1397,16 @@ export function ProjectWorkspace({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to generate stories");
 
-      const newStories = Array.isArray(data.stories) ? (data.stories as Story[]) : [];
+      const newStories = Array.isArray(data.stories)
+        ? (data.stories as Story[]).map((s) =>
+            bugSourceTask && !s.raw_requirement
+              ? {
+                  ...s,
+                  raw_requirement: `Raised from task: ${bugSourceTask.title} (${bugSourceTask.id})${bugSourceTask.trackingCode ? ` | TaskCode: #${bugSourceTask.trackingCode}` : ""} | Story: ${bugSourceTask.storyTitle} | /project/${projectId}?taskId=${bugSourceTask.id}`,
+                }
+              : s
+          )
+        : [];
       if (newStories.length > 0) {
         setStories((prev) => [...newStories, ...prev]);
         setCollapsedEpicIds((prev) => ({ ...prev, [targetEpic.id]: false }));
@@ -1438,14 +1786,18 @@ export function ProjectWorkspace({
                   <span>Team</span>
                   <span className="ml-1 rounded-full bg-[rgba(249,115,22,0.16)] px-1.5 py-0.5 text-[10px] font-bold text-[#FB923C] tabular-nums">
                     {projectOrg
-                      ? new Set([
-                          ...assignedOrgMemberIds,
-                          ...(orgMembers
-                            .filter((m) =>
-                              projectOwnerId ? m.id === projectOwnerId : m.role === "Owner"
-                            )
-                            .map((m) => m.id)),
-                        ]).size
+                      ? orgMembers.length > 0
+                        ? new Set([
+                            ...assignedOrgMemberIds.filter((id) =>
+                              orgMembers.some((m) => m.id === id)
+                            ),
+                            ...(orgMembers
+                              .filter((m) =>
+                                projectOwnerId ? m.id === projectOwnerId : m.role === "Owner"
+                              )
+                              .map((m) => m.id)),
+                          ]).size
+                        : assignedOrgMemberIds.length
                       : projectTeamMembers.length}
                   </span>
                 </Button>
@@ -2389,10 +2741,58 @@ export function ProjectWorkspace({
         const isUncat = drawerEpicId === "uncategorized";
         const activeEpic = isUncat ? null : epics.find((e) => e.id === drawerEpicId) ?? null;
         if (!isUncat && !activeEpic) return null;
+        const { bugsByStory, taskLinkedBugIds } = (() => {
+          const byStory: Record<string, Story[]> = {};
+          const linkedIds = new Set<string>();
+          const taskStoryMap = new Map<string, string>();
+          for (const t of projectTasks) {
+            const sid = t.story_id || (t as any).storyId;
+            if (t.id && sid) taskStoryMap.set(t.id, String(sid));
+          }
+          const uuidRe =
+            /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+          for (const s of stories) {
+            if (extractStoryType(s) !== "bug") continue;
+            const meta = `${s.raw_requirement || ""}\n${s.description || ""}`;
+            const taskParamMatch = meta.match(/taskId=([0-9a-f-]{36})/i);
+            const raisedMatch = meta.match(
+              /Raised from task:[^(]*\(([0-9a-f-]{36})\)/i
+            );
+            const refTaskId =
+              taskParamMatch?.[1] ||
+              raisedMatch?.[1] ||
+              (meta.toLowerCase().includes("raised from task")
+                ? meta.match(uuidRe)?.[0]
+                : undefined);
+
+            let parentStoryId = refTaskId ? taskStoryMap.get(refTaskId) : undefined;
+            if (!parentStoryId) {
+              const storyTitleMatch = meta.match(/\|\s*Story:\s*"([^"]+)"/i);
+              if (storyTitleMatch?.[1]) {
+                const needle = storyTitleMatch[1].toLowerCase().trim();
+                const found = stories.find(
+                  (cand) =>
+                    cand.id !== s.id &&
+                    cand.epic_id === s.epic_id &&
+                    cand.title.toLowerCase().trim() === needle
+                );
+                parentStoryId = found?.id;
+              }
+            }
+            if (!parentStoryId || parentStoryId === s.id) continue;
+            linkedIds.add(s.id);
+            if (!byStory[parentStoryId]) byStory[parentStoryId] = [];
+            byStory[parentStoryId].push(s);
+          }
+          return { bugsByStory: byStory, taskLinkedBugIds: linkedIds };
+        })();
+
         const drawerStories = sortStories(
-          isUncat
+          (isUncat
             ? uncategorizedStories
             : filteredStories.filter((s) => s.epic_id === drawerEpicId)
+          ).filter((s) => !taskLinkedBugIds.has(s.id))
         );
         const activeDrawerStory = drawerStoryId
           ? stories.find((s) => s.id === drawerStoryId) ?? null
@@ -2552,48 +2952,75 @@ export function ProjectWorkspace({
                     ) : (
                       drawerStories.map((story, idx) => {
                         const storyTasks = tasksByStory[story.id] || [];
+                        const storyBugs = bugsByStory[story.id] || [];
                         const doneCount = completedTaskCountsByStory[story.id] || 0;
                         const isTasksOpen = Boolean(expandedStoryTaskIds[story.id]);
+                        const isBugsOpen = Boolean(expandedStoryBugIds[story.id]);
 
                         return (
-                          <StoryCard
-                            key={story.id || `story-${idx}`}
-                            story={story}
-                            isSelected={editing?.id === story.id}
-                            openFeedbackCount={feedbackCounts[story.id] || 0}
-                            creatorName={projectTeamMembers.find((tm) => tm.id === story.created_by_id)?.name}
-                            tasksCount={taskCountsByStory[story.id]}
-                            completedTasksCount={completedTaskCountsByStory[story.id]}
-                            onCopyMcpPrompt={copyStoryMcpPrompt}
-                            onStatusChange={(s, newStatus) => handleStoryStatusChange(s.id, newStatus)}
-                            assignableMembers={storyAssignableMembers}
-                            onToggleAssignee={handleToggleStoryAssignee}
-                            onDelete={(s) => deleteStory(s.id)}
-                            onClick={() => setDrawerStoryId(story.id)}
-                            bottomSection={
-                              <div>
+                          <div key={story.id || `story-${idx}`}>
+                            <StoryCard
+                              story={story}
+                              isSelected={editing?.id === story.id}
+                              openFeedbackCount={feedbackCounts[story.id] || 0}
+                              creatorName={projectTeamMembers.find((tm) => tm.id === story.created_by_id)?.name}
+                              tasksCount={taskCountsByStory[story.id]}
+                              completedTasksCount={completedTaskCountsByStory[story.id]}
+                              onCopyMcpPrompt={copyStoryMcpPrompt}
+                              onStatusChange={(s, newStatus) => handleStoryStatusChange(s.id, newStatus)}
+                              assignableMembers={storyAssignableMembers}
+                              onToggleAssignee={handleToggleStoryAssignee}
+                              onDelete={(s) => deleteStoryById(s.id)}
+                              onClick={() => setDrawerStoryId(story.id)}
+                              bottomSection={
                                 <div className="flex items-center justify-between gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setExpandedStoryTaskIds((prev) => ({
-                                        ...prev,
-                                        [story.id]: !prev[story.id],
-                                      }))
-                                    }
-                                    className="flex items-center gap-2 text-[11px] font-semibold text-zinc-300 hover:text-white transition cursor-pointer flex-1 text-left py-0.5"
-                                  >
-                                    {isTasksOpen ? (
-                                      <ChevronDown size={13} className="text-[#FB923C] shrink-0" />
-                                    ) : (
-                                      <ChevronUp size={13} className="rotate-90 text-zinc-500 shrink-0" />
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedStoryTaskIds((prev) => ({
+                                          ...prev,
+                                          [story.id]: !prev[story.id],
+                                        }))
+                                      }
+                                      className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-300 hover:text-white transition cursor-pointer py-0.5"
+                                    >
+                                      {isTasksOpen ? (
+                                        <ChevronDown size={13} className="text-[#FB923C] shrink-0" />
+                                      ) : (
+                                        <ChevronUp size={13} className="rotate-90 text-zinc-500 shrink-0" />
+                                      )}
+                                      <CheckSquare size={12} className="text-[#F97316] shrink-0" />
+                                      <span>Tasks</span>
+                                      <span className="rounded-full bg-[#1A1614] border border-[#26211D] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
+                                        {doneCount}/{storyTasks.length}
+                                      </span>
+                                    </button>
+
+                                    {storyBugs.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedStoryBugIds((prev) => ({
+                                            ...prev,
+                                            [story.id]: !prev[story.id],
+                                          }))
+                                        }
+                                        className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-300 hover:text-rose-200 transition cursor-pointer py-0.5"
+                                      >
+                                        {isBugsOpen ? (
+                                          <ChevronDown size={13} className="text-rose-400 shrink-0" />
+                                        ) : (
+                                          <ChevronUp size={13} className="rotate-90 text-rose-400/70 shrink-0" />
+                                        )}
+                                        <Bug size={12} className="text-rose-400 shrink-0" />
+                                        <span>Bugs</span>
+                                        <span className="rounded-full bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-rose-300">
+                                          {storyBugs.length}
+                                        </span>
+                                      </button>
                                     )}
-                                    <CheckSquare size={12} className="text-[#F97316] shrink-0" />
-                                    <span>Tasks</span>
-                                    <span className="rounded-full bg-[#1A1614] border border-[#26211D] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
-                                      {doneCount}/{storyTasks.length}
-                                    </span>
-                                  </button>
+                                  </div>
 
                                   {viewerType !== "client" && (
                                     <button
@@ -2609,73 +3036,501 @@ export function ProjectWorkspace({
                                     </button>
                                   )}
                                 </div>
+                              }
+                            />
 
-                                {isTasksOpen && (
-                                  <div className="mt-2 pt-1.5 border-t border-[#1E1A16] divide-y divide-[#1E1A16]">
-                                    {storyTasks.length === 0 ? (
-                                      <div className="py-2 text-[11px] text-zinc-500">
-                                        No tasks linked to this story yet.
-                                      </div>
-                                    ) : (
-                                      storyTasks.map((task) => {
-                                        const isDone = task.status === "done";
-                                        const isBusy = togglingTaskId === task.id;
-                                        return (
-                                          <div
-                                            key={task.id}
-                                            className="flex items-center justify-between gap-2.5 py-2 hover:bg-[#171411] px-1.5 -mx-1.5 rounded-lg transition"
+                            {isTasksOpen && (
+                              <div className="ml-3 sm:ml-4 mt-1 pl-2.5 border-l-2 border-[#2C2621]">
+                                <div className="rounded-xl border border-[#26211D] bg-[#0D0B09] p-2.5 divide-y divide-[#1E1A16] shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
+                                  {storyTasks.length === 0 ? (
+                                    <div className="px-1.5 py-1.5 text-[11px] text-zinc-500">
+                                      No tasks linked to this story yet.
+                                    </div>
+                                  ) : (
+                                    storyTasks.map((task) => {
+                                      const isDone = task.status === "done";
+                                      const isBusy = togglingTaskId === task.id;
+                                      const primaryAssignee =
+                                        (Array.isArray(task.assignees) && task.assignees[0]) ||
+                                        (task.assignee_id || task.assignee_name
+                                          ? {
+                                              id: task.assignee_id || "",
+                                              name: task.assignee_name || "?",
+                                              username: "",
+                                            }
+                                          : null);
+                                      const hasAssignee = Boolean(
+                                        primaryAssignee &&
+                                          (primaryAssignee.id || primaryAssignee.name)
+                                      );
+                                      return (
+                                        <div
+                                          key={task.id}
+                                          className="flex items-center justify-between gap-2.5 py-2 hover:bg-[#171411] px-2 rounded-lg transition"
+                                        >
+                                          {/* Left end: Mark Done toggle */}
+                                          <button
+                                            type="button"
+                                            disabled={isBusy}
+                                            onClick={() => handleToggleTaskDone(task)}
+                                            aria-label={isDone ? `Reopen ${task.title}` : `Mark ${task.title} as done`}
+                                            title={isDone ? "Mark as to-do" : "Mark as done"}
+                                            className={`shrink-0 grid h-5 w-5 place-items-center rounded-full border transition cursor-pointer disabled:opacity-50 ${
+                                              isDone
+                                                ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-400"
+                                                : "border-zinc-600 text-transparent hover:border-[#F97316]"
+                                            }`}
                                           >
-                                            {/* Left end: Mark Done toggle */}
-                                            <button
-                                              type="button"
-                                              disabled={isBusy}
-                                              onClick={() => handleToggleTaskDone(task)}
-                                              aria-label={isDone ? `Reopen ${task.title}` : `Mark ${task.title} as done`}
-                                              title={isDone ? "Mark as to-do" : "Mark as done"}
-                                              className={`shrink-0 grid h-5 w-5 place-items-center rounded-full border transition cursor-pointer disabled:opacity-50 ${
-                                                isDone
-                                                  ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-400"
-                                                  : "border-zinc-600 text-transparent hover:border-[#F97316]"
+                                            <Check size={11} strokeWidth={3} />
+                                          </button>
+
+                                          {/* Task Title */}
+                                          <button
+                                            type="button"
+                                            onClick={() => setTaskDetailId(task.id)}
+                                            className="min-w-0 flex-1 text-left cursor-pointer"
+                                          >
+                                            <span
+                                              className={`flex items-center gap-1.5 truncate text-xs font-medium ${
+                                                isDone ? "line-through text-zinc-500" : "text-zinc-200"
                                               }`}
                                             >
-                                              <Check size={11} strokeWidth={3} />
-                                            </button>
+                                              {task.tracking_code && (
+                                                <span className="shrink-0 font-mono text-[10px] font-semibold text-zinc-400 bg-[#1A1614] px-1.5 py-0.2 rounded border border-[#2C2621] tabular-nums no-underline">
+                                                  #{task.tracking_code}
+                                                </span>
+                                              )}
+                                              <span className="truncate">{task.title}</span>
+                                            </span>
+                                          </button>
 
-                                            {/* Task Title */}
-                                            <button
-                                              type="button"
-                                              onClick={() => setTaskDetailId(task.id)}
-                                              className="min-w-0 flex-1 text-left cursor-pointer"
-                                            >
-                                              <span
-                                                className={`block truncate text-xs font-medium ${
-                                                  isDone ? "line-through text-zinc-500" : "text-zinc-200"
-                                                }`}
+                                          {/* Right end: Timer, Assign, Raise Bug, Delete, Details */}
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                            {/* Start / Stop Timer */}
+                                            {viewerType !== "client" && (
+                                              activeTimer?.taskId === task.id ? (
+                                                <button
+                                                  type="button"
+                                                  disabled={timerBusy}
+                                                  onClick={() => stopTimer()}
+                                                  aria-label={`Stop timer for ${task.title}`}
+                                                  title="Stop timer"
+                                                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 text-[10px] font-semibold text-rose-200 hover:bg-rose-500/25 hover:border-rose-400/60 transition cursor-pointer disabled:opacity-50 tabular-nums"
+                                                >
+                                                  <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse shrink-0" />
+                                                  <span>{formatDurationHms(elapsedSeconds)}</span>
+                                                  <Square size={9} className="fill-current shrink-0 opacity-85" />
+                                                </button>
+                                              ) : (
+                                                <button
+                                                  type="button"
+                                                  disabled={timerBusy || !hasAssignee}
+                                                  onClick={() => startTimer(task.id)}
+                                                  aria-label={`Start timer for ${task.title}`}
+                                                  title={
+                                                    hasAssignee
+                                                      ? "Start timer"
+                                                      : "Assign a member first to start timer"
+                                                  }
+                                                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#F97316]/35 bg-[#F97316]/10 px-2.5 text-[10px] font-semibold text-[#FDBA74] hover:bg-[#F97316] hover:border-[#F97316] hover:text-[#080706] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#F97316]/10 disabled:hover:border-[#F97316]/35 disabled:hover:text-[#FDBA74]"
+                                                >
+                                                  <Play size={10} className="fill-current shrink-0" />
+                                                  <span className="hidden sm:inline">Start</span>
+                                                </button>
+                                              )
+                                            )}
+
+                                            {/* Assign Popover */}
+                                            <div className="relative" onClick={(e) => e.stopPropagation()}>
+                                              {(() => {
+                                                const isOpen = openTaskAssignId === task.id;
+                                                const getInit = (n?: string | null) => {
+                                                  const clean = (n || "?").trim();
+                                                  const parts = clean.split(/\s+/);
+                                                  return parts.length >= 2
+                                                    ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+                                                    : clean.slice(0, 2).toUpperCase();
+                                                };
+                                                return (
+                                                  <>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() =>
+                                                        setOpenTaskAssignId(isOpen ? null : task.id)
+                                                      }
+                                                      aria-label={`Assign ${task.title}`}
+                                                      title={
+                                                        primaryAssignee?.name
+                                                          ? `Assigned: ${primaryAssignee.name}`
+                                                          : "Assign task"
+                                                      }
+                                                      className={`grid h-7 w-7 place-items-center rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+                                                        primaryAssignee
+                                                          ? "border-[#F97316]/35 bg-[#F97316]/10 text-[#FDBA74] hover:bg-[#F97316]/20"
+                                                          : "border-[#26211D] bg-[#14110E] text-zinc-400 hover:border-[#3A322B] hover:text-zinc-200"
+                                                      }`}
+                                                    >
+                                                      {primaryAssignee ? (
+                                                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316]/25 text-[9px] font-bold text-[#FDBA74]">
+                                                          {getInit(primaryAssignee.name)}
+                                                        </span>
+                                                      ) : (
+                                                        <UserPlus size={13} />
+                                                      )}
+                                                    </button>
+
+                                                    {isOpen && (
+                                                      <>
+                                                        <div
+                                                          className="fixed inset-0 z-30"
+                                                          onClick={() => setOpenTaskAssignId(null)}
+                                                        />
+                                                        <div className="absolute right-0 top-full mt-1.5 z-40 w-56 rounded-xl border border-[#2C2621] bg-[#12100E] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]">
+                                                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                                                            Assign Task
+                                                          </div>
+                                                          {storyAssignableMembers.length === 0 ? (
+                                                            <div className="px-2 py-2.5 text-[11px] text-zinc-500">
+                                                              No team members in this project yet.
+                                                            </div>
+                                                          ) : (
+                                                            <div className="max-h-48 overflow-y-auto space-y-0.5">
+                                                              {storyAssignableMembers.map((member) => {
+                                                                const isAssigned = Boolean(
+                                                                  primaryAssignee &&
+                                                                    (primaryAssignee.id === member.id ||
+                                                                      (member.name &&
+                                                                        primaryAssignee.name?.toLowerCase() ===
+                                                                          member.name.toLowerCase()))
+                                                                );
+                                                                const busyAssign = assigningTaskId === task.id;
+                                                                return (
+                                                                  <button
+                                                                    key={member.id}
+                                                                    type="button"
+                                                                    disabled={busyAssign}
+                                                                    onClick={() =>
+                                                                      handleToggleTaskAssignee(
+                                                                        task,
+                                                                        member,
+                                                                        !isAssigned
+                                                                      )
+                                                                    }
+                                                                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition cursor-pointer disabled:opacity-60 ${
+                                                                      isAssigned
+                                                                        ? "bg-[#F97316]/12 text-zinc-100"
+                                                                        : "text-zinc-300 hover:bg-[#1C1815] hover:text-white"
+                                                                    }`}
+                                                                  >
+                                                                    <div className="flex items-center gap-2 min-w-0">
+                                                                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1E1A16] border border-[#2E2924] text-[9px] font-bold text-zinc-300">
+                                                                        {getInit(member.name)}
+                                                                      </span>
+                                                                      <span className="truncate font-medium">
+                                                                        {member.name}
+                                                                      </span>
+                                                                    </div>
+                                                                    <span
+                                                                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                                                        isAssigned
+                                                                          ? "border-[#F97316] bg-[#F97316] text-white"
+                                                                          : "border-[#3A322B] bg-[#0B0A09]"
+                                                                      }`}
+                                                                    >
+                                                                      {isAssigned && (
+                                                                        <Check size={10} strokeWidth={3} />
+                                                                      )}
+                                                                    </span>
+                                                                  </button>
+                                                                );
+                                                              })}
+                                                            </div>
+                                                          )}
+                                                        </div>
+                                                      </>
+                                                    )}
+                                                  </>
+                                                );
+                                              })()}
+                                            </div>
+
+                                            {/* Raise Bug Button (Bug icon + small plus badge) */}
+                                            {viewerType !== "client" && (
+                                              <button
+                                                type="button"
+                                                disabled={!hasAssignee}
+                                                onClick={() => handleRaiseBugFromTask(task, story)}
+                                                aria-label={`Raise bug for ${task.title}`}
+                                                title={
+                                                  hasAssignee
+                                                    ? "Raise a bug story from this task"
+                                                    : "Assign a member first to raise a bug"
+                                                }
+                                                className="relative grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[#26211D] bg-[#14110E] text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-[#26211D] disabled:hover:bg-[#14110E] disabled:hover:text-zinc-400"
                                               >
-                                                {task.title}
-                                              </span>
-                                            </button>
+                                                <Bug size={13} />
+                                                <Plus
+                                                  size={8}
+                                                  strokeWidth={3.5}
+                                                  className="absolute top-0.5 right-0.5 text-rose-400"
+                                                />
+                                              </button>
+                                            )}
 
-                                            {/* Right end: Open Task Detail Side Popup */}
+                                            {/* Delete Task Button (inline popover) */}
+                                            {viewerType !== "client" && (
+                                              <DeleteConfirmPopover
+                                                label="Delete task?"
+                                                title="Delete task"
+                                                ariaLabel={`Delete ${task.title}`}
+                                                disabled={deletingTaskId === task.id}
+                                                onConfirm={() => handleDeleteTask(task)}
+                                              />
+                                            )}
+
+                                            {/* Open Task Detail Side Popup */}
                                             <button
                                               type="button"
                                               onClick={() => setTaskDetailId(task.id)}
                                               aria-label={`Open details for ${task.title}`}
                                               title="Open task details"
-                                              className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[#26211D] bg-[#0E0C0A] px-2 py-1 text-[10px] font-semibold text-zinc-300 hover:border-[#F97316]/50 hover:text-[#FB923C] transition cursor-pointer"
+                                              className="shrink-0 inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#14110E] px-2.5 text-[10px] font-semibold text-zinc-300 hover:border-[#F97316]/50 hover:text-[#FB923C] transition cursor-pointer"
                                             >
                                               <ExternalLink size={11} />
                                               <span className="hidden sm:inline">Details</span>
                                             </button>
                                           </div>
-                                        );
-                                      })
-                                    )}
-                                  </div>
-                                )}
+                                        </div>
+                                      );
+                                    })
+                                  )}
+                                </div>
                               </div>
-                            }
-                          />
+                            )}
+
+                            {isBugsOpen && storyBugs.length > 0 && (
+                              <div className="ml-3 sm:ml-4 mt-1 pl-2.5 border-l-2 border-rose-500/35">
+                                <div className="rounded-xl border border-rose-500/20 bg-[#110C0C] p-2.5 divide-y divide-[#241A1A] shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
+                                  {storyBugs.map((bug) => {
+                                    const isBugDone =
+                                      (bug.status || "").toLowerCase() === "done" ||
+                                      (bug.status || "").toLowerCase() === "completed";
+                                    return (
+                                    <div
+                                      key={bug.id}
+                                      className="flex items-center justify-between gap-2.5 py-2 hover:bg-[#191212] px-2 rounded-lg transition"
+                                    >
+                                      {/* Left end: Quick Mark Done toggle */}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleStoryStatusChange(bug.id, isBugDone ? "new" : "done")
+                                        }
+                                        aria-label={
+                                          isBugDone
+                                            ? `Reopen ${bug.title}`
+                                            : `Mark ${bug.title} as done`
+                                        }
+                                        title={isBugDone ? "Reopen bug" : "Mark bug as done"}
+                                        className={`shrink-0 grid h-5 w-5 place-items-center rounded-full border transition cursor-pointer ${
+                                          isBugDone
+                                            ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-400"
+                                            : "border-rose-500/45 text-transparent hover:border-emerald-400"
+                                        }`}
+                                      >
+                                        <Check size={11} strokeWidth={3} />
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => setDrawerStoryId(bug.id)}
+                                        className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                                      >
+                                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-400">
+                                          <Bug size={11} />
+                                        </span>
+                                        <span className="flex items-center gap-1.5 truncate text-xs font-medium">
+                                          {bug.tracking_code && (
+                                            <span className="shrink-0 font-mono text-[10px] font-semibold text-rose-300/90 bg-rose-500/10 px-1.5 py-0.2 rounded border border-rose-500/25 tabular-nums">
+                                              #{bug.tracking_code}
+                                            </span>
+                                          )}
+                                          <span
+                                            className={`truncate ${
+                                              isBugDone ? "line-through text-zinc-500" : "text-zinc-200"
+                                            }`}
+                                          >
+                                            {bug.title}
+                                          </span>
+                                        </span>
+                                      </button>
+
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        {/* Assign Bug Popover */}
+                                        {viewerType !== "client" && (
+                                          <div className="relative" onClick={(e) => e.stopPropagation()}>
+                                            {(() => {
+                                              const bugAssignee = bug.reviewers?.[0] || null;
+                                              const bugKey = `bug:${bug.id}`;
+                                              const isOpen = openTaskAssignId === bugKey;
+                                              const getInit = (n?: string | null) => {
+                                                const clean = (n || "?").trim();
+                                                const parts = clean.split(/\s+/);
+                                                return parts.length >= 2
+                                                  ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+                                                  : clean.slice(0, 2).toUpperCase();
+                                              };
+                                              return (
+                                                <>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => setOpenTaskAssignId(isOpen ? null : bugKey)}
+                                                    aria-label={`Assign ${bug.title}`}
+                                                    title={
+                                                      bugAssignee?.name
+                                                        ? `Assigned: ${bugAssignee.name}`
+                                                        : "Assign bug"
+                                                    }
+                                                    className={`grid h-7 w-7 place-items-center rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+                                                      bugAssignee
+                                                        ? "border-[#F97316]/35 bg-[#F97316]/10 text-[#FDBA74] hover:bg-[#F97316]/20"
+                                                        : "border-[#26211D] bg-[#14110E] text-zinc-400 hover:border-[#3A322B] hover:text-zinc-200"
+                                                    }`}
+                                                  >
+                                                    {bugAssignee ? (
+                                                      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316]/25 text-[9px] font-bold text-[#FDBA74]">
+                                                        {getInit(bugAssignee.name || bugAssignee.username)}
+                                                      </span>
+                                                    ) : (
+                                                      <UserPlus size={13} />
+                                                    )}
+                                                  </button>
+
+                                                  {isOpen && (
+                                                    <>
+                                                      <div
+                                                        className="fixed inset-0 z-30"
+                                                        onClick={() => setOpenTaskAssignId(null)}
+                                                      />
+                                                      <div className="absolute right-0 top-full mt-1.5 z-40 w-56 rounded-xl border border-[#2C2621] bg-[#12100E] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]">
+                                                        <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                                                          Assign Bug
+                                                        </div>
+                                                        {storyAssignableMembers.length === 0 ? (
+                                                          <div className="px-2 py-2.5 text-[11px] text-zinc-500">
+                                                            No team members in this project yet.
+                                                          </div>
+                                                        ) : (
+                                                          <div className="max-h-48 overflow-y-auto space-y-0.5">
+                                                            {storyAssignableMembers.map((member) => {
+                                                              const isAssigned = Boolean(
+                                                                bugAssignee &&
+                                                                  (bugAssignee.team_user_id === member.id ||
+                                                                    bugAssignee.id === member.id ||
+                                                                    (member.username &&
+                                                                      bugAssignee.username?.toLowerCase() ===
+                                                                        member.username.toLowerCase()) ||
+                                                                    (member.name &&
+                                                                      bugAssignee.name?.toLowerCase() ===
+                                                                        member.name.toLowerCase()))
+                                                              );
+                                                              return (
+                                                                <button
+                                                                  key={member.id}
+                                                                  type="button"
+                                                                  onClick={async () => {
+                                                                    await handleToggleStoryAssignee(
+                                                                      bug,
+                                                                      member.id,
+                                                                      !isAssigned
+                                                                    );
+                                                                    setOpenTaskAssignId(null);
+                                                                  }}
+                                                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition cursor-pointer ${
+                                                                    isAssigned
+                                                                      ? "bg-[#F97316]/12 text-zinc-100"
+                                                                      : "text-zinc-300 hover:bg-[#1C1815] hover:text-white"
+                                                                  }`}
+                                                                >
+                                                                  <div className="flex items-center gap-2 min-w-0">
+                                                                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1E1A16] border border-[#2E2924] text-[9px] font-bold text-zinc-300">
+                                                                      {getInit(member.name)}
+                                                                    </span>
+                                                                    <span className="truncate font-medium">
+                                                                      {member.name}
+                                                                    </span>
+                                                                  </div>
+                                                                  <span
+                                                                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                                                      isAssigned
+                                                                        ? "border-[#F97316] bg-[#F97316] text-white"
+                                                                        : "border-[#3A322B] bg-[#0B0A09]"
+                                                                    }`}
+                                                                  >
+                                                                    {isAssigned && (
+                                                                      <Check size={10} strokeWidth={3} />
+                                                                    )}
+                                                                  </span>
+                                                                </button>
+                                                              );
+                                                            })}
+                                                          </div>
+                                                        )}
+                                                      </div>
+                                                    </>
+                                                  )}
+                                                </>
+                                              );
+                                            })()}
+                                          </div>
+                                        )}
+
+                                        <select
+                                          value={
+                                            STORY_QUICK_STATUSES.some((st) => st.value === bug.status)
+                                              ? bug.status
+                                              : normalizeStoryStatus(bug.status)
+                                          }
+                                          onChange={(e) =>
+                                            handleStoryStatusChange(bug.id, e.target.value as StoryStatus)
+                                          }
+                                          aria-label={`Change status for ${bug.title}`}
+                                          className="h-7 rounded-lg border border-[#26211D] bg-[#14110E] px-2 text-[10px] font-semibold text-zinc-200 outline-none focus:border-rose-400 cursor-pointer"
+                                        >
+                                          {STORY_QUICK_STATUSES.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>
+                                              {opt.label}
+                                            </option>
+                                          ))}
+                                        </select>
+
+                                        {viewerType !== "client" && (
+                                          <DeleteConfirmPopover
+                                            label="Delete bug?"
+                                            title="Delete bug"
+                                            ariaLabel={`Delete ${bug.title}`}
+                                            onConfirm={() => deleteStoryById(bug.id)}
+                                          />
+                                        )}
+
+                                        <button
+                                          type="button"
+                                          onClick={() => setDrawerStoryId(bug.id)}
+                                          aria-label={`Open details for ${bug.title}`}
+                                          title="Open bug details"
+                                          className="shrink-0 inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#14110E] px-2.5 text-[10px] font-semibold text-zinc-300 hover:border-rose-400/50 hover:text-rose-300 transition cursor-pointer"
+                                        >
+                                          <ExternalLink size={11} />
+                                          <span className="hidden sm:inline">Details</span>
+                                        </button>
+                                      </div>
+                                    </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         );
                       })
                     )}
@@ -2722,7 +3577,7 @@ export function ProjectWorkspace({
             e.preventDefault();
             saveEpic();
           }}
-          className="space-y-4"
+          className="space-y-3"
         >
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -2815,6 +3670,7 @@ export function ProjectWorkspace({
         isOpen={addStoryModalOpen}
         onClose={() => {
           if (!generatingAiStories && !creatingManualStory) {
+            setBugSourceTask(null);
             setAddStoryModalOpen(false);
           }
         }}
@@ -2854,7 +3710,10 @@ export function ProjectWorkspace({
                 variant="outline"
                 size="md"
                 type="button"
-                onClick={() => setAddStoryModalOpen(false)}
+                onClick={() => {
+                  setBugSourceTask(null);
+                  setAddStoryModalOpen(false);
+                }}
               >
                 Cancel
               </Button>
@@ -2863,7 +3722,10 @@ export function ProjectWorkspace({
                 size="md"
                 type="button"
                 isLoading={creatingManualStory}
-                disabled={!addStoryForm.title.trim()}
+                disabled={
+                  !addStoryForm.title.trim() ||
+                  (addStoryForm.story_type === "bug" && !bugActual.trim())
+                }
                 onClick={() => handleCreateManualStory(true)}
               >
                 Save & Add Another
@@ -2874,71 +3736,107 @@ export function ProjectWorkspace({
                 type="submit"
                 form="add-story-modal-form"
                 isLoading={creatingManualStory}
-                disabled={!addStoryForm.title.trim()}
+                disabled={
+                  !addStoryForm.title.trim() ||
+                  (addStoryForm.story_type === "bug" && !bugActual.trim())
+                }
               >
-                Add Story
+                {addStoryForm.story_type === "bug" ? "Add Bug" : "Add Story"}
               </Button>
             </>
           )
         }
       >
-        <div className="space-y-4">
-          {/* Mode Switcher */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#26211D] bg-[#080706] p-1">
+        <div className="space-y-3.5">
+          {/* Mode Switcher — sleek underline tabs */}
+          <div className="flex items-center gap-5 border-b border-[#26211D]">
             <button
               type="button"
               onClick={() => setAddStoryMode("manual")}
               disabled={generatingAiStories || creatingManualStory}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 border-b-2 -mb-px pb-2.5 text-xs font-semibold transition cursor-pointer ${
                 addStoryMode === "manual"
-                  ? "bg-[#1A1614] text-zinc-100 border border-[#26211D]"
-                  : "text-zinc-400 hover:text-zinc-200 border border-transparent"
+                  ? "border-[#F97316] text-white"
+                  : "border-transparent text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <Plus size={13} />
+              <Plus size={13} className={addStoryMode === "manual" ? "text-[#FB923C]" : ""} />
               <span>Manual</span>
             </button>
             <button
               type="button"
               onClick={() => setAddStoryMode("ai")}
               disabled={generatingAiStories || creatingManualStory}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 border-b-2 -mb-px pb-2.5 text-xs font-semibold transition cursor-pointer ${
                 addStoryMode === "ai"
-                  ? "bg-[rgba(249,115,22,0.14)] text-[#FB923C] border border-[rgba(249,115,22,0.3)]"
-                  : "text-zinc-400 hover:text-zinc-200 border border-transparent"
+                  ? "border-[#F97316] text-white"
+                  : "border-transparent text-zinc-400 hover:text-zinc-200"
               }`}
             >
-              <Sparkles size={13} />
+              <Sparkles size={13} className={addStoryMode === "ai" ? "text-[#FB923C]" : ""} />
               <span>AI Generate</span>
             </button>
           </div>
 
           {addStoryMode === "ai" ? (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                  Module
-                </label>
-                <SearchableSelect
-                  value={addStoryForm.epic_id}
-                  onChange={(val) =>
-                    setAddStoryForm((prev) => ({ ...prev, epic_id: val }))
-                  }
-                  placeholder="Select a module..."
-                  searchPlaceholder="Search modules..."
-                  ariaLabel="Select module"
-                  size="md"
-                  fullWidth
-                  options={epics.map((ep) => ({
-                    value: ep.id,
-                    label: ep.name,
-                  }))}
-                />
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                    Module
+                  </label>
+                  <SearchableSelect
+                    value={addStoryForm.epic_id}
+                    onChange={(val) =>
+                      setAddStoryForm((prev) => ({ ...prev, epic_id: val }))
+                    }
+                    placeholder="Select a module..."
+                    searchPlaceholder="Search modules..."
+                    ariaLabel="Select module"
+                    size="md"
+                    fullWidth
+                    options={epics.map((ep) => ({
+                      value: ep.id,
+                      label: ep.name,
+                    }))}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                    Type
+                  </label>
+                  <div className="inline-flex h-10 items-center gap-1.5">
+                    {(["feature", "bug", "test"] as StoryType[]).map((t) => {
+                      const active = addStoryForm.story_type === t;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() =>
+                            setAddStoryForm((prev) => ({ ...prev, story_type: t }))
+                          }
+                          className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+                            active
+                              ? STORY_TYPE_CONFIG[t].badgeClass
+                              : "border-[#26211D] bg-[#12100E] text-slate-300 hover:text-white"
+                          }`}
+                        >
+                          {STORY_TYPE_CONFIG[t].label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-                  Requirement
+                  {addStoryForm.story_type === "bug"
+                    ? "Describe the Bug"
+                    : addStoryForm.story_type === "test"
+                    ? "Describe the Test Scope"
+                    : "Requirement"}
                 </label>
                 <Textarea
                   rows={4}
@@ -2946,7 +3844,13 @@ export function ProjectWorkspace({
                   maxLength={5000}
                   value={aiRequirement}
                   onChange={(e) => setAiRequirement(e.target.value)}
-                  placeholder="e.g. Users should be able to manage their profile, update email and password, and upload an avatar."
+                  placeholder={
+                    addStoryForm.story_type === "bug"
+                      ? "e.g. When clicking Save on the profile page with an empty name, the page crashes instead of showing a validation error."
+                      : addStoryForm.story_type === "test"
+                      ? "e.g. Verify login with valid credentials, wrong password, expired token, and locked account."
+                      : "e.g. Users should be able to manage their profile, update email and password, and upload an avatar."
+                  }
                   className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-y leading-relaxed"
                 />
                 <p className="mt-1.5 text-xs text-zinc-400">
@@ -2967,8 +3871,31 @@ export function ProjectWorkspace({
             e.preventDefault();
             handleCreateManualStory(false);
           }}
-          className="space-y-4"
+          className="space-y-3"
         >
+          {bugSourceTask && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+              <div className="flex items-center gap-2 min-w-0">
+                <Bug size={13} className="text-rose-400 shrink-0" />
+                <span className="truncate">
+                  Task ref:{" "}
+                  <strong className="font-mono text-white">
+                    {bugSourceTask.trackingCode ? `#${bugSourceTask.trackingCode}` : bugSourceTask.title}
+                  </strong>
+                  {bugSourceTask.storyCode && (
+                    <span className="text-rose-300/80 font-mono"> · Story #{bugSourceTask.storyCode}</span>
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBugSourceTask(null)}
+                className="text-[11px] font-semibold text-rose-300 hover:text-white shrink-0 cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
@@ -3013,36 +3940,81 @@ export function ProjectWorkspace({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-              Type
-            </label>
-            <div className="inline-flex flex-wrap gap-1.5">
-              {(["feature", "bug", "test"] as StoryType[]).map((t) => {
-                const active = addStoryForm.story_type === t;
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() =>
-                      setAddStoryForm((prev) => ({ ...prev, story_type: t }))
-                    }
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
-                      active
-                        ? STORY_TYPE_CONFIG[t].badgeClass
-                        : "border-[#26211D] bg-[#12100E] text-slate-300 hover:text-white"
-                    }`}
-                  >
-                    {STORY_TYPE_CONFIG[t].label}
-                  </button>
-                );
-              })}
+          <div className={`grid grid-cols-1 ${addStoryForm.story_type === "bug" ? "sm:grid-cols-2" : ""} gap-3`}>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                Type
+              </label>
+              <div className="inline-flex flex-wrap gap-1.5">
+                {(["feature", "bug", "test"] as StoryType[]).map((t) => {
+                  const active = addStoryForm.story_type === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() =>
+                        setAddStoryForm((prev) => ({ ...prev, story_type: t }))
+                      }
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+                        active
+                          ? STORY_TYPE_CONFIG[t].badgeClass
+                          : "border-[#26211D] bg-[#12100E] text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      {STORY_TYPE_CONFIG[t].label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            {addStoryForm.story_type === "bug" && (
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  Severity
+                </label>
+                <div className="inline-flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      {
+                        value: "low",
+                        label: "Low",
+                        activeClass: "border-zinc-400/40 bg-zinc-500/15 text-zinc-200",
+                      },
+                      {
+                        value: "medium",
+                        label: "Medium",
+                        activeClass: "border-amber-400/40 bg-amber-500/15 text-amber-300",
+                      },
+                      {
+                        value: "high",
+                        label: "High",
+                        activeClass: "border-rose-400/45 bg-rose-500/15 text-rose-300",
+                      },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setBugSeverity(opt.value)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition cursor-pointer ${
+                        bugSeverity === opt.value
+                          ? opt.activeClass
+                          : "border-[#26211D] bg-[#12100E] text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-              Story Title <span className="text-[#E11D48]">*</span>
+              {addStoryForm.story_type === "bug" ? "Bug Title" : "Story Title"}{" "}
+              <span className="text-[#E11D48]">*</span>
             </label>
             <input
               type="text"
@@ -3061,38 +4033,85 @@ export function ProjectWorkspace({
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-              Description
-            </label>
-            <Textarea
-              rows={3}
-              value={addStoryForm.description}
-              onChange={(e) =>
-                setAddStoryForm((prev) => ({ ...prev, description: e.target.value }))
-              }
-              placeholder="Describe the behavior or bug details..."
-              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
-            />
-          </div>
+          {addStoryForm.story_type === "bug" ? (
+            <>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  Steps to Reproduce <span className="font-normal normal-case text-zinc-500">(optional)</span>
+                </label>
+                <Textarea
+                  rows={2}
+                  value={bugSteps}
+                  onChange={(e) => setBugSteps(e.target.value)}
+                  placeholder="1. Open page, 2. Click button, 3. Error occurs..."
+                  className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
-              Acceptance Criteria (one per line, optional)
-            </label>
-            <Textarea
-              rows={2}
-              value={addStoryForm.acceptance_criteria_text}
-              onChange={(e) =>
-                setAddStoryForm((prev) => ({
-                  ...prev,
-                  acceptance_criteria_text: e.target.value,
-                }))
-              }
-              placeholder="User receives confirmation email&#10;Invalid token shows clear error"
-              className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
-            />
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                    Expected Behavior <span className="font-normal normal-case text-zinc-500">(optional)</span>
+                  </label>
+                  <Textarea
+                    rows={2}
+                    value={bugExpected}
+                    onChange={(e) => setBugExpected(e.target.value)}
+                    placeholder="What should happen?"
+                    className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                    Actual Behavior <span className="text-[#E11D48]">*</span>
+                  </label>
+                  <Textarea
+                    rows={2}
+                    required
+                    value={bugActual}
+                    onChange={(e) => setBugActual(e.target.value)}
+                    placeholder="What actually happens?"
+                    className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  Description <span className="font-normal normal-case text-zinc-500">(optional)</span>
+                </label>
+                <Textarea
+                  rows={3}
+                  value={addStoryForm.description}
+                  onChange={(e) =>
+                    setAddStoryForm((prev) => ({ ...prev, description: e.target.value }))
+                  }
+                  placeholder="Describe the behavior or details..."
+                  className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  Acceptance Criteria (one per line, optional)
+                </label>
+                <Textarea
+                  rows={2}
+                  value={addStoryForm.acceptance_criteria_text}
+                  onChange={(e) =>
+                    setAddStoryForm((prev) => ({
+                      ...prev,
+                      acceptance_criteria_text: e.target.value,
+                    }))
+                  }
+                  placeholder="User receives confirmation email&#10;Invalid token shows clear error"
+                  className="w-full rounded-xl border border-[#E2E8F0] p-3 text-sm text-[#0F172A] outline-none transition focus:border-[#F97316] resize-none"
+                />
+              </div>
+            </>
+          )}
         </form>
           )}
         </div>
@@ -3183,17 +4202,34 @@ export function ProjectWorkspace({
         />
       )}
 
-      {/* Delete Story Confirmation Dialog */}
+      {/* Delete Story / Bug Confirmation Dialog */}
       <ConfirmDialog
         isOpen={Boolean(deletingStoryId)}
         onClose={() => setDeletingStoryId(null)}
         onConfirm={confirmDeleteStory}
-        title="Delete story"
-        description="Are you sure you want to delete this story? This action cannot be undone."
-        confirmLabel="Delete story"
+        title={
+          deletingStoryId &&
+          extractStoryType(stories.find((s) => s.id === deletingStoryId) || {}) === "bug"
+            ? "Delete bug"
+            : "Delete story"
+        }
+        description={
+          deletingStoryId &&
+          extractStoryType(stories.find((s) => s.id === deletingStoryId) || {}) === "bug"
+            ? "Are you sure you want to delete this bug? This action cannot be undone."
+            : "Are you sure you want to delete this story? This action cannot be undone."
+        }
+        confirmLabel={
+          deletingStoryId &&
+          extractStoryType(stories.find((s) => s.id === deletingStoryId) || {}) === "bug"
+            ? "Delete bug"
+            : "Delete story"
+        }
         variant="danger"
         isLoading={loading}
       />
+
+      {/* Delete Story / Bug Confirmation Dialog (used by header/inline actions) */}
 
       <ConfirmDialog
         isOpen={Boolean(deletingEpicItem)}
@@ -3247,13 +4283,20 @@ export function ProjectWorkspace({
       {storyTaskModalOpen && (
         <TaskModal
           isOpen={storyTaskModalOpen}
+          task={editingTask}
           onClose={() => {
             setStoryTaskModalOpen(false);
             setStoryForTask(null);
+            setEditingTask(null);
           }}
-          onSaved={(newTask) => {
-            setProjectTasks((prev) => [newTask, ...prev]);
-            toast.success("Task created and linked to story!");
+          onSaved={(savedTask) => {
+            if (editingTask) {
+              setProjectTasks((prev) =>
+                prev.map((t) => (t.id === savedTask.id ? { ...t, ...savedTask } : t))
+              );
+            } else {
+              setProjectTasks((prev) => [savedTask, ...prev]);
+            }
           }}
           onBatchSaved={(newTasks) => {
             setProjectTasks((prev) => [...newTasks, ...prev]);
@@ -3261,15 +4304,29 @@ export function ProjectWorkspace({
           }}
           defaultProjectId={projectId}
           defaultStoryId={storyForTask?.id}
-          defaultAssignees={
-            storyForTask?.reviewers && storyForTask.reviewers.length > 0
-              ? storyForTask.reviewers.map((r) => ({
-                  id: r.id,
-                  name: r.name,
-                  type: "team_user" as const,
-                }))
-              : undefined
-          }
+          defaultAssignees={(() => {
+            if (!storyForTask?.reviewers?.length || !viewerId) return undefined;
+            const viewerProfile = storyAssignableMembers.find((m) => m.id === viewerId);
+            const matchedReviewer = storyForTask.reviewers.find((r) => {
+              if (r.team_user_id === viewerId || r.id === viewerId) return true;
+              if (!viewerProfile) return false;
+              const vUser = viewerProfile.username?.toLowerCase().trim();
+              const vName = viewerProfile.name?.toLowerCase().trim();
+              return Boolean(
+                (vUser && r.username && r.username.toLowerCase().trim() === vUser) ||
+                  (vName && r.name && r.name.toLowerCase().trim() === vName)
+              );
+            });
+            if (!matchedReviewer) return undefined;
+            return [
+              {
+                id: viewerProfile?.id || matchedReviewer.id,
+                name: viewerProfile?.name || matchedReviewer.name,
+                type: "freelancer" as const,
+                email: viewerProfile?.email || null,
+              },
+            ];
+          })()}
           projects={[{ id: projectId, name: projectName }]}
         />
       )}
@@ -3290,9 +4347,12 @@ export function ProjectWorkspace({
         }}
         onEditRequest={(t) => {
           setTaskDetailId(null);
+          setEditingTask(t);
           if (t.story_id) {
             const matchedStory = stories.find((s) => s.id === t.story_id) ?? null;
             setStoryForTask(matchedStory);
+          } else {
+            setStoryForTask(null);
           }
           setStoryTaskModalOpen(true);
         }}

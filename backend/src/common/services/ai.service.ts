@@ -49,6 +49,7 @@ export class AiService {
       '- "bug": fixing a defect, error, crash, broken validation, regression, or wrong behavior',
       '- "test": test cases, QA verification, automated tests, or validation checks',
       '- "feature": building new functionality',
+      'For any "bug" story, format description clearly with: Severity (Low/Medium/High), Steps to Reproduce, Expected, and Actual behavior.',
       'Return ONLY valid JSON array of objects with keys: title (string), description (string), acceptanceCriteria (string[]), priority ("low" | "medium" | "high"), storyType ("feature" | "bug" | "test").',
       '',
       `Requirement:\n${requirement}`,

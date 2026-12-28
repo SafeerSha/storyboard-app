@@ -668,6 +668,20 @@ export function StoryEditor({
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
               {assignedEpic ? `${assignedEpic.name}` : "REQUIREMENTS"}
             </span>
+            {(story as Story).tracking_code && (
+              <button
+                type="button"
+                onClick={() => {
+                  const code = `#${(story as Story).tracking_code}`;
+                  navigator.clipboard?.writeText(code);
+                  toast.success(`Copied ${code}`);
+                }}
+                title="Click to copy tracking ID"
+                className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-zinc-300 bg-[#1A1614] px-1.5 py-0.5 rounded border border-[#2C2621] hover:border-[#F97316]/50 hover:text-[#FDBA74] transition tabular-nums cursor-pointer"
+              >
+                #{(story as Story).tracking_code}
+              </button>
+            )}
             {openFeedbackCount > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[rgba(217,119,6,0.08)] px-2 py-0.5 text-[11px] font-semibold text-[#D97706] border border-[rgba(217,119,6,0.16)]">
                 <MessageSquare size={11} />
@@ -1300,7 +1314,7 @@ export function StoryEditor({
           </div>
         </div>
       ) : (
-        <div className="space-y-5 sm:space-y-6 mt-5">
+        <div className="space-y-4 mt-4">
           {/* Read-Only Warning Banner */}
           {isReadOnly && (
             <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
@@ -1312,9 +1326,66 @@ export function StoryEditor({
             </div>
           )}
 
-          {/* Story Type & Status Control */}
-          {renderTypeSelector()}
-          {renderStatusSelector()}
+          {/* Task Reference chip (when bug was raised from a task) */}
+          {(() => {
+            const meta = `${story.raw_requirement || ""}\n${story.description || ""}`;
+            const taskIdMatch = meta.match(/taskId=([0-9a-f-]{36})/i);
+            const quotedMatch = meta.match(
+              /raised from Task:\s*"([^"]+)"\s*\(([0-9a-f-]{36})\)/i
+            );
+            const plainMatch = meta.match(
+              /Raised from task:\s*([^(|\n]+?)\s*\(([0-9a-f-]{36})\)/i
+            );
+            const codeMatch = meta.match(/TaskCode:\s*#?(\d{6})/i);
+            const refTaskCode = codeMatch?.[1] || "";
+            const refTaskId =
+              quotedMatch?.[2] || plainMatch?.[2] || taskIdMatch?.[1] || "";
+            const refTaskTitle = (
+              quotedMatch?.[1] ||
+              plainMatch?.[1] ||
+              ""
+            ).trim();
+            if (!refTaskId && !refTaskTitle && !refTaskCode) return null;
+            const href =
+              projectId && refTaskId
+                ? `/project/${projectId}?taskId=${encodeURIComponent(refTaskId)}`
+                : null;
+            const inner = (
+              <>
+                <CheckSquare size={10} className="text-rose-400 shrink-0" />
+                <span className={refTaskCode ? "font-mono tabular-nums" : "truncate"}>
+                  {refTaskCode ? `#${refTaskCode}` : refTaskTitle || "Linked task"}
+                </span>
+                {href && <ExternalLink size={10} className="text-rose-300/80 shrink-0" />}
+              </>
+            );
+            return (
+              <div className="flex justify-end -mt-1">
+                {href ? (
+                  <Link
+                    href={href}
+                    className="inline-flex max-w-[220px] items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-medium text-rose-200 hover:bg-rose-500/18 hover:border-rose-400/50 transition"
+                    title={refTaskTitle ? `Task: ${refTaskTitle}` : "Open referenced task"}
+                  >
+                    {inner}
+                  </Link>
+                ) : (
+                  <div
+                    className="inline-flex max-w-[220px] items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-medium text-rose-200"
+                    title={refTaskTitle ? `Task: ${refTaskTitle}` : undefined}
+                  >
+                    {inner}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Story Type & Status Control (compact single row) */}
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            {renderTypeSelector()}
+            {renderStatusSelector()}
+          </div>
 
           {/* Module Assignment */}
           <div>

@@ -4,6 +4,8 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { Bell, Check, ExternalLink } from "lucide-react";
 import { InAppNotification } from "@/lib/types/remuneration";
+import { getRealtimeSocket } from "@/lib/realtime";
+import { toast } from "@/lib/toast";
 
 export function NotificationCenter() {
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
@@ -29,11 +31,32 @@ export function NotificationCenter() {
 
   useEffect(() => {
     fetchNotifications();
+
+    const socket = getRealtimeSocket();
+    const handleNewNotification = (payload: {
+      notification?: InAppNotification;
+      unreadCount?: number;
+    }) => {
+      const incoming = payload?.notification;
+      if (!incoming?.id) return;
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === incoming.id)) return prev;
+        return [incoming, ...prev].slice(0, 50);
+      });
+      if (typeof payload.unreadCount === "number") {
+        setUnreadCount(payload.unreadCount);
+      } else {
+        setUnreadCount((c) => c + 1);
+      }
+      toast.info(incoming.title || "New notification", incoming.message || undefined);
+    };
+    socket.on("notification:new", handleNewNotification);
+
     const interval = setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible" && !socket.connected) {
         fetchNotifications();
       }
-    }, 45_000);
+    }, 60_000);
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         fetchNotifications();
@@ -41,6 +64,7 @@ export function NotificationCenter() {
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
+      socket.off("notification:new", handleNewNotification);
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
     };

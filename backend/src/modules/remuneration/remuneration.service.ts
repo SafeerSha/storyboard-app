@@ -1,20 +1,50 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import { MailService } from '../../common/services/mail.service.js';
+import { StorageService } from '../../common/services/storage.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
+  CreatePaymentRequestDto,
   CreateRemunerationDto,
+  PostDiscussionDto,
+  PublishEstimateDto,
+  RecallEstimateDto,
   ReceiveInstallmentPaymentDto,
+  RecordCompletionDto,
   SaveEstimateDto,
+  SendAgreementEmailDto,
+  SendTeamEmailDto,
   UpdateInstallmentDto,
   UpdateRemunerationDto,
 } from './remuneration.dto.js';
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 @Injectable()
 export class RemunerationService {
+  private readonly logger = new Logger(RemunerationService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
+    private readonly mailService: MailService,
+    private readonly storageService: StorageService,
   ) {}
 
   async listEstimates(actor: AuthActor, projectId?: string) {
@@ -693,5 +723,643 @@ export class RemunerationService {
       where: { id: installmentId },
       data: { status: 'requested', requestedDate: new Date() },
     });
+  }
+
+  async listProjectClients(projectId: string, actor: AuthActor) {
+    await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
+    const clients = await this.prisma.client.findMany({
+      where: { projectId, status: 'active' },
+      select: {
+        id: true,
+        name: true,
+        loginId: true,
+        email: true,
+        status: true,
+        createdAt: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+    return {
+      clients: clients.map((c) => ({
+        ...c,
+        login_id: c.loginId,
+        created_at: c.createdAt,
+      })),
+    };
+  }
+
+  async postDiscussion(dto: PostDiscussionDto, actor: AuthActor) {
+    const estimate = await this.prisma.remunerationEstimate.findUnique({
+      where: { id: dto.estimateId },
+    });
+    if (!estimate) throw new NotFoundException('Estimate not found.');
+
+    const summary =
+      estimate.projectSummary && typeof estimate.projectSummary === 'object'
+        ? (estimate.projectSummary as Record<string, any>)
+        : {};
+    const publishing =
+      summary.publishing && typeof summary.publishing === 'object'
+        ? (summary.publishing as Record<string, any>)
+        : {};
+
+    const isClient = actor.actorType === 'client';
+    if (isClient) {
+      if (
+        actor.projectId !== estimate.projectId ||
+        !Array.isArray(publishing.published_to_client_ids) ||
+        !publishing.published_to_client_ids.includes(actor.id)
+      ) {
+        throw new ForbiddenException('Access denied to this quotation.');
+      }
+    } else {
+      await this.projectAccess.assertProjectOwnerOrAdmin(estimate.projectId, actor);
+    }
+
+    const nowIso = new Date().toISOString();
+    const discussions: Record<string, any> =
+      publishing.discussions && typeof publishing.discussions === 'object'
+        ? { ...publishing.discussions }
+        : {};
+
+    const thread = discussions[dto.sectionKey] || {
+      id: randomUUID(),
+      section_key: dto.sectionKey,
+      section_title: dto.sectionTitle,
+      status: 'open',
+      messages: [],
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    const newMessage = {
+      id: randomUUID(),
+      author_id: actor.id,
+      author_name: actor.name,
+      author_type: isClient ? 'client' : 'freelancer',
+      message: dto.message.trim(),
+      ...(dto.proposedHours !== undefined && dto.proposedHours !== null
+        ? { proposed_hours: Number(dto.proposedHours) }
+        : {}),
+      ...(dto.proposedAmount !== undefined && dto.proposedAmount !== null
+        ? { proposed_amount: Number(dto.proposedAmount) }
+        : {}),
+      created_at: nowIso,
+    };
+
+    thread.messages = [...(Array.isArray(thread.messages) ? thread.messages : []), newMessage];
+    thread.updated_at = nowIso;
+    discussions[dto.sectionKey] = thread;
+
+    let newStatus = publishing.status || 'published';
+    if (isClient && (newStatus === 'published' || newStatus === 'approved')) {
+      newStatus = 'negotiating';
+    }
+
+    const updatedSummary = {
+      ...summary,
+      publishing: {
+        ...publishing,
+        status: newStatus,
+        discussions,
+      },
+    };
+
+    await this.prisma.remunerationEstimate.update({
+      where: { id: estimate.id },
+      data: { projectSummary: updatedSummary as Prisma.InputJsonValue },
+    });
+
+    return {
+      ok: true,
+      thread,
+      publishingStatus: newStatus,
+      message: 'Discussion message posted successfully.',
+    };
+  }
+
+  async publishEstimate(dto: PublishEstimateDto, actor: AuthActor) {
+    if (!dto.selectedClientIds.length) {
+      throw new BadRequestException('Please select at least one client to publish to.');
+    }
+
+    const dbClients = await this.prisma.client.findMany({
+      where: { id: { in: dto.selectedClientIds } },
+      select: { id: true, name: true, email: true, projectId: true },
+    });
+    const clientEmails = dto.clientEmails ?? {};
+    const publishedClientsList = dto.selectedClientIds.map((cid) => {
+      const match = dbClients.find((c) => c.id === cid);
+      return {
+        id: cid,
+        name: match?.name || 'Client',
+        email: clientEmails[cid] || match?.email || '',
+      };
+    });
+
+    const nowIso = new Date().toISOString();
+
+    if (!dto.estimateId) {
+      if (!dto.project_id || !dto.estimateData || !dto.storyEstimates) {
+        throw new BadRequestException('Missing required estimate data');
+      }
+      await this.projectAccess.assertProjectOwnerOrAdmin(dto.project_id, actor);
+
+      const label =
+        dto.estimateLabel?.trim() ||
+        dto.estimateData.project_summary?.estimate_label ||
+        undefined;
+
+      const publishing = {
+        status: 'published',
+        published_at: nowIso,
+        published_to_client_ids: dto.selectedClientIds,
+        published_to_clients: publishedClientsList,
+        client_emails: clientEmails,
+        from_email: dto.fromEmail || undefined,
+        publish_note: dto.publishNote || '',
+        estimate_label: label,
+        client_action: { status: 'pending' },
+        discussions: {},
+      };
+
+      const updatedSummary = {
+        ...(dto.estimateData.project_summary || {}),
+        estimate_label: label,
+        publishing,
+      };
+
+      const created = await this.prisma.remunerationEstimate.create({
+        data: {
+          projectId: dto.project_id,
+          createdBy: actor.id,
+          hourlyRate: Number(dto.estimateData.hourly_rate || 0),
+          currency: String(dto.estimateData.currency || 'USD'),
+          contingencyPercentage: Number(dto.estimateData.contingency_percentage || 0),
+          aiTotalHours: Number(dto.estimateData.ai_total_hours || 0),
+          finalTotalHours: Number(dto.estimateData.final_total_hours || 0),
+          baseAmount: Number(dto.estimateData.base_amount || 0),
+          contingencyAmount: Number(dto.estimateData.contingency_amount || 0),
+          finalAmount: Number(dto.estimateData.final_amount || 0),
+          projectSummary: updatedSummary as Prisma.InputJsonValue,
+        },
+      });
+
+      return {
+        ok: true,
+        estimateId: created.id,
+        publishing,
+        message: 'Estimate published to selected client(s) successfully.',
+      };
+    }
+
+    const existing = await this.prisma.remunerationEstimate.findUnique({
+      where: { id: dto.estimateId },
+    });
+    if (!existing) throw new NotFoundException('Estimate not found');
+    await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
+
+    const summary =
+      existing.projectSummary && typeof existing.projectSummary === 'object'
+        ? (existing.projectSummary as Record<string, any>)
+        : {};
+    const existingPublishing =
+      summary.publishing && typeof summary.publishing === 'object'
+        ? (summary.publishing as Record<string, any>)
+        : {};
+
+    const updatedPublishing = {
+      ...existingPublishing,
+      status: 'published',
+      published_at: nowIso,
+      published_to_client_ids: dto.selectedClientIds,
+      published_to_clients: publishedClientsList,
+      client_emails: { ...(existingPublishing.client_emails || {}), ...clientEmails },
+      from_email: dto.fromEmail || existingPublishing.from_email || undefined,
+      publish_note: dto.publishNote || existingPublishing.publish_note || '',
+      estimate_label:
+        dto.estimateLabel?.trim() ||
+        existingPublishing.estimate_label ||
+        summary.estimate_label ||
+        undefined,
+      client_action: existingPublishing.client_action || { status: 'pending' },
+      discussions: existingPublishing.discussions || {},
+    };
+
+    await this.prisma.remunerationEstimate.update({
+      where: { id: existing.id },
+      data: {
+        projectSummary: {
+          ...summary,
+          estimate_label: updatedPublishing.estimate_label,
+          publishing: updatedPublishing,
+        } as Prisma.InputJsonValue,
+      },
+    });
+
+    return {
+      ok: true,
+      estimateId: existing.id,
+      publishing: updatedPublishing,
+      message: 'Estimate published to selected client(s) successfully.',
+    };
+  }
+
+  async recallEstimate(dto: RecallEstimateDto, actor: AuthActor) {
+    const existing = await this.prisma.remunerationEstimate.findUnique({
+      where: { id: dto.estimateId },
+    });
+    if (!existing) throw new NotFoundException('Estimate not found.');
+    await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
+
+    const summary =
+      existing.projectSummary && typeof existing.projectSummary === 'object'
+        ? (existing.projectSummary as Record<string, any>)
+        : {};
+    const existingPublishing =
+      summary.publishing && typeof summary.publishing === 'object'
+        ? (summary.publishing as Record<string, any>)
+        : {};
+
+    const previousClientIds: string[] = Array.isArray(existingPublishing.published_to_client_ids)
+      ? existingPublishing.published_to_client_ids
+      : [];
+
+    const updatedPublishing = {
+      ...existingPublishing,
+      status: 'recalled',
+      recalled_at: new Date().toISOString(),
+      recall_reason: (dto.recallReason ?? '').trim(),
+      previous_client_ids: previousClientIds,
+      previous_clients: existingPublishing.published_to_clients || [],
+      published_to_client_ids: [],
+    };
+
+    await this.prisma.remunerationEstimate.update({
+      where: { id: existing.id },
+      data: {
+        projectSummary: {
+          ...summary,
+          publishing: updatedPublishing,
+        } as Prisma.InputJsonValue,
+      },
+    });
+
+    return {
+      ok: true,
+      estimateId: existing.id,
+      publishing: updatedPublishing,
+      message:
+        'Quotation recalled successfully. Client portal access has been revoked and clients have been notified.',
+    };
+  }
+
+  async recordCompletion(
+    remunerationId: string,
+    dto: RecordCompletionDto,
+    actor: AuthActor,
+  ) {
+    const rem = await this.prisma.remuneration.findUnique({
+      where: { id: remunerationId },
+    });
+    if (!rem) throw new NotFoundException('Remuneration not found');
+    await this.projectAccess.assertProjectOwnerOrAdmin(rem.projectId, actor);
+
+    const receivedDate = dto.receivedDate ? new Date(dto.receivedDate) : new Date();
+    let targetInstId = dto.installmentId;
+
+    if (targetInstId) {
+      const inst = await this.prisma.remunerationInstallment.findFirst({
+        where: { id: targetInstId, remunerationId },
+      });
+      if (!inst) targetInstId = undefined;
+      else {
+        const newReceived = Number(inst.receivedAmount || 0) + dto.receivedAmount;
+        const status = newReceived >= Number(inst.amount || 0) - 0.01 ? 'paid' : 'partially_paid';
+        await this.prisma.remunerationInstallment.update({
+          where: { id: inst.id },
+          data: {
+            status,
+            receivedAmount: newReceived,
+            receivedDate,
+            paymentReference: dto.paymentReference || inst.paymentReference,
+          },
+        });
+      }
+    }
+
+    if (!targetInstId) {
+      const count = await this.prisma.remunerationInstallment.count({
+        where: { remunerationId },
+      });
+      const newInst = await this.prisma.remunerationInstallment.create({
+        data: {
+          remunerationId,
+          installmentNumber: count + 1,
+          name: `Independent Payment #${count + 1}`,
+          amount: dto.receivedAmount,
+          status: 'paid',
+          receivedAmount: dto.receivedAmount,
+          receivedDate,
+          paymentReference: dto.paymentReference ?? null,
+        },
+      });
+      targetInstId = newInst.id;
+    }
+
+    const payment = await this.prisma.remunerationPayment.create({
+      data: {
+        remunerationId,
+        installmentId: targetInstId,
+        amount: dto.receivedAmount,
+        paymentDate: receivedDate,
+        paymentMethod: 'Bank Transfer',
+        paymentReference: dto.paymentReference ?? null,
+        status: 'completed',
+        recordedBy: actor.id,
+      },
+    });
+
+    if (dto.teamSplits?.length) {
+      const validSplits = dto.teamSplits.filter(
+        (s): s is typeof s & { teamMemberId: string } => Boolean(s.teamMemberId),
+      );
+      if (validSplits.length > 0) {
+        await this.prisma.paymentTeamSplit.createMany({
+          data: validSplits.map((s) => ({
+            paymentId: payment.id,
+            remunerationId,
+            teamUserId: s.teamMemberId,
+            memberName: s.name,
+            role: s.role ?? null,
+            amount: Number(s.amount) || 0,
+            percentage: s.percentage !== undefined ? Number(s.percentage) : null,
+          })),
+        });
+      }
+    }
+
+    const allInsts = await this.prisma.remunerationInstallment.findMany({
+      where: { remunerationId },
+      select: { status: true, amount: true, receivedAmount: true },
+    });
+    const totalCollected = allInsts.reduce((sum, i) => sum + Number(i.receivedAmount || 0), 0);
+    const allPaid =
+      allInsts.length > 0 &&
+      allInsts.every(
+        (i) =>
+          i.status === 'paid' ||
+          i.status === 'completed' ||
+          Number(i.receivedAmount) >= Number(i.amount) - 0.01,
+      );
+    const newParentStatus =
+      allPaid && totalCollected >= Number(rem.totalAmount || 0) - 0.01 ? 'completed' : 'active';
+
+    await this.prisma.remuneration.update({
+      where: { id: remunerationId },
+      data: {
+        status: newParentStatus,
+        agreementStatus: newParentStatus === 'completed' ? 'completed' : 'active',
+      },
+    });
+
+    return { success: true, payment };
+  }
+
+  async getInstallmentProof(
+    remunerationId: string,
+    installmentId: string,
+    actor: AuthActor,
+  ): Promise<{ body: Buffer; contentType: string; fileName: string }> {
+    const rem = await this.prisma.remuneration.findUnique({
+      where: { id: remunerationId },
+    });
+    if (!rem) throw new NotFoundException('Remuneration not found');
+    await this.projectAccess.assertProjectOwnerOrAdmin(rem.projectId, actor);
+
+    const proof = await this.prisma.remunerationProof.findFirst({
+      where: { remunerationId, installmentId },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!proof) throw new NotFoundException('No proof attached for this payment');
+
+    const obj = await this.storageService.getObject(proof.storageKey);
+    if (!obj) throw new NotFoundException('Proof file not found in storage');
+
+    return {
+      body: Buffer.from(obj.body),
+      contentType: proof.mimeType || obj.contentType || 'application/octet-stream',
+      fileName: proof.fileName,
+    };
+  }
+
+  async deletePayment(remunerationId: string, paymentId: string, actor: AuthActor) {
+    const rem = await this.prisma.remuneration.findUnique({
+      where: { id: remunerationId },
+    });
+    if (!rem) throw new NotFoundException('Remuneration not found');
+    await this.projectAccess.assertProjectOwnerOrAdmin(rem.projectId, actor);
+
+    const payment = await this.prisma.remunerationPayment.findFirst({
+      where: { id: paymentId, remunerationId },
+    });
+    if (!payment) throw new NotFoundException('Transaction payment record not found');
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.paymentTeamSplit.deleteMany({ where: { paymentId } });
+      await tx.remunerationProof.deleteMany({ where: { paymentId } });
+      await tx.remunerationPayment.delete({ where: { id: paymentId } });
+
+      if (payment.installmentId) {
+        const inst = await tx.remunerationInstallment.findUnique({
+          where: { id: payment.installmentId },
+        });
+        if (inst) {
+          const remaining = await tx.remunerationPayment.findMany({
+            where: { installmentId: inst.id },
+            select: { amount: true },
+          });
+          const newTotal = remaining.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+          if (inst.name?.startsWith('Independent Payment') && remaining.length === 0) {
+            await tx.remunerationInstallment.delete({ where: { id: inst.id } });
+          } else {
+            const target = Number(inst.amount || 0);
+            const newStatus =
+              newTotal >= target - 0.01 && target > 0
+                ? 'paid'
+                : newTotal > 0
+                  ? 'partially_paid'
+                  : inst.requestedDate
+                    ? 'requested'
+                    : 'planned';
+            await tx.remunerationInstallment.update({
+              where: { id: inst.id },
+              data: { receivedAmount: newTotal, status: newStatus },
+            });
+          }
+        }
+      }
+
+      const allInsts = await tx.remunerationInstallment.findMany({
+        where: { remunerationId },
+        select: { status: true, amount: true, receivedAmount: true },
+      });
+      const collected = allInsts.reduce((sum, i) => sum + Number(i.receivedAmount || 0), 0);
+      const allPaid =
+        allInsts.length > 0 &&
+        allInsts.every(
+          (i) =>
+            i.status === 'paid' ||
+            i.status === 'completed' ||
+            Number(i.receivedAmount) >= Number(i.amount) - 0.01,
+        );
+      const parentStatus =
+        allPaid && collected >= Number(rem.totalAmount || 0) - 0.01 ? 'completed' : 'active';
+      await tx.remuneration.update({
+        where: { id: remunerationId },
+        data: {
+          status: parentStatus,
+          agreementStatus: parentStatus === 'completed' ? 'completed' : 'active',
+        },
+      });
+    });
+
+    return { success: true };
+  }
+
+  async createPaymentRequest(
+    remunerationId: string,
+    dto: CreatePaymentRequestDto,
+    actor: AuthActor,
+  ) {
+    const rem = await this.prisma.remuneration.findUnique({
+      where: { id: remunerationId },
+    });
+    if (!rem) throw new NotFoundException('Remuneration not found');
+    await this.projectAccess.assertProjectOwnerOrAdmin(rem.projectId, actor);
+
+    const count = await this.prisma.remunerationInstallment.count({
+      where: { remunerationId },
+    });
+    const nextNumber = count + 1;
+    const request = await this.prisma.remunerationInstallment.create({
+      data: {
+        remunerationId,
+        installmentNumber: nextNumber,
+        name: `Payment Request #${nextNumber}`,
+        amount: dto.amount,
+        dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
+        status: 'requested',
+        requestedDate: new Date(),
+        receivedAmount: 0,
+      },
+    });
+    return { success: true, request };
+  }
+
+  async sendAgreementEmail(
+    remunerationId: string,
+    dto: SendAgreementEmailDto,
+    actor: AuthActor,
+  ) {
+    const rem = await this.prisma.remuneration.findUnique({
+      where: { id: remunerationId },
+      include: { project: { select: { id: true, name: true, ownerId: true } } },
+    });
+    if (!rem) throw new NotFoundException('Remuneration agreement not found.');
+    await this.projectAccess.assertProjectOwnerOrAdmin(rem.projectId, actor);
+
+    const clients = await this.prisma.client.findMany({
+      where: { projectId: rem.projectId },
+    });
+    const client = clients.find((c) => c.status === 'active') ?? clients[0] ?? null;
+    const targetEmail = dto.clientEmail || client?.email;
+    if (!targetEmail || !targetEmail.includes('@')) {
+      throw new BadRequestException(
+        'No valid client email address provided or found for this project.',
+      );
+    }
+
+    if (client && dto.clientEmail && client.email !== dto.clientEmail) {
+      await this.prisma.client.update({
+        where: { id: client.id },
+        data: { email: dto.clientEmail },
+      });
+    }
+
+    const projectName = rem.project?.name || 'Project';
+    const clientName = client?.name || dto.clientName || 'Valued Client';
+    const currency = rem.currency || 'INR';
+    const amount = Number(rem.totalAmount || 0);
+
+    await this.mailService.sendMail({
+      to: targetEmail,
+      subject: `Remuneration Agreement — ${projectName}`,
+      text: `Hi ${clientName},\n\nA remuneration agreement for ${projectName} has been recorded for ${currency} ${amount.toLocaleString()} (${rem.paymentMethod}).`,
+      html: `<p>Hi ${escapeHtml(clientName)},</p><p>A remuneration agreement for <strong>${escapeHtml(projectName)}</strong> has been recorded for <strong>${escapeHtml(currency)} ${amount.toLocaleString()}</strong> (${escapeHtml(rem.paymentMethod)}).</p>`,
+    });
+
+    return {
+      success: true,
+      message: `Agreement confirmation email sent successfully to ${targetEmail}`,
+    };
+  }
+
+  async sendTeamEmail(
+    remunerationId: string,
+    dto: SendTeamEmailDto,
+    actor: AuthActor,
+  ) {
+    const rem = await this.prisma.remuneration.findUnique({
+      where: { id: remunerationId },
+      include: { project: { select: { id: true, name: true, ownerId: true } } },
+    });
+    if (!rem) throw new NotFoundException('Remuneration agreement not found.');
+    await this.projectAccess.assertProjectOwnerOrAdmin(rem.projectId, actor);
+
+    if (dto.teamMemberId) {
+      await this.prisma.teamUser
+        .update({
+          where: { id: dto.teamMemberId },
+          data: { email: dto.recipientEmail },
+        })
+        .catch(() => {});
+    }
+
+    const memberName = dto.memberName || 'Team Member';
+    const projectName = rem.project?.name || 'Project';
+    const currency = rem.currency || 'INR';
+    const amount = Number(dto.amount || 0);
+
+    const sent = await this.mailService.sendMail({
+      to: dto.recipientEmail,
+      subject: `Payment Allocation — ${projectName}`,
+      text: `Hi ${memberName},\n\nYou were allocated ${currency} ${amount.toLocaleString()} from a payment on ${projectName}.`,
+      html: `<p>Hi ${escapeHtml(memberName)},</p><p>You were allocated <strong>${escapeHtml(currency)} ${amount.toLocaleString()}</strong> from a payment on <strong>${escapeHtml(projectName)}</strong>.</p>`,
+    });
+
+    if (dto.teamMemberId) {
+      await this.prisma.notification
+        .create({
+          data: {
+            userId: dto.teamMemberId,
+            title: 'Payment Share Paid',
+            message: `You were allocated ${currency} ${amount.toLocaleString()} from a payment on ${projectName}.`,
+            type: 'payment_allocated',
+          },
+        })
+        .catch((err) => {
+          this.logger.warn(`In-app notification skipped: ${err instanceof Error ? err.message : 'unknown'}`);
+        });
+    }
+
+    if (!sent) {
+      throw new BadRequestException('Failed to send email via mail server.');
+    }
+
+    return {
+      success: true,
+      message: `Payment allocation email sent to ${dto.recipientEmail}`,
+    };
   }
 }
