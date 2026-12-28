@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface DeleteConfirmPopoverProps {
   label?: string;
@@ -39,19 +40,20 @@ export function DeleteConfirmPopover({
 
   return (
     <div ref={ref} className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-      <button
-        type="button"
-        disabled={disabled || busy}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((prev) => !prev);
-        }}
-        aria-label={ariaLabel}
-        title={title}
-        className={className}
-      >
-        <Trash2 size={13} />
-      </button>
+      <Tooltip content={title} align="right" disabled={open}>
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen((prev) => !prev);
+          }}
+          aria-label={ariaLabel}
+          className={className}
+        >
+          <Trash2 size={13} />
+        </button>
+      </Tooltip>
 
       {open && (
         <div

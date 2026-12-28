@@ -23,6 +23,61 @@ export class TasksService {
     @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
+  private isActorAssigneeOrCreator(
+    task: {
+      createdById?: string | null;
+      assigneeId?: string | null;
+      assigneeEmail?: string | null;
+      assignees?: unknown;
+    },
+    actor: AuthActor,
+  ): boolean {
+    if (task.createdById && task.createdById === actor.id) return true;
+    if (task.assigneeId && task.assigneeId === actor.id) return true;
+
+    const actorEmail = (actor.email ?? '').toLowerCase().trim();
+    if (
+      actorEmail &&
+      task.assigneeEmail &&
+      task.assigneeEmail.toLowerCase().trim() === actorEmail
+    ) {
+      return true;
+    }
+
+    if (Array.isArray(task.assignees)) {
+      for (const a of task.assignees) {
+        if (!a || typeof a !== 'object') continue;
+        const entry = a as { id?: string | null; email?: string | null };
+        if (entry.id && entry.id === actor.id) return true;
+        if (
+          actorEmail &&
+          entry.email &&
+          entry.email.toLowerCase().trim() === actorEmail
+        ) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  private assertCanModifyTask(
+    task: {
+      createdById?: string | null;
+      assigneeId?: string | null;
+      assigneeEmail?: string | null;
+      assignees?: unknown;
+    },
+    actor: AuthActor,
+  ): void {
+    if (!this.isActorAssigneeOrCreator(task, actor)) {
+      throw new ForbiddenException(
+        'Read-only: only the task assignee or creator can edit or start a timer on this task.',
+      );
+    }
+  }
+
   async list(actor: AuthActor, projectId?: string) {
     if (projectId) {
       await this.projectAccess.assertProjectAccess(projectId, actor);
@@ -37,6 +92,7 @@ export class TasksService {
           : {
               OR: [
                 { project: { ownerId: actor.id } },
+                { project: { projectMembers: { some: { userId: actor.id } } } },
                 { project: { projectTeamMembers: { some: { teamUserId: actor.id } } } },
               ],
             },
@@ -75,6 +131,15 @@ export class TasksService {
               ]
             : [];
       const totalLoggedSeconds = loggedSecondsMap.get(t.id) ?? 0;
+      const canEdit = this.isActorAssigneeOrCreator(
+        {
+          createdById: t.createdById,
+          assigneeId: t.assigneeId,
+          assigneeEmail: t.assigneeEmail,
+          assignees: multiAssignees,
+        },
+        actor,
+      );
 
       return {
         ...t,
@@ -92,6 +157,9 @@ export class TasksService {
         updated_at: t.updatedAt,
         category: t.category ?? null,
         assignees: multiAssignees,
+        can_edit: canEdit,
+        canEdit,
+        is_mine: canEdit,
         totalLoggedSeconds,
         total_logged_seconds: totalLoggedSeconds,
       };
@@ -292,6 +360,24 @@ export class TasksService {
         updated_at: task.updatedAt,
         category: task.category ?? null,
         assignees: multiAssignees,
+        can_edit: this.isActorAssigneeOrCreator(
+          {
+            createdById: task.createdById,
+            assigneeId: task.assigneeId,
+            assigneeEmail: task.assigneeEmail,
+            assignees: multiAssignees,
+          },
+          actor,
+        ),
+        canEdit: this.isActorAssigneeOrCreator(
+          {
+            createdById: task.createdById,
+            assigneeId: task.assigneeId,
+            assigneeEmail: task.assigneeEmail,
+            assignees: multiAssignees,
+          },
+          actor,
+        ),
         notes: normalizedNotes,
         attachments: normalizedAttachments,
         notes_count: normalizedNotes.length,
@@ -304,6 +390,7 @@ export class TasksService {
     const existing = await this.prisma.task.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(existing.projectId, actor);
+    this.assertCanModifyTask(existing, actor);
 
     const storyId = dto.storyId !== undefined ? dto.storyId : dto.story_id;
     const blockerReason =
@@ -669,15 +756,18 @@ export class TasksService {
     });
     if (!task) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
+    this.assertCanModifyTask(task, actor);
 
     const now = new Date();
     const actorType =
       actor.actorType === 'super_admin' ? 'freelancer' : actor.actorType;
 
-    const created = await this.prisma.$transaction(async (tx) => {
+    const { created, stoppedTimers } = await this.prisma.$transaction(async (tx) => {
       const running = await tx.taskTimeLog.findMany({
         where: { actorId: actor.id, endedAt: null },
+        include: { task: { select: { title: true } } },
       });
+      const stopped: Array<{ id: string; taskId: string; taskTitle: string | null; durationSeconds: number }> = [];
       for (const item of running) {
         const elapsed = Math.max(
           1,
@@ -686,6 +776,12 @@ export class TasksService {
         await tx.taskTimeLog.update({
           where: { id: item.id },
           data: { endedAt: now, durationSeconds: elapsed },
+        });
+        stopped.push({
+          id: item.id,
+          taskId: item.taskId,
+          taskTitle: item.task?.title ?? null,
+          durationSeconds: elapsed,
         });
       }
 
@@ -696,7 +792,7 @@ export class TasksService {
         });
       }
 
-      return tx.taskTimeLog.create({
+      const newLog = await tx.taskTimeLog.create({
         data: {
           taskId,
           projectId: task.projectId,
@@ -711,9 +807,11 @@ export class TasksService {
           billable: dto.billable ?? true,
         },
       });
+      return { created: newLog, stoppedTimers: stopped };
     });
 
     return {
+      stoppedTimers,
       activeTimer: {
         ...created,
         task: {
@@ -758,6 +856,7 @@ export class TasksService {
     const task = await this.prisma.task.findUnique({ where: { id: taskId } });
     if (!task) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
+    this.assertCanModifyTask(task, actor);
 
     const now = new Date();
     const startedAt = new Date(now.getTime() - dto.durationSeconds * 1000);

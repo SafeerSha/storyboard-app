@@ -61,7 +61,8 @@ interface TaskDetailDrawerProps {
   onClose: () => void;
   onTaskUpdated: (updatedTask: Task) => void;
   onTaskDeleted: (taskId: string) => void;
-  onEditRequest: (task: Task) => void;
+  onEditRequest?: (task: Task) => void;
+  inline?: boolean;
 }
 
 export function TaskDetailDrawer({
@@ -71,6 +72,7 @@ export function TaskDetailDrawer({
   onTaskUpdated,
   onTaskDeleted,
   onEditRequest,
+  inline = false,
 }: TaskDetailDrawerProps) {
   const [task, setTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState(false);
@@ -119,7 +121,7 @@ export function TaskDetailDrawer({
   }, [taskId]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || inline) return;
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
@@ -128,7 +130,7 @@ export function TaskDetailDrawer({
       document.body.style.overflow = prevBodyOverflow;
       document.documentElement.style.overflow = prevHtmlOverflow;
     };
-  }, [isOpen]);
+  }, [isOpen, inline]);
 
   useEffect(() => {
     if (isOpen && taskId) {
@@ -160,17 +162,25 @@ export function TaskDetailDrawer({
   const [updatingAssignee, setUpdatingAssignee] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const editTitleInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch task details whenever taskId changes
   useEffect(() => {
     if (!taskId || !isOpen) return;
 
+    setIsEditing(false);
     setLoading(true);
     fetch(`/api/tasks/${taskId}`)
       .then((res) => res.json())
       .then((data) => {
         if (data.task) {
           setTask(data.task);
+          setEditTitle(data.task.title || "");
+          setEditDescription(data.task.description || "");
           setNotes(data.task.notes || []);
           setAttachments(data.task.attachments || []);
 
@@ -196,6 +206,8 @@ export function TaskDetailDrawer({
 
   if (!isOpen || !taskId) return null;
 
+  const canEdit = task ? task.can_edit !== false : false;
+
   // Status transitions
   const statusSteps: { id: TaskStatus; label: string }[] = [
     { id: "todo", label: "To Do" },
@@ -206,7 +218,7 @@ export function TaskDetailDrawer({
   ];
 
   const handleStatusChange = async (newStatus: TaskStatus) => {
-    if (!task) return;
+    if (!task || !canEdit) return;
     try {
       const res = await fetch(`/api/tasks/${task.id}`, {
         method: "PATCH",
@@ -225,7 +237,7 @@ export function TaskDetailDrawer({
   };
 
   const handleAssigneeChange = async (newAssigneeId: string) => {
-    if (!task) return;
+    if (!task || !canEdit) return;
     setUpdatingAssignee(true);
     try {
       const selected = assigneeOptions.find((a) => a.id === newAssigneeId);
@@ -259,7 +271,7 @@ export function TaskDetailDrawer({
   };
 
   const handleStoryChange = async (newStoryId: string) => {
-    if (!task) return;
+    if (!task || !canEdit) return;
     try {
       const res = await fetch(`/api/tasks/${task.id}`, {
         method: "PATCH",
@@ -370,6 +382,61 @@ export function TaskDetailDrawer({
     }
   };
 
+  const handleEnterEdit = () => {
+    if (!task) return;
+    setEditTitle(task.title || "");
+    setEditDescription(task.description || "");
+    setIsEditing(true);
+    setTimeout(() => editTitleInputRef.current?.focus(), 0);
+  };
+
+  const handleCancelEdit = () => {
+    if (task) {
+      setEditTitle(task.title || "");
+      setEditDescription(task.description || "");
+    }
+    setIsEditing(false);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!task) return;
+    const trimmedTitle = editTitle.trim();
+    if (!trimmedTitle) {
+      toast.error("Task title is required");
+      editTitleInputRef.current?.focus();
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const payload = {
+        title: trimmedTitle,
+        description: editDescription.trim(),
+      };
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg = Array.isArray(data.message)
+          ? data.message.join(", ")
+          : data.error || data.message || "Failed to update task";
+        throw new Error(errMsg);
+      }
+      const nextTask: Task = data.task ?? { ...task, ...payload };
+      setTask((prev) => (prev ? { ...prev, ...nextTask } : nextTask));
+      onTaskUpdated(nextTask);
+      setIsEditing(false);
+      toast.success("Task updated successfully");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update task");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleDeleteTask = async () => {
     if (!task) return;
     setDeleting(true);
@@ -405,15 +472,23 @@ export function TaskDetailDrawer({
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md transition-opacity animate-in fade-in-0 duration-200"
-        style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
-      />
+      {/* Backdrop (overlay mode only) */}
+      {!inline && (
+        <div
+          onClick={onClose}
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md transition-opacity animate-in fade-in-0 duration-200"
+          style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
+        />
+      )}
 
-      {/* Drawer Container (Side Slide-over on Desktop, Full Drawer on Mobile) */}
-      <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col bg-white shadow-2xl overscroll-contain animate-in slide-in-from-right duration-250">
+      {/* Drawer Container (overlay slide-over or inline panel) */}
+      <div
+        className={
+          inline
+            ? "flex w-full flex-col rounded-2xl border border-[#26211D] bg-[#12100E] overflow-hidden"
+            : "fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col bg-white shadow-2xl overscroll-contain animate-in slide-in-from-right duration-250"
+        }
+      >
         {/* Top Header */}
         <div className="flex items-start justify-between gap-3 border-b border-[rgba(15,23,42,0.08)] px-4 sm:px-5 py-3.5 sm:py-4 bg-[#F8F9FB]">
           <div className="flex flex-col min-w-0 flex-1 pr-2">
@@ -447,13 +522,26 @@ export function TaskDetailDrawer({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {task && (
+            {task && !canEdit && (
+              <span
+                title="Only the task assignee or creator can edit or start a timer"
+                className="mr-1 inline-flex items-center rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400"
+              >
+                Read-only
+              </span>
+            )}
+            {task && canEdit && (
               <>
                 <button
                   type="button"
-                  onClick={() => onEditRequest(task)}
-                  className="rounded-lg p-2 text-[#334155] hover:bg-zinc-100 hover:text-[#0F172A] transition-colors"
-                  title="Edit Task Details"
+                  onClick={() => (isEditing ? handleCancelEdit() : handleEnterEdit())}
+                  className={`rounded-lg p-2 transition-colors cursor-pointer ${
+                    isEditing
+                      ? "bg-[#F97316]/15 text-[#FB923C]"
+                      : "text-[#334155] hover:bg-zinc-100 hover:text-[#0F172A]"
+                  }`}
+                  title={isEditing ? "Cancel editing" : "Edit task inline"}
+                  aria-label={isEditing ? "Cancel editing" : "Edit task"}
                 >
                   <Edit2 size={16} />
                 </button>
@@ -484,7 +572,27 @@ export function TaskDetailDrawer({
             <Loader2 size={24} className="animate-spin text-[#F97316]" />
           </div>
         ) : task ? (
-          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+          <div className={inline ? "px-4 sm:px-6 pt-4 pb-5 space-y-4" : "flex-1 overflow-y-auto px-4 sm:px-6 pt-4 pb-4 space-y-4"}>
+            {/* Inline Edit Title Field (shown when editing) */}
+            {isEditing && (
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  Task Title <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  ref={editTitleInputRef}
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") handleCancelEdit();
+                  }}
+                  placeholder="Enter task title..."
+                  className="h-10 w-full rounded-xl border border-[#F97316]/60 bg-[#080706] px-3.5 text-sm font-semibold text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/25"
+                />
+              </div>
+            )}
+
             {/* Status Progress Stepper */}
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
@@ -500,8 +608,11 @@ export function TaskDetailDrawer({
                     <button
                       key={step.id}
                       type="button"
+                      disabled={!canEdit}
                       onClick={() => handleStatusChange(step.id)}
-                      className={`flex items-center justify-center px-2 py-2 rounded-xl border text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                      className={`flex items-center justify-center px-2 py-2 rounded-xl border text-[11px] font-semibold whitespace-nowrap transition-all ${
+                        !canEdit ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+                      } ${
                         isActive
                           ? "border-[#F97316] bg-[rgba(249,115,22,0.12)] text-[#C2410C] shadow-xs"
                           : isPast
@@ -600,7 +711,7 @@ export function TaskDetailDrawer({
                     <SearchableSelect
                       value={resolvedValue}
                       onChange={(val) => handleAssigneeChange(val)}
-                      disabled={updatingAssignee}
+                      disabled={updatingAssignee || !canEdit}
                       placeholder="Unassigned"
                       searchPlaceholder="Search assignees..."
                       ariaLabel="Task assignee"
@@ -631,6 +742,7 @@ export function TaskDetailDrawer({
                 <SearchableSelect
                   value={task.story_id || ""}
                   onChange={handleStoryChange}
+                  disabled={!canEdit}
                   searchable={true}
                   placeholder="No Story (Standalone Task)"
                   searchPlaceholder="Search stories..."
@@ -706,7 +818,7 @@ export function TaskDetailDrawer({
                           <span>Stop</span>
                         </button>
                       </>
-                    ) : (
+                    ) : canEdit ? (
                       <button
                         type="button"
                         disabled={timerBusy}
@@ -716,21 +828,42 @@ export function TaskDetailDrawer({
                         <Play size={11} className="fill-current" />
                         <span>Start Timer</span>
                       </button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );
             })()}
 
-            {task.description && (
+            {isEditing ? (
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
-                  Description
+                  Description / Instructions
                 </label>
-                <div className="rounded-xl border border-[rgba(15,23,42,0.06)] bg-[#F8F9FB] p-3.5 text-xs text-[#0F172A] leading-relaxed whitespace-pre-wrap">
-                  {task.description}
-                </div>
+                <textarea
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  rows={4}
+                  placeholder="Add relevant context, acceptance points, or checklist instructions..."
+                  className="w-full rounded-xl border border-[rgba(15,23,42,0.12)] bg-[#080706] p-3.5 text-xs text-zinc-100 placeholder:text-zinc-500 leading-relaxed outline-none focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/25 resize-y"
+                />
               </div>
+            ) : (
+              task.description && (
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
+                    Description
+                  </label>
+                  <div
+                    onClick={canEdit ? handleEnterEdit : undefined}
+                    title={canEdit ? "Click to edit description" : undefined}
+                    className={`rounded-xl border border-[rgba(15,23,42,0.06)] bg-[#F8F9FB] p-3.5 text-xs text-[#0F172A] leading-relaxed whitespace-pre-wrap transition-colors ${
+                      canEdit ? "cursor-text hover:border-[#F97316]/35" : ""
+                    }`}
+                  >
+                    {task.description}
+                  </div>
+                </div>
+              )
             )}
 
             {/* Tabs Bar: Notes vs Attachments */}
@@ -926,6 +1059,39 @@ export function TaskDetailDrawer({
             </div>
           </div>
         ) : null}
+
+        {/* Sticky Inline Edit Footer (matches StoryEditor) */}
+        {task && isEditing && (
+          <div className="sticky bottom-0 z-20 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#221E1A] bg-[#0B0A09]/95 px-4 sm:px-6 py-3.5 backdrop-blur-md">
+            <Button
+              variant="danger"
+              size="sm"
+              leftIcon={<Trash2 size={14} />}
+              onClick={() => setShowDeleteConfirm(true)}
+            >
+              Delete task
+            </Button>
+            <div className="flex items-center gap-2 justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCancelEdit}
+                disabled={savingEdit}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleSaveEdit}
+                isLoading={savingEdit}
+                disabled={!editTitle.trim()}
+              >
+                Save changes
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Delete Confirmation Dialog */}

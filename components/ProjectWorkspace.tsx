@@ -61,6 +61,7 @@ import {
 import type { Story, Epic, StoryStatus, ProjectNote, StoryLifecycleStatus, StoryType } from "@/lib/types";
 import {
   STORY_QUICK_STATUSES,
+  BUG_QUICK_STATUSES,
   STORY_TYPE_CONFIG,
   extractStoryType,
   normalizeStoryStatus,
@@ -737,7 +738,7 @@ export function ProjectWorkspace({
       setBugActual("");
       setAddStoryForm({
         epic_id: story.epic_id || epics[0]?.id || "",
-        title: `[Bug] ${task.title}`,
+        title: "",
         description: "",
         story_type: "bug",
         status: "new",
@@ -1296,20 +1297,51 @@ export function ProjectWorkspace({
     setLoading(true);
     setError("");
     try {
+      const payload: Record<string, unknown> = {};
+      if (updates.epic_id !== undefined) payload.epic_id = updates.epic_id || null;
+      if (updates.title !== undefined) payload.title = updates.title;
+      if (updates.description !== undefined) payload.description = updates.description;
+      if (Array.isArray(updates.acceptance_criteria)) {
+        payload.acceptance_criteria = updates.acceptance_criteria;
+      }
+      if (Array.isArray(updates.assumptions)) payload.assumptions = updates.assumptions;
+      if (Array.isArray(updates.clarifications)) {
+        payload.clarifications = updates.clarifications;
+      }
+      if (updates.status !== undefined) payload.status = updates.status;
+      if (
+        updates.story_type === "feature" ||
+        updates.story_type === "bug" ||
+        updates.story_type === "test"
+      ) {
+        payload.story_type = updates.story_type;
+      }
+      if (updates.feature_branch !== undefined) {
+        payload.feature_branch = updates.feature_branch;
+      }
+      if (updates.pull_request_url !== undefined) {
+        payload.pull_request_url = updates.pull_request_url;
+      }
+
       const res = await fetch(`/api/stories/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to update story");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg = Array.isArray(data.message)
+          ? data.message.join(", ")
+          : data.error || data.message || "Failed to update story";
+        throw new Error(errMsg);
+      }
       setStories((v) => v.map((s) => (s.id === id ? data.story : s)));
       setEditing(null);
       toast.success("Story updated successfully");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Failed to update story";
       setError(msg);
-      toast.error("Unable to update story");
+      toast.error(msg || "Unable to update story");
     } finally {
       setLoading(false);
     }
@@ -2713,9 +2745,7 @@ export function ProjectWorkspace({
                       acceptance_criteria: updated.acceptance_criteria,
                       assumptions: updated.assumptions,
                       clarifications: updated.clarifications,
-                      raw_requirement: updated.raw_requirement,
                       epic_id: updated.epic_id,
-                      reviewer_ids: updated.reviewer_ids,
                       status: updated.status,
                       feature_branch: updated.feature_branch ?? null,
                       pull_request_url: updated.pull_request_url ?? null,
@@ -2741,13 +2771,20 @@ export function ProjectWorkspace({
         const isUncat = drawerEpicId === "uncategorized";
         const activeEpic = isUncat ? null : epics.find((e) => e.id === drawerEpicId) ?? null;
         if (!isUncat && !activeEpic) return null;
-        const { bugsByStory, taskLinkedBugIds } = (() => {
+        const { bugsByStory, taskLinkedBugIds, bugTaskIdMap } = (() => {
           const byStory: Record<string, Story[]> = {};
           const linkedIds = new Set<string>();
+          const bugToTask: Record<string, string> = {};
           const taskStoryMap = new Map<string, string>();
+          const taskCodeMap = new Map<string, { id: string; storyId: string }>();
           for (const t of projectTasks) {
             const sid = t.story_id || (t as any).storyId;
-            if (t.id && sid) taskStoryMap.set(t.id, String(sid));
+            if (t.id && sid) {
+              taskStoryMap.set(t.id, String(sid));
+              if (t.tracking_code) {
+                taskCodeMap.set(String(t.tracking_code), { id: t.id, storyId: String(sid) });
+              }
+            }
           }
           const uuidRe =
             /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -2759,14 +2796,22 @@ export function ProjectWorkspace({
             const raisedMatch = meta.match(
               /Raised from task:[^(]*\(([0-9a-f-]{36})\)/i
             );
+            const taskCodeMatch = meta.match(/TaskCode:\s*#(\d{6})/i);
+            const codeTarget = taskCodeMatch?.[1]
+              ? taskCodeMap.get(taskCodeMatch[1])
+              : undefined;
             const refTaskId =
               taskParamMatch?.[1] ||
               raisedMatch?.[1] ||
+              codeTarget?.id ||
               (meta.toLowerCase().includes("raised from task")
                 ? meta.match(uuidRe)?.[0]
                 : undefined);
 
             let parentStoryId = refTaskId ? taskStoryMap.get(refTaskId) : undefined;
+            if (!parentStoryId && codeTarget) {
+              parentStoryId = codeTarget.storyId;
+            }
             if (!parentStoryId) {
               const storyTitleMatch = meta.match(/\|\s*Story:\s*"([^"]+)"/i);
               if (storyTitleMatch?.[1]) {
@@ -2782,10 +2827,13 @@ export function ProjectWorkspace({
             }
             if (!parentStoryId || parentStoryId === s.id) continue;
             linkedIds.add(s.id);
+            if (refTaskId && taskStoryMap.has(refTaskId)) {
+              bugToTask[s.id] = refTaskId;
+            }
             if (!byStory[parentStoryId]) byStory[parentStoryId] = [];
             byStory[parentStoryId].push(s);
           }
-          return { bugsByStory: byStory, taskLinkedBugIds: linkedIds };
+          return { bugsByStory: byStory, taskLinkedBugIds: linkedIds, bugTaskIdMap: bugToTask };
         })();
 
         const drawerStories = sortStories(
@@ -2848,7 +2896,7 @@ export function ProjectWorkspace({
                       </button>
                     </div>
                   </div>
-                  <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+                  <div className="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-0">
                     <StoryEditor
                       story={activeDrawerStory}
                       epics={epics}
@@ -2868,9 +2916,7 @@ export function ProjectWorkspace({
                           acceptance_criteria: updated.acceptance_criteria,
                           assumptions: updated.assumptions,
                           clarifications: updated.clarifications,
-                          raw_requirement: updated.raw_requirement,
                           epic_id: updated.epic_id,
-                          reviewer_ids: updated.reviewer_ids,
                           status: updated.status,
                           feature_branch: updated.feature_branch ?? null,
                           pull_request_url: updated.pull_request_url ?? null,
@@ -2956,6 +3002,236 @@ export function ProjectWorkspace({
                         const doneCount = completedTaskCountsByStory[story.id] || 0;
                         const isTasksOpen = Boolean(expandedStoryTaskIds[story.id]);
                         const isBugsOpen = Boolean(expandedStoryBugIds[story.id]);
+                        const storyTaskIdSet = new Set(storyTasks.map((t) => t.id));
+                        const nestedBugsByTask: Record<string, Story[]> = {};
+                        const standaloneBugs: Story[] = [];
+                        for (const bug of storyBugs) {
+                          const linkedTaskId = bugTaskIdMap[bug.id];
+                          if (isTasksOpen && isBugsOpen && linkedTaskId && storyTaskIdSet.has(linkedTaskId)) {
+                            if (!nestedBugsByTask[linkedTaskId]) nestedBugsByTask[linkedTaskId] = [];
+                            nestedBugsByTask[linkedTaskId].push(bug);
+                          } else {
+                            standaloneBugs.push(bug);
+                          }
+                        }
+
+                        const renderBugRow = (bug: Story) => {
+                          const isBugDone =
+                            (bug.status || "").toLowerCase() === "done" ||
+                            (bug.status || "").toLowerCase() === "completed";
+                          return (
+                            <div
+                              key={bug.id}
+                              className="flex items-center justify-between gap-2.5 py-1.5 hover:bg-[#191212] px-2.5 rounded-xl transition"
+                            >
+                              {/* Left end: Quick Mark Done toggle */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleStoryStatusChange(bug.id, isBugDone ? "new" : "done")
+                                }
+                                aria-label={
+                                  isBugDone
+                                    ? `Reopen ${bug.title}`
+                                    : `Mark ${bug.title} as done`
+                                }
+                                title={isBugDone ? "Reopen bug" : "Mark bug as done"}
+                                className={`shrink-0 grid h-5 w-5 place-items-center rounded-full border transition cursor-pointer ${
+                                  isBugDone
+                                    ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-400"
+                                    : "border-rose-500/45 text-transparent hover:border-emerald-400"
+                                }`}
+                              >
+                                <Check size={11} strokeWidth={3} />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setDrawerStoryId(bug.id)}
+                                className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                              >
+                                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-400">
+                                  <Bug size={11} />
+                                </span>
+                                <span className="flex items-center gap-1.5 truncate text-xs font-medium">
+                                  {bug.tracking_code && (
+                                    <span className="shrink-0 font-mono text-[10px] font-semibold text-rose-300/90 bg-rose-500/10 px-1.5 py-0.2 rounded border border-rose-500/25 tabular-nums">
+                                      #{bug.tracking_code}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`truncate ${
+                                      isBugDone ? "line-through text-zinc-500" : "text-zinc-200"
+                                    }`}
+                                  >
+                                    {bug.title}
+                                  </span>
+                                </span>
+                              </button>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {/* Assign Bug Popover */}
+                                {viewerType !== "client" && (
+                                  <div className="relative" onClick={(e) => e.stopPropagation()}>
+                                    {(() => {
+                                      const bugAssignee = bug.reviewers?.[0] || null;
+                                      const bugKey = `bug:${bug.id}`;
+                                      const isOpen = openTaskAssignId === bugKey;
+                                      const getInit = (n?: string | null) => {
+                                        const clean = (n || "?").trim();
+                                        const parts = clean.split(/\s+/);
+                                        return parts.length >= 2
+                                          ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+                                          : clean.slice(0, 2).toUpperCase();
+                                      };
+                                      return (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => setOpenTaskAssignId(isOpen ? null : bugKey)}
+                                            aria-label={`Assign ${bug.title}`}
+                                            title={
+                                              bugAssignee?.name
+                                                ? `Assigned: ${bugAssignee.name}`
+                                                : "Assign bug"
+                                            }
+                                            className={`grid h-7 w-7 place-items-center rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+                                              bugAssignee
+                                                ? "border-[#F97316]/35 bg-[#F97316]/10 text-[#FDBA74] hover:bg-[#F97316]/20"
+                                                : "border-[#26211D] bg-[#14110E] text-zinc-400 hover:border-[#3A322B] hover:text-zinc-200"
+                                            }`}
+                                          >
+                                            {bugAssignee ? (
+                                              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316]/25 text-[9px] font-bold text-[#FDBA74]">
+                                                {getInit(bugAssignee.name || bugAssignee.username)}
+                                              </span>
+                                            ) : (
+                                              <UserPlus size={13} />
+                                            )}
+                                          </button>
+
+                                          {isOpen && (
+                                            <>
+                                              <div
+                                                className="fixed inset-0 z-30"
+                                                onClick={() => setOpenTaskAssignId(null)}
+                                              />
+                                              <div className="absolute right-0 top-full mt-1.5 z-40 w-56 rounded-xl border border-[#2C2621] bg-[#12100E] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]">
+                                                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                                                  Assign Bug
+                                                </div>
+                                                {storyAssignableMembers.length === 0 ? (
+                                                  <div className="px-2 py-2.5 text-[11px] text-zinc-500">
+                                                    No team members in this project yet.
+                                                  </div>
+                                                ) : (
+                                                  <div className="max-h-48 overflow-y-auto space-y-0.5">
+                                                    {storyAssignableMembers.map((member) => {
+                                                      const isAssigned = Boolean(
+                                                        bugAssignee &&
+                                                          (bugAssignee.team_user_id === member.id ||
+                                                            bugAssignee.id === member.id ||
+                                                            (member.username &&
+                                                              bugAssignee.username?.toLowerCase() ===
+                                                                member.username.toLowerCase()) ||
+                                                            (member.name &&
+                                                              bugAssignee.name?.toLowerCase() ===
+                                                                member.name.toLowerCase()))
+                                                      );
+                                                      return (
+                                                        <button
+                                                          key={member.id}
+                                                          type="button"
+                                                          onClick={async () => {
+                                                            await handleToggleStoryAssignee(
+                                                              bug,
+                                                              member.id,
+                                                              !isAssigned
+                                                            );
+                                                            setOpenTaskAssignId(null);
+                                                          }}
+                                                          className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition cursor-pointer ${
+                                                            isAssigned
+                                                              ? "bg-[#F97316]/12 text-zinc-100"
+                                                              : "text-zinc-300 hover:bg-[#1C1815] hover:text-white"
+                                                          }`}
+                                                        >
+                                                          <div className="flex items-center gap-2 min-w-0">
+                                                            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1E1A16] border border-[#2E2924] text-[9px] font-bold text-zinc-300">
+                                                              {getInit(member.name)}
+                                                            </span>
+                                                            <span className="truncate font-medium">
+                                                              {member.name}
+                                                            </span>
+                                                          </div>
+                                                          <span
+                                                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                                              isAssigned
+                                                                ? "border-[#F97316] bg-[#F97316] text-white"
+                                                                : "border-[#3A322B] bg-[#0B0A09]"
+                                                            }`}
+                                                          >
+                                                            {isAssigned && (
+                                                              <Check size={10} strokeWidth={3} />
+                                                            )}
+                                                          </span>
+                                                        </button>
+                                                      );
+                                                    })}
+                                                  </div>
+                                                )}
+                                              </div>
+                                            </>
+                                          )}
+                                        </>
+                                      );
+                                    })()}
+                                  </div>
+                                )}
+
+                                <Select
+                                  value={
+                                    BUG_QUICK_STATUSES.some((st) => st.value === bug.status)
+                                      ? bug.status
+                                      : normalizeStoryStatus(bug.status)
+                                  }
+                                  onChange={(val) =>
+                                    handleStoryStatusChange(bug.id, val as StoryStatus)
+                                  }
+                                  ariaLabel={`Change status for ${bug.title}`}
+                                  size="sm"
+                                  align="right"
+                                  menuWidthClass="w-36"
+                                  triggerClassName="group inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#14110E] px-2 text-[10px] font-semibold text-zinc-200 outline-none transition hover:border-rose-400/50 focus:outline-none focus-visible:border-rose-400 focus-visible:ring-2 focus-visible:ring-rose-500/25 cursor-pointer"
+                                  options={BUG_QUICK_STATUSES.map((opt) => ({
+                                    value: opt.value,
+                                    label: opt.label,
+                                  }))}
+                                />
+
+                                {viewerType !== "client" && (
+                                  <DeleteConfirmPopover
+                                    label="Delete bug?"
+                                    title="Delete bug"
+                                    ariaLabel={`Delete ${bug.title}`}
+                                    onConfirm={() => deleteStoryById(bug.id)}
+                                  />
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => setDrawerStoryId(bug.id)}
+                                  aria-label={`Open details for ${bug.title}`}
+                                  title="Open bug details"
+                                  className="shrink-0 inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#14110E] px-2.5 text-[10px] font-semibold text-zinc-300 hover:border-rose-400/50 hover:text-rose-300 transition cursor-pointer"
+                                >
+                                  <ExternalLink size={11} />
+                                  <span className="hidden sm:inline">Details</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        };
 
                         return (
                           <div key={story.id || `story-${idx}`}>
@@ -2977,19 +3253,26 @@ export function ProjectWorkspace({
                                   <div className="flex items-center gap-3 min-w-0">
                                     <button
                                       type="button"
-                                      onClick={() =>
+                                      disabled={storyTasks.length === 0}
+                                      onClick={() => {
+                                        if (storyTasks.length === 0) return;
                                         setExpandedStoryTaskIds((prev) => ({
                                           ...prev,
                                           [story.id]: !prev[story.id],
-                                        }))
-                                      }
-                                      className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-300 hover:text-white transition cursor-pointer py-0.5"
+                                        }));
+                                      }}
+                                      className={`flex items-center gap-1.5 text-[11px] font-semibold transition py-0.5 ${
+                                        storyTasks.length === 0
+                                          ? "text-zinc-500 cursor-default"
+                                          : "text-zinc-300 hover:text-white cursor-pointer"
+                                      }`}
                                     >
-                                      {isTasksOpen ? (
-                                        <ChevronDown size={13} className="text-[#FB923C] shrink-0" />
-                                      ) : (
-                                        <ChevronUp size={13} className="rotate-90 text-zinc-500 shrink-0" />
-                                      )}
+                                      {storyTasks.length > 0 &&
+                                        (isTasksOpen ? (
+                                          <ChevronDown size={13} className="text-[#FB923C] shrink-0" />
+                                        ) : (
+                                          <ChevronUp size={13} className="rotate-90 text-zinc-500 shrink-0" />
+                                        ))}
                                       <CheckSquare size={12} className="text-[#F97316] shrink-0" />
                                       <span>Tasks</span>
                                       <span className="rounded-full bg-[#1A1614] border border-[#26211D] px-1.5 py-0.2 text-[10px] font-mono tabular-nums text-zinc-400">
@@ -3039,35 +3322,45 @@ export function ProjectWorkspace({
                               }
                             />
 
-                            {isTasksOpen && (
-                              <div className="ml-3 sm:ml-4 mt-1 pl-2.5 border-l-2 border-[#2C2621]">
-                                <div className="rounded-xl border border-[#26211D] bg-[#0D0B09] p-2.5 divide-y divide-[#1E1A16] shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
-                                  {storyTasks.length === 0 ? (
-                                    <div className="px-1.5 py-1.5 text-[11px] text-zinc-500">
-                                      No tasks linked to this story yet.
-                                    </div>
-                                  ) : (
-                                    storyTasks.map((task) => {
-                                      const isDone = task.status === "done";
-                                      const isBusy = togglingTaskId === task.id;
-                                      const primaryAssignee =
-                                        (Array.isArray(task.assignees) && task.assignees[0]) ||
-                                        (task.assignee_id || task.assignee_name
-                                          ? {
-                                              id: task.assignee_id || "",
-                                              name: task.assignee_name || "?",
-                                              username: "",
-                                            }
-                                          : null);
-                                      const hasAssignee = Boolean(
-                                        primaryAssignee &&
-                                          (primaryAssignee.id || primaryAssignee.name)
-                                      );
-                                      return (
-                                        <div
-                                          key={task.id}
-                                          className="flex items-center justify-between gap-2.5 py-2 hover:bg-[#171411] px-2 rounded-lg transition"
-                                        >
+                            {isTasksOpen && storyTasks.length > 0 && (
+                              <div className="relative ml-4 sm:ml-5 pt-1 pl-5">
+                                {storyTasks.map((task, taskIdx) => {
+                                  const isDone = task.status === "done";
+                                  const isBusy = togglingTaskId === task.id;
+                                  const primaryAssignee =
+                                    (Array.isArray(task.assignees) && task.assignees[0]) ||
+                                    (task.assignee_id || task.assignee_name
+                                      ? {
+                                          id: task.assignee_id || "",
+                                          name: task.assignee_name || "?",
+                                          username: "",
+                                        }
+                                      : null);
+                                  const hasAssignee = Boolean(
+                                    primaryAssignee &&
+                                      (primaryAssignee.id || primaryAssignee.name)
+                                  );
+                                  const taskNestedBugs = nestedBugsByTask[task.id] || [];
+                                  const isLastTask = taskIdx === storyTasks.length - 1;
+                                  const hasMoreBelow =
+                                    !isLastTask || (isBugsOpen && standaloneBugs.length > 0);
+                                  return (
+                                    <div key={task.id} className="relative pt-1.5">
+                                      {/* Continuous vertical trunk to next task / standalone bugs */}
+                                      {hasMoreBelow && (
+                                        <span
+                                          aria-hidden="true"
+                                          className="pointer-events-none absolute -left-5 top-0 bottom-0 w-[2px] bg-[#3A322B]"
+                                        />
+                                      )}
+                                      {/* Curved elbow from story trunk into this task tile */}
+                                      <span
+                                        aria-hidden="true"
+                                        className={`pointer-events-none absolute -left-5 w-5 rounded-bl-xl border-b-2 border-l-2 border-[#3A322B] ${
+                                          taskIdx === 0 ? "-top-1 h-[28px]" : "top-0 h-[24px]"
+                                        }`}
+                                      />
+                                      <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#26211D] bg-[#0D0B09] px-2.5 py-1.5 hover:border-[#3A322B] hover:bg-[#171411] transition shadow-[0_4px_12px_rgba(0,0,0,0.28)]">
                                           {/* Left end: Mark Done toggle */}
                                           <button
                                             type="button"
@@ -3106,8 +3399,8 @@ export function ProjectWorkspace({
 
                                           {/* Right end: Timer, Assign, Raise Bug, Delete, Details */}
                                           <div className="flex items-center gap-1.5 shrink-0">
-                                            {/* Start / Stop Timer */}
-                                            {viewerType !== "client" && (
+                                            {/* Start / Stop Timer (only for task assignee or creator) */}
+                                            {viewerType !== "client" && task.can_edit !== false && (
                                               activeTimer?.taskId === task.id ? (
                                                 <button
                                                   type="button"
@@ -3301,233 +3594,67 @@ export function ProjectWorkspace({
                                             </button>
                                           </div>
                                         </div>
-                                      );
-                                    })
-                                  )}
-                                </div>
+
+                                        {taskNestedBugs.length > 0 && (
+                                          <div className="relative ml-[20px] pl-5">
+                                            {taskNestedBugs.map((bug, bugIdx) => {
+                                              const isLastBug = bugIdx === taskNestedBugs.length - 1;
+                                              return (
+                                                <div key={bug.id} className="relative pt-1.5">
+                                                  {/* Continuation trunk to sibling bugs below */}
+                                                  {!isLastBug && (
+                                                    <span
+                                                      aria-hidden="true"
+                                                      className="pointer-events-none absolute -left-5 top-0 bottom-0 w-[2px] bg-rose-500/45"
+                                                    />
+                                                  )}
+                                                  {/* Curved branch elbow connecting task checkbox center to bug tile */}
+                                                  <span
+                                                    aria-hidden="true"
+                                                    className={`pointer-events-none absolute -left-5 w-5 rounded-bl-xl border-b-2 border-l-2 border-rose-500/45 ${
+                                                      bugIdx === 0 ? "-top-1.5 h-[calc(50%+9px)]" : "top-0 h-[calc(50%+3px)]"
+                                                    }`}
+                                                  />
+                                                  <div className="rounded-xl border border-rose-500/25 bg-[#110C0C] shadow-[0_4px_12px_rgba(0,0,0,0.28)]">
+                                                    {renderBugRow(bug)}
+                                                  </div>
+                                                </div>
+                                              );
+                                            })}
+                                          </div>
+                                        )}
+                                    </div>
+                                  );
+                                })}
                               </div>
                             )}
 
-                            {isBugsOpen && storyBugs.length > 0 && (
-                              <div className="ml-3 sm:ml-4 mt-1 pl-2.5 border-l-2 border-rose-500/35">
-                                <div className="rounded-xl border border-rose-500/20 bg-[#110C0C] p-2.5 divide-y divide-[#241A1A] shadow-[0_6px_18px_rgba(0,0,0,0.35)]">
-                                  {storyBugs.map((bug) => {
-                                    const isBugDone =
-                                      (bug.status || "").toLowerCase() === "done" ||
-                                      (bug.status || "").toLowerCase() === "completed";
-                                    return (
-                                    <div
-                                      key={bug.id}
-                                      className="flex items-center justify-between gap-2.5 py-2 hover:bg-[#191212] px-2 rounded-lg transition"
-                                    >
-                                      {/* Left end: Quick Mark Done toggle */}
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleStoryStatusChange(bug.id, isBugDone ? "new" : "done")
-                                        }
-                                        aria-label={
-                                          isBugDone
-                                            ? `Reopen ${bug.title}`
-                                            : `Mark ${bug.title} as done`
-                                        }
-                                        title={isBugDone ? "Reopen bug" : "Mark bug as done"}
-                                        className={`shrink-0 grid h-5 w-5 place-items-center rounded-full border transition cursor-pointer ${
-                                          isBugDone
-                                            ? "bg-emerald-500/20 border-emerald-400/60 text-emerald-400"
-                                            : "border-rose-500/45 text-transparent hover:border-emerald-400"
+                            {isBugsOpen && standaloneBugs.length > 0 && (
+                              <div className="relative ml-4 sm:ml-5 pt-1 pl-5">
+                                {standaloneBugs.map((bug, bugIdx) => {
+                                  const isLastBug = bugIdx === standaloneBugs.length - 1;
+                                  return (
+                                    <div key={bug.id} className="relative pt-1.5">
+                                      {!isLastBug && (
+                                        <span
+                                          aria-hidden="true"
+                                          className="pointer-events-none absolute -left-5 top-0 bottom-0 w-[2px] bg-rose-500/45"
+                                        />
+                                      )}
+                                      <span
+                                        aria-hidden="true"
+                                        className={`pointer-events-none absolute -left-5 w-5 rounded-bl-xl border-b-2 border-l-2 border-rose-500/45 ${
+                                          bugIdx === 0 && isTasksOpen && storyTasks.length > 0
+                                            ? "-top-1.5 h-[calc(50%+9px)]"
+                                            : "top-0 h-[calc(50%+3px)]"
                                         }`}
-                                      >
-                                        <Check size={11} strokeWidth={3} />
-                                      </button>
-
-                                      <button
-                                        type="button"
-                                        onClick={() => setDrawerStoryId(bug.id)}
-                                        className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
-                                      >
-                                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-400">
-                                          <Bug size={11} />
-                                        </span>
-                                        <span className="flex items-center gap-1.5 truncate text-xs font-medium">
-                                          {bug.tracking_code && (
-                                            <span className="shrink-0 font-mono text-[10px] font-semibold text-rose-300/90 bg-rose-500/10 px-1.5 py-0.2 rounded border border-rose-500/25 tabular-nums">
-                                              #{bug.tracking_code}
-                                            </span>
-                                          )}
-                                          <span
-                                            className={`truncate ${
-                                              isBugDone ? "line-through text-zinc-500" : "text-zinc-200"
-                                            }`}
-                                          >
-                                            {bug.title}
-                                          </span>
-                                        </span>
-                                      </button>
-
-                                      <div className="flex items-center gap-1.5 shrink-0">
-                                        {/* Assign Bug Popover */}
-                                        {viewerType !== "client" && (
-                                          <div className="relative" onClick={(e) => e.stopPropagation()}>
-                                            {(() => {
-                                              const bugAssignee = bug.reviewers?.[0] || null;
-                                              const bugKey = `bug:${bug.id}`;
-                                              const isOpen = openTaskAssignId === bugKey;
-                                              const getInit = (n?: string | null) => {
-                                                const clean = (n || "?").trim();
-                                                const parts = clean.split(/\s+/);
-                                                return parts.length >= 2
-                                                  ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-                                                  : clean.slice(0, 2).toUpperCase();
-                                              };
-                                              return (
-                                                <>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => setOpenTaskAssignId(isOpen ? null : bugKey)}
-                                                    aria-label={`Assign ${bug.title}`}
-                                                    title={
-                                                      bugAssignee?.name
-                                                        ? `Assigned: ${bugAssignee.name}`
-                                                        : "Assign bug"
-                                                    }
-                                                    className={`grid h-7 w-7 place-items-center rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
-                                                      bugAssignee
-                                                        ? "border-[#F97316]/35 bg-[#F97316]/10 text-[#FDBA74] hover:bg-[#F97316]/20"
-                                                        : "border-[#26211D] bg-[#14110E] text-zinc-400 hover:border-[#3A322B] hover:text-zinc-200"
-                                                    }`}
-                                                  >
-                                                    {bugAssignee ? (
-                                                      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316]/25 text-[9px] font-bold text-[#FDBA74]">
-                                                        {getInit(bugAssignee.name || bugAssignee.username)}
-                                                      </span>
-                                                    ) : (
-                                                      <UserPlus size={13} />
-                                                    )}
-                                                  </button>
-
-                                                  {isOpen && (
-                                                    <>
-                                                      <div
-                                                        className="fixed inset-0 z-30"
-                                                        onClick={() => setOpenTaskAssignId(null)}
-                                                      />
-                                                      <div className="absolute right-0 top-full mt-1.5 z-40 w-56 rounded-xl border border-[#2C2621] bg-[#12100E] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]">
-                                                        <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                                                          Assign Bug
-                                                        </div>
-                                                        {storyAssignableMembers.length === 0 ? (
-                                                          <div className="px-2 py-2.5 text-[11px] text-zinc-500">
-                                                            No team members in this project yet.
-                                                          </div>
-                                                        ) : (
-                                                          <div className="max-h-48 overflow-y-auto space-y-0.5">
-                                                            {storyAssignableMembers.map((member) => {
-                                                              const isAssigned = Boolean(
-                                                                bugAssignee &&
-                                                                  (bugAssignee.team_user_id === member.id ||
-                                                                    bugAssignee.id === member.id ||
-                                                                    (member.username &&
-                                                                      bugAssignee.username?.toLowerCase() ===
-                                                                        member.username.toLowerCase()) ||
-                                                                    (member.name &&
-                                                                      bugAssignee.name?.toLowerCase() ===
-                                                                        member.name.toLowerCase()))
-                                                              );
-                                                              return (
-                                                                <button
-                                                                  key={member.id}
-                                                                  type="button"
-                                                                  onClick={async () => {
-                                                                    await handleToggleStoryAssignee(
-                                                                      bug,
-                                                                      member.id,
-                                                                      !isAssigned
-                                                                    );
-                                                                    setOpenTaskAssignId(null);
-                                                                  }}
-                                                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition cursor-pointer ${
-                                                                    isAssigned
-                                                                      ? "bg-[#F97316]/12 text-zinc-100"
-                                                                      : "text-zinc-300 hover:bg-[#1C1815] hover:text-white"
-                                                                  }`}
-                                                                >
-                                                                  <div className="flex items-center gap-2 min-w-0">
-                                                                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1E1A16] border border-[#2E2924] text-[9px] font-bold text-zinc-300">
-                                                                      {getInit(member.name)}
-                                                                    </span>
-                                                                    <span className="truncate font-medium">
-                                                                      {member.name}
-                                                                    </span>
-                                                                  </div>
-                                                                  <span
-                                                                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                                                                      isAssigned
-                                                                        ? "border-[#F97316] bg-[#F97316] text-white"
-                                                                        : "border-[#3A322B] bg-[#0B0A09]"
-                                                                    }`}
-                                                                  >
-                                                                    {isAssigned && (
-                                                                      <Check size={10} strokeWidth={3} />
-                                                                    )}
-                                                                  </span>
-                                                                </button>
-                                                              );
-                                                            })}
-                                                          </div>
-                                                        )}
-                                                      </div>
-                                                    </>
-                                                  )}
-                                                </>
-                                              );
-                                            })()}
-                                          </div>
-                                        )}
-
-                                        <select
-                                          value={
-                                            STORY_QUICK_STATUSES.some((st) => st.value === bug.status)
-                                              ? bug.status
-                                              : normalizeStoryStatus(bug.status)
-                                          }
-                                          onChange={(e) =>
-                                            handleStoryStatusChange(bug.id, e.target.value as StoryStatus)
-                                          }
-                                          aria-label={`Change status for ${bug.title}`}
-                                          className="h-7 rounded-lg border border-[#26211D] bg-[#14110E] px-2 text-[10px] font-semibold text-zinc-200 outline-none focus:border-rose-400 cursor-pointer"
-                                        >
-                                          {STORY_QUICK_STATUSES.map((opt) => (
-                                            <option key={opt.value} value={opt.value}>
-                                              {opt.label}
-                                            </option>
-                                          ))}
-                                        </select>
-
-                                        {viewerType !== "client" && (
-                                          <DeleteConfirmPopover
-                                            label="Delete bug?"
-                                            title="Delete bug"
-                                            ariaLabel={`Delete ${bug.title}`}
-                                            onConfirm={() => deleteStoryById(bug.id)}
-                                          />
-                                        )}
-
-                                        <button
-                                          type="button"
-                                          onClick={() => setDrawerStoryId(bug.id)}
-                                          aria-label={`Open details for ${bug.title}`}
-                                          title="Open bug details"
-                                          className="shrink-0 inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#14110E] px-2.5 text-[10px] font-semibold text-zinc-300 hover:border-rose-400/50 hover:text-rose-300 transition cursor-pointer"
-                                        >
-                                          <ExternalLink size={11} />
-                                          <span className="hidden sm:inline">Details</span>
-                                        </button>
+                                      />
+                                      <div className="rounded-xl border border-rose-500/25 bg-[#110C0C] shadow-[0_4px_12px_rgba(0,0,0,0.28)]">
+                                        {renderBugRow(bug)}
                                       </div>
                                     </div>
-                                    );
-                                  })}
-                                </div>
+                                  );
+                                })}
                               </div>
                             )}
                           </div>

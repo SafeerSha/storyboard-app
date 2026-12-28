@@ -90,6 +90,9 @@ export interface Task {
   notes_count?: number;
   attachments_count?: number;
   total_logged_seconds?: number;
+  can_edit?: boolean;
+  canEdit?: boolean;
+  is_mine?: boolean;
   notes?: TaskNote[];
   attachments?: TaskAttachment[];
 }

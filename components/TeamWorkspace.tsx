@@ -541,26 +541,37 @@ export function TeamWorkspace({
   async function handleSaveStoryEditor(updated: any) {
     if (!editingStory) return;
     try {
+      const payload: Record<string, unknown> = {
+        title: updated.title,
+        description: updated.description,
+        acceptance_criteria: updated.acceptance_criteria,
+        assumptions: updated.assumptions,
+        clarifications: updated.clarifications,
+        epic_id: updated.epic_id || null,
+        status: updated.status,
+        feature_branch: updated.feature_branch ?? null,
+        pull_request_url: updated.pull_request_url ?? null,
+      };
+      if (
+        updated.story_type === "feature" ||
+        updated.story_type === "bug" ||
+        updated.story_type === "test"
+      ) {
+        payload.story_type = updated.story_type;
+      }
+
       const res = await fetch(`/api/stories/${editingStory.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: updated.title,
-          description: updated.description,
-          story_type: updated.story_type,
-          acceptance_criteria: updated.acceptance_criteria,
-          assumptions: updated.assumptions,
-          clarifications: updated.clarifications,
-          raw_requirement: updated.raw_requirement,
-          epic_id: updated.epic_id,
-          reviewer_ids: updated.reviewer_ids,
-          status: updated.status,
-          feature_branch: updated.feature_branch ?? null,
-          pull_request_url: updated.pull_request_url ?? null,
-        }),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to update story");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg = Array.isArray(data.message)
+          ? data.message.join(", ")
+          : data.error || data.message || "Failed to update story";
+        throw new Error(errMsg);
+      }
 
       setStories((v) => v.map((s) => (s.id === editingStory.id ? data.story : s)));
       setEditingStory(data.story);

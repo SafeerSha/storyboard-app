@@ -146,6 +146,7 @@ export function TasksWorkspace({
   const [statusFilter, setStatusFilter] = useState<string>(
     searchParams.get("status") || "all"
   );
+  const [scopeFilter, setScopeFilter] = useState<"mine" | "all">("mine");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [storyFilter, setStoryFilter] = useState<"all" | "linked" | "standalone">("all");
@@ -236,8 +237,14 @@ export function TasksWorkspace({
     }
   }, [searchParams]);
 
+  const scopeCounts = useMemo(() => {
+    const mine = tasks.filter((t) => t.can_edit !== false && t.is_mine !== false).length;
+    return { mine, all: tasks.length };
+  }, [tasks]);
+
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
+      if (scopeFilter === "mine" && task.can_edit === false) return false;
       if (fixedProjectId && task.project_id !== fixedProjectId) return false;
       if (!fixedProjectId && selectedProjectId !== "all" && task.project_id !== selectedProjectId) {
         return false;
@@ -271,6 +278,7 @@ export function TasksWorkspace({
     });
   }, [
     tasks,
+    scopeFilter,
     fixedProjectId,
     selectedProjectId,
     statusFilter,
@@ -280,15 +288,20 @@ export function TasksWorkspace({
     searchQuery,
   ]);
 
+  const scopedTasks = useMemo(
+    () => (scopeFilter === "mine" ? tasks.filter((t) => t.can_edit !== false) : tasks),
+    [tasks, scopeFilter]
+  );
+
   const stats = useMemo(() => {
     return {
-      total: tasks.length,
-      inProgress: tasks.filter((t) => t.status === "in_progress").length,
-      todo: tasks.filter((t) => t.status === "todo").length,
-      inReview: tasks.filter((t) => t.status === "in_review").length,
-      done: tasks.filter((t) => t.status === "done").length,
+      total: scopedTasks.length,
+      inProgress: scopedTasks.filter((t) => t.status === "in_progress").length,
+      todo: scopedTasks.filter((t) => t.status === "todo").length,
+      inReview: scopedTasks.filter((t) => t.status === "in_review").length,
+      done: scopedTasks.filter((t) => t.status === "done").length,
     };
-  }, [tasks]);
+  }, [scopedTasks]);
 
   const activePeekTask = useMemo(
     () => filteredTasks.find((t) => t.id === peekTaskId) ?? filteredTasks[0] ?? null,
@@ -555,6 +568,33 @@ export function TasksWorkspace({
               <div className="inline-flex rounded-xl border border-[#26211D] bg-[#12100E] p-1 text-xs">
                 <button
                   type="button"
+                  onClick={() => setScopeFilter("mine")}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+                    scopeFilter === "mine"
+                      ? "bg-[#F97316]/20 text-[#FB923C]"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  <span>My Tasks</span>
+                  <span className="font-mono text-[10px] opacity-80">{scopeCounts.mine}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScopeFilter("all")}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+                    scopeFilter === "all"
+                      ? "bg-[#F97316]/20 text-[#FB923C]"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  <span>All Tasks</span>
+                  <span className="font-mono text-[10px] opacity-80">{scopeCounts.all}</span>
+                </button>
+              </div>
+
+              <div className="inline-flex rounded-xl border border-[#26211D] bg-[#12100E] p-1 text-xs">
+                <button
+                  type="button"
                   onClick={() => setViewMode("list")}
                   className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
                     viewMode === "list"
@@ -728,18 +768,28 @@ export function TasksWorkspace({
                             <div className="flex items-start gap-3 min-w-0 flex-1">
                               <button
                                 type="button"
+                                disabled={task.can_edit === false}
                                 onClick={(e) => {
                                   e.stopPropagation();
+                                  if (task.can_edit === false) return;
                                   handleStatusChange(
                                     task.id,
                                     task.status === "done" ? "in_progress" : "done"
                                   );
                                 }}
-                                title={task.status === "done" ? "Reopen task" : "Mark completed"}
-                                className={`mt-0.5 h-5 w-5 rounded-full border grid place-items-center shrink-0 transition cursor-pointer ${
-                                  task.status === "done"
-                                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
-                                    : "border-zinc-700 hover:border-[#F97316] text-transparent hover:text-[#F97316]"
+                                title={
+                                  task.can_edit === false
+                                    ? "Read-only: only the task assignee or creator can update this task"
+                                    : task.status === "done"
+                                    ? "Reopen task"
+                                    : "Mark completed"
+                                }
+                                className={`mt-0.5 h-5 w-5 rounded-full border grid place-items-center shrink-0 transition ${
+                                  task.can_edit === false
+                                    ? "border-zinc-800 text-transparent opacity-50 cursor-not-allowed"
+                                    : task.status === "done"
+                                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 cursor-pointer"
+                                    : "border-zinc-700 hover:border-[#F97316] text-transparent hover:text-[#F97316] cursor-pointer"
                                 }`}
                               >
                                 <Check size={11} strokeWidth={2.8} />
@@ -790,51 +840,52 @@ export function TasksWorkspace({
                                     {formatDurationHms(Number(task.total_logged_seconds ?? 0))}
                                   </span>
                                 )}
-                              {(task.status === "todo" ||
-                                task.status === "in_progress" ||
-                                activeTimer?.taskId === task.id) && (
-                                <button
-                                  type="button"
-                                  disabled={timerBusy}
-                                  onClick={async (e) => {
-                                    e.stopPropagation();
-                                    if (activeTimer?.taskId === task.id) {
-                                      await stopTimer();
-                                    } else {
-                                      const wasTodo = task.status === "todo";
-                                      await startTimer(task.id);
-                                      if (wasTodo) {
-                                        setTasks((prev) =>
-                                          prev.map((t) =>
-                                            t.id === task.id ? { ...t, status: "in_progress" } : t
-                                          )
-                                        );
+                              {task.can_edit !== false &&
+                                (task.status === "todo" ||
+                                  task.status === "in_progress" ||
+                                  activeTimer?.taskId === task.id) && (
+                                  <button
+                                    type="button"
+                                    disabled={timerBusy}
+                                    onClick={async (e) => {
+                                      e.stopPropagation();
+                                      if (activeTimer?.taskId === task.id) {
+                                        await stopTimer();
+                                      } else {
+                                        const wasTodo = task.status === "todo";
+                                        await startTimer(task.id);
+                                        if (wasTodo) {
+                                          setTasks((prev) =>
+                                            prev.map((t) =>
+                                              t.id === task.id ? { ...t, status: "in_progress" } : t
+                                            )
+                                          );
+                                        }
                                       }
-                                    }
-                                  }}
-                                  className={`inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 leading-none ${
-                                    activeTimer?.taskId === task.id
-                                      ? "bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30"
-                                      : "bg-[#F97316]/18 border-[#F97316]/45 text-[#FDBA74] hover:bg-[#F97316]/30"
-                                  }`}
-                                >
-                                  {activeTimer?.taskId === task.id ? (
-                                    <>
-                                      <Square size={9} className="fill-current shrink-0" />
-                                      <span className="tabular-nums">
-                                        {formatDurationHms(
-                                          Number(task.total_logged_seconds ?? 0) + elapsedSeconds
-                                        )}
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Play size={9} className="fill-current shrink-0" />
-                                      <span>Start</span>
-                                    </>
-                                  )}
-                                </button>
-                              )}
+                                    }}
+                                    className={`inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 leading-none ${
+                                      activeTimer?.taskId === task.id
+                                        ? "bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30"
+                                        : "bg-[#F97316]/18 border-[#F97316]/45 text-[#FDBA74] hover:bg-[#F97316]/30"
+                                    }`}
+                                  >
+                                    {activeTimer?.taskId === task.id ? (
+                                      <>
+                                        <Square size={9} className="fill-current shrink-0" />
+                                        <span className="tabular-nums">
+                                          {formatDurationHms(
+                                            Number(task.total_logged_seconds ?? 0) + elapsedSeconds
+                                          )}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Play size={9} className="fill-current shrink-0" />
+                                        <span>Start</span>
+                                      </>
+                                    )}
+                                  </button>
+                                )}
                               <span
                                 className={`inline-flex h-6 items-center px-2 rounded-md border font-medium capitalize text-[11px] leading-none ${priorityClass}`}
                               >

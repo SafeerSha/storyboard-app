@@ -47,14 +47,21 @@ export function embedStoryTypeInDescription(description: string, storyType: Stor
 export const STORY_QUICK_STATUSES: Array<{ value: StoryStatus; label: string }> = [
   { value: "new", label: "New" },
   { value: "active", label: "Active" },
-  { value: "review", label: "Review" },
   { value: "done", label: "Done" },
+];
+
+export const BUG_QUICK_STATUSES: Array<{ value: StoryStatus; label: string }> = [
+  { value: "new", label: "New" },
+  { value: "active", label: "Active" },
+  { value: "done", label: "Done" },
+  { value: "not_a_bug", label: "Not a Bug" },
 ];
 
 export type StoryStatus =
   | "new"
   | "active"
   | "done"
+  | "not_a_bug"
   | "draft"
   | "review"
   | "changes_requested"

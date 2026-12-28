@@ -57,7 +57,7 @@ describe('TasksService.update', () => {
         findMany: vi.fn().mockResolvedValue([{ userId: actor.id }]),
       },
       task: {
-        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId }),
+        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId, createdById: actor.id }),
         update: updateMock,
       },
     } as unknown as PrismaService;
@@ -131,7 +131,7 @@ describe('TasksService.update', () => {
         findMany: vi.fn().mockResolvedValue([{ userId: actor.id }]),
       },
       task: {
-        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId }),
+        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId, createdById: actor.id }),
         update: updateMock,
       },
     } as unknown as PrismaService;
@@ -165,7 +165,7 @@ describe('TasksService.update', () => {
         findMany: vi.fn().mockResolvedValue([]),
       },
       task: {
-        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId }),
+        findUnique: vi.fn().mockResolvedValue({ id: taskId, projectId, createdById: actor.id }),
         update: updateMock,
       },
     } as unknown as PrismaService;
@@ -215,5 +215,60 @@ describe('TasksService.update', () => {
       ),
     ).rejects.toThrow(ForbiddenException);
     expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects editing a task created by and assigned to another user', async () => {
+    const updateMock = vi.fn();
+    const otherUserId = '88888888-8888-8888-8888-888888888888';
+    const mockPrisma = {
+      task: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: taskId,
+          projectId,
+          createdById: otherUserId,
+          assigneeId: otherUserId,
+          assigneeEmail: 'other@example.com',
+          assignees: [{ id: otherUserId, email: 'other@example.com', name: 'Other' }],
+        }),
+        update: updateMock,
+      },
+    } as unknown as PrismaService;
+
+    const mockProjectAccess = {
+      assertProjectAccess: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ProjectAccessService;
+
+    const service = new TasksService(mockPrisma, mockProjectAccess);
+    await expect(
+      service.update(taskId, { title: 'Tampered' }, actor),
+    ).rejects.toThrow(/Read-only/);
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects starting a timer on a task created by and assigned to another user', async () => {
+    const otherUserId = '88888888-8888-8888-8888-888888888888';
+    const txMock = vi.fn();
+    const mockPrisma = {
+      task: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: taskId,
+          projectId,
+          createdById: otherUserId,
+          assigneeId: otherUserId,
+          assigneeEmail: 'other@example.com',
+          assignees: [{ id: otherUserId, email: 'other@example.com', name: 'Other' }],
+          project: { id: projectId, name: 'Test Project' },
+        }),
+      },
+      $transaction: txMock,
+    } as unknown as PrismaService;
+
+    const mockProjectAccess = {
+      assertProjectAccess: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ProjectAccessService;
+
+    const service = new TasksService(mockPrisma, mockProjectAccess);
+    await expect(service.startTimer(taskId, {}, actor)).rejects.toThrow(/Read-only/);
+    expect(txMock).not.toHaveBeenCalled();
   });
 });

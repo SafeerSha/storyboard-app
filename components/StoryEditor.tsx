@@ -91,7 +91,7 @@ export function StoryEditor({
     reviewer_ids?: string[];
   };
   epics: Epic[];
-  onSave: (story: (GeneratedStory | Story) & { raw_requirement?: string | null; reviewer_ids?: string[] }) => void;
+  onSave: (story: (GeneratedStory | Story) & { raw_requirement?: string | null; reviewer_ids?: string[] }) => void | Promise<void>;
   onCancel: () => void;
   onCreateEpic: (name: string) => void;
   onDelete?: () => void;
@@ -423,18 +423,24 @@ export function StoryEditor({
 
   const assignedEpic = epics.find((e) => e.id === value.epic_id);
   const normalizedStatus = normalizeStoryStatus(value.status);
-  const effectiveStatus: StoryStatus =
-    value.status === "review" || value.status === "changes_requested"
-      ? value.status
-      : normalizedStatus;
-  const statusLabel = `${STORY_TYPE_CONFIG[value.story_type].label} · ${
-    effectiveStatus === "review"
-      ? "Review"
-      : effectiveStatus === "changes_requested"
-      ? "Changes Requested"
-      : getStoryStatusLabel(value.status)
-  }`;
+  const effectiveStatus: StoryLifecycleStatus = normalizedStatus;
+  const statusLabel = `${STORY_TYPE_CONFIG[value.story_type].label} · ${getStoryStatusLabel(value.status)}`;
   const [savingStatus, setSavingStatus] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const handleSaveClick = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        ...value,
+        status: (value.status || "new") as StoryStatus,
+        reviewer_ids: selectedReviewerIds,
+      } as any);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleStatusChange = async (newStatus: StoryStatus) => {
     if (isReadOnly || savingStatus) return;
@@ -468,9 +474,7 @@ export function StoryEditor({
 
         onFeedbackChange?.(storyId, newStatus);
         toast.success(
-          `Story status updated to ${
-            newStatus === "review" ? "Review" : getStoryStatusLabel(newStatus)
-          }`
+          `Story status updated to ${getStoryStatusLabel(newStatus)}`
         );
       } catch (err: any) {
         setValue((prev) => ({ ...prev, status: prevStatus }));
@@ -555,20 +559,6 @@ export function StoryEditor({
           >
             <Clock size={12} className={effectiveStatus === "active" ? "text-[#F97316]" : "text-[#64748B]"} />
             <span>Active</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={savingStatus}
-            onClick={() => handleStatusChange("review")}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-              effectiveStatus === "review"
-                ? "bg-white text-amber-700 shadow-xs border border-amber-300/60"
-                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
-            }`}
-          >
-            <Clock size={12} className={effectiveStatus === "review" ? "text-amber-500" : "text-[#64748B]"} />
-            <span>Review</span>
           </button>
 
           <button
@@ -745,15 +735,11 @@ export function StoryEditor({
             <Button
               variant="primary"
               size="sm"
-              onClick={() =>
-                onSave({
-                  ...value,
-                  status: (value.status || "new") as StoryStatus,
-                  reviewer_ids: selectedReviewerIds,
-                } as any)
-              }
+              isLoading={saving}
+              disabled={saving}
+              onClick={handleSaveClick}
             >
-              Save changes
+              {saving ? "Saving..." : "Save changes"}
             </Button>
             {onDelete && (
               <Button
@@ -1815,7 +1801,13 @@ export function StoryEditor({
 
       {/* Action Footer */}
       {layout === "sidebar" && (
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[rgba(15,23,42,0.06)] pt-5">
+        <div
+          className={
+            embedded
+              ? "sticky bottom-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#221E1A] bg-[#0B0A09]/95 backdrop-blur-md"
+              : "flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[rgba(15,23,42,0.06)] pt-5"
+          }
+        >
           <div className="flex items-center gap-2">
             {onDelete && (
               <Button
@@ -1846,21 +1838,17 @@ export function StoryEditor({
           </div>
 
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={onCancel}>
+            <Button variant="outline" size="sm" onClick={onCancel} disabled={saving}>
               Cancel
             </Button>
             <Button
               variant="primary"
               size="sm"
-              onClick={() =>
-                onSave({
-                  ...value,
-                  status: (value.status || "new") as StoryStatus,
-                  reviewer_ids: selectedReviewerIds,
-                } as any)
-              }
+              isLoading={saving}
+              disabled={saving}
+              onClick={handleSaveClick}
             >
-              Save changes
+              {saving ? "Saving..." : "Save changes"}
             </Button>
           </div>
         </div>

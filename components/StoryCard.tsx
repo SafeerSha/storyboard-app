@@ -16,8 +16,10 @@ import {
 import { DeleteConfirmPopover } from "@/components/ui/DeleteConfirmPopover";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Select } from "@/components/ui/Select";
+import { Tooltip } from "@/components/ui/Tooltip";
 import {
   STORY_QUICK_STATUSES,
+  BUG_QUICK_STATUSES,
   STORY_TYPE_CONFIG,
   extractStoryType,
   normalizeStoryStatus,
@@ -297,37 +299,41 @@ export function StoryCard({
           )}
           {assignableMembers && onToggleAssignee && (
             <div ref={assignRef} className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setAssignOpen((prev) => !prev);
-                }}
-                aria-label={`Assign members to ${story.title}`}
-                title={
+              <Tooltip
+                content={
                   assignedList.length > 0
                     ? `Assigned: ${assignedList.map((r) => r.name || r.username).join(", ")}`
                     : "Assign to team member"
                 }
-                className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition cursor-pointer ${
-                  assignedList.length > 0
-                    ? "border-[#F97316]/35 bg-[#F97316]/12 text-[#FB923C] hover:bg-[#F97316]/20"
-                    : "border-transparent text-zinc-400 hover:border-[#2E2924] hover:bg-[#1A1614] hover:text-zinc-200"
-                }`}
+                disabled={assignOpen}
               >
-                {assignedList.length > 0 ? (
-                  <>
-                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316]/25 text-[9px] font-bold text-[#FDBA74]">
-                      {getInitials(assignedList[0].name || assignedList[0].username)}
-                    </span>
-                    {assignedList.length > 1 && (
-                      <span className="text-[10px] font-mono">+{assignedList.length - 1}</span>
-                    )}
-                  </>
-                ) : (
-                  <UserPlus size={13} />
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setAssignOpen((prev) => !prev);
+                  }}
+                  aria-label={`Assign members to ${story.title}`}
+                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition cursor-pointer ${
+                    assignedList.length > 0
+                      ? "border-[#F97316]/35 bg-[#F97316]/12 text-[#FB923C] hover:bg-[#F97316]/20"
+                      : "border-transparent text-zinc-400 hover:border-[#2E2924] hover:bg-[#1A1614] hover:text-zinc-200"
+                  }`}
+                >
+                  {assignedList.length > 0 ? (
+                    <>
+                      <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#F97316]/25 text-[9px] font-bold text-[#FDBA74]">
+                        {getInitials(assignedList[0].name || assignedList[0].username)}
+                      </span>
+                      {assignedList.length > 1 && (
+                        <span className="text-[10px] font-mono">+{assignedList.length - 1}</span>
+                      )}
+                    </>
+                  ) : (
+                    <UserPlus size={13} />
+                  )}
+                </button>
+              </Tooltip>
 
               {assignOpen && (
                 <div
@@ -410,40 +416,47 @@ export function StoryCard({
               onKeyDown={(e) => e.stopPropagation()}
               className="shrink-0"
             >
-              <Select
-                value={
-                  STORY_QUICK_STATUSES.some((s) => s.value === story.status)
-                    ? story.status
-                    : statusVariant
-                }
-                onChange={(val) => onStatusChange(story, val as StoryStatus)}
-                ariaLabel={`Change status for ${story.title}`}
-                size="sm"
-                align="right"
-                menuWidthClass="w-32"
-                triggerClassName="group inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#080706] px-2 text-[11px] font-semibold text-zinc-100 outline-none transition hover:border-[#F97316]/50 focus:outline-none focus-visible:border-[#F97316] focus-visible:ring-2 focus-visible:ring-[#F97316]/25 cursor-pointer"
-                options={STORY_QUICK_STATUSES.map((opt) => ({
-                  value: opt.value,
-                  label: opt.label,
-                }))}
-              />
+              <Tooltip content="Change status">
+                <Select
+                  value={
+                    (storyType === "bug" ? BUG_QUICK_STATUSES : STORY_QUICK_STATUSES).some(
+                      (s) => s.value === story.status
+                    )
+                      ? story.status
+                      : statusVariant
+                  }
+                  onChange={(val) => onStatusChange(story, val as StoryStatus)}
+                  ariaLabel={`Change status for ${story.title}`}
+                  size="sm"
+                  align="right"
+                  menuWidthClass="w-36"
+                  triggerClassName="group inline-flex h-7 items-center gap-1.5 rounded-lg border border-[#26211D] bg-[#080706] px-2 text-[11px] font-semibold text-zinc-100 outline-none transition hover:border-[#F97316]/50 focus:outline-none focus-visible:border-[#F97316] focus-visible:ring-2 focus-visible:ring-[#F97316]/25 cursor-pointer"
+                  options={(storyType === "bug" ? BUG_QUICK_STATUSES : STORY_QUICK_STATUSES).map(
+                    (opt) => ({
+                      value: opt.value,
+                      label: opt.label,
+                    })
+                  )}
+                />
+              </Tooltip>
             </div>
           ) : (
             <Badge variant={statusVariant} size="sm" className="shrink-0" />
           )}
           {onCopyMcpPrompt && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onCopyMcpPrompt(story);
-              }}
-              aria-label={`Copy MCP prompt for ${story.title}`}
-              title="Copy MCP prompt for this story"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-transparent text-zinc-400 hover:border-[#F97316]/35 hover:bg-[#F97316]/10 hover:text-[#FB923C] transition cursor-pointer"
-            >
-              <Copy size={13} />
-            </button>
+            <Tooltip content="Copy MCP prompt" align="right">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCopyMcpPrompt(story);
+                }}
+                aria-label={`Copy MCP prompt for ${story.title}`}
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-transparent text-zinc-400 hover:border-[#F97316]/35 hover:bg-[#F97316]/10 hover:text-[#FB923C] transition cursor-pointer"
+              >
+                <Copy size={13} />
+              </button>
+            </Tooltip>
           )}
           {onDelete && (
             <DeleteConfirmPopover

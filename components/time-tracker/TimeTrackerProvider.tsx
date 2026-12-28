@@ -196,8 +196,28 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
         return;
       }
       const data = await res.json();
+      const stoppedList: Array<{
+        taskId: string;
+        taskTitle?: string | null;
+        durationSeconds: number;
+      }> = Array.isArray(data?.stoppedTimers) ? data.stoppedTimers : [];
+      for (const stopped of stoppedList) {
+        window.dispatchEvent(
+          new CustomEvent("storyboard:time-log-updated", {
+            detail: { taskId: stopped.taskId, durationSeconds: stopped.durationSeconds },
+          }),
+        );
+      }
       setActiveTimer(data?.activeTimer ?? null);
-      toast.success("Timer started");
+      if (stoppedList.length > 0) {
+        const prev = stoppedList[0];
+        const prevLabel = prev.taskTitle ? ` on "${prev.taskTitle}"` : "";
+        toast.success(
+          `Saved ${formatDurationHms(prev.durationSeconds)}${prevLabel} · New timer started`,
+        );
+      } else {
+        toast.success("Timer started");
+      }
     } catch {
       closePiP();
       toast.error("Failed to start timer");
