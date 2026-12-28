@@ -245,6 +245,33 @@ describe('TasksService.update', () => {
     expect(updateMock).not.toHaveBeenCalled();
   });
 
+  it('rejects starting a timer for the creator when task is assigned to someone else', async () => {
+    const otherUserId = '88888888-8888-8888-8888-888888888888';
+    const txMock = vi.fn();
+    const mockPrisma = {
+      task: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: taskId,
+          projectId,
+          createdById: actor.id,
+          assigneeId: otherUserId,
+          assigneeEmail: 'other@example.com',
+          assignees: [{ id: otherUserId, email: 'other@example.com', name: 'Other' }],
+          project: { id: projectId, name: 'Test Project' },
+        }),
+      },
+      $transaction: txMock,
+    } as unknown as PrismaService;
+
+    const mockProjectAccess = {
+      assertProjectAccess: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ProjectAccessService;
+
+    const service = new TasksService(mockPrisma, mockProjectAccess);
+    await expect(service.startTimer(taskId, {}, actor)).rejects.toThrow(/Read-only/);
+    expect(txMock).not.toHaveBeenCalled();
+  });
+
   it('rejects starting a timer on a task created by and assigned to another user', async () => {
     const otherUserId = '88888888-8888-8888-8888-888888888888';
     const txMock = vi.fn();

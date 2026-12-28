@@ -32,20 +32,25 @@ export class TasksService {
     },
     actor: AuthActor,
   ): boolean {
-    if (task.createdById && task.createdById === actor.id) return true;
-    if (task.assigneeId && task.assigneeId === actor.id) return true;
-
     const actorEmail = (actor.email ?? '').toLowerCase().trim();
-    if (
-      actorEmail &&
-      task.assigneeEmail &&
-      task.assigneeEmail.toLowerCase().trim() === actorEmail
-    ) {
-      return true;
-    }
+    const list = Array.isArray(task.assignees) ? task.assignees : [];
+    const hasAssignee = Boolean(
+      task.assigneeId ||
+        (task.assigneeEmail && task.assigneeEmail.trim()) ||
+        list.some((a) => a && typeof a === 'object' && ((a as any).id || (a as any).email)),
+    );
 
-    if (Array.isArray(task.assignees)) {
-      for (const a of task.assignees) {
+    // If the task is assigned, ONLY the assignee may edit or start a timer.
+    if (hasAssignee) {
+      if (task.assigneeId && task.assigneeId === actor.id) return true;
+      if (
+        actorEmail &&
+        task.assigneeEmail &&
+        task.assigneeEmail.toLowerCase().trim() === actorEmail
+      ) {
+        return true;
+      }
+      for (const a of list) {
         if (!a || typeof a !== 'object') continue;
         const entry = a as { id?: string | null; email?: string | null };
         if (entry.id && entry.id === actor.id) return true;
@@ -57,9 +62,11 @@ export class TasksService {
           return true;
         }
       }
+      return false;
     }
 
-    return false;
+    // Unassigned task: creator owns it until assigned.
+    return Boolean(task.createdById && task.createdById === actor.id);
   }
 
   private assertCanModifyTask(

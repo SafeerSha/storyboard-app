@@ -83,6 +83,7 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [organizations, setOrganizations] = useState<OrgSummary[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string>("all");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -130,15 +131,23 @@ export default function ProjectsPage() {
     setLoading(true);
     setError("");
     try {
-      const [projRes, orgRes] = await Promise.all([
+      const [projRes, orgRes, meRes] = await Promise.all([
         fetch("/api/projects"),
         fetch("/api/organizations", { headers: { "x-skip-loader": "1" } }).catch(() => null),
+        fetch("/api/auth/me", { headers: { "x-skip-loader": "1" } }).catch(() => null),
       ]);
       const data = await projRes.json();
       if (!projRes.ok) throw new Error(data.error || "Failed to load projects");
       setProjects(data.projects ?? []);
       setIsSuperAdmin(Boolean(data.isSuperAdmin));
       setFreelancers(data.freelancers ?? []);
+
+      let uid: string | null = null;
+      if (meRes?.ok) {
+        const meData = await meRes.json().catch(() => null);
+        uid = meData?.user?.id || meData?.id || null;
+        if (uid) setCurrentUserId(uid);
+      }
 
       if (orgRes?.ok) {
         const orgData = await orgRes.json().catch(() => null);
@@ -148,10 +157,23 @@ export default function ProjectsPage() {
         const myOrgs = rawOrgs.filter((o) => Boolean(o.role));
         setOrganizations(myOrgs);
         const ownOrg = myOrgs.find((o) => o.role === "owner");
-        setSelectedOrgId((prev) => {
-          if (prev !== "all" && myOrgs.some((o) => o.id === prev)) return prev;
-          return ownOrg?.id ?? "all";
-        });
+
+        let savedOrg: string | null = null;
+        if (typeof window !== "undefined" && uid) {
+          try {
+            savedOrg = window.localStorage.getItem(`reqly:selected-org:${uid}`);
+          } catch {
+            savedOrg = null;
+          }
+        }
+
+        if (savedOrg === "all") {
+          setSelectedOrgId("all");
+        } else if (savedOrg && myOrgs.some((o) => o.id === savedOrg)) {
+          setSelectedOrgId(savedOrg);
+        } else {
+          setSelectedOrgId(ownOrg?.id ?? "all");
+        }
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load projects");
@@ -489,7 +511,16 @@ export default function ProjectsPage() {
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <Select
               value={selectedOrgId}
-              onChange={(val) => setSelectedOrgId(val)}
+              onChange={(val) => {
+                setSelectedOrgId(val);
+                if (typeof window !== "undefined" && currentUserId) {
+                  try {
+                    window.localStorage.setItem(`reqly:selected-org:${currentUserId}`, val);
+                  } catch {
+                    // Ignore storage quota / privacy mode errors
+                  }
+                }
+              }}
               options={orgOptions}
               ariaLabel="Switch organization"
               size="sm"
