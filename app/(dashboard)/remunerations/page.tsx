@@ -239,7 +239,7 @@ export default function RemunerationsPage() {
                 <div>
                   <p className="text-sm font-semibold">Database setup required</p>
                   <p className="text-xs mt-0.5">
-                    Please run <code className="bg-amber-500/20 px-1 rounded">supabase/remuneration_tracking.sql</code> in the Supabase SQL Editor to enable Remuneration Tracking.
+                    Remuneration tracking schema is not yet available. Ensure your NestJS backend database migrations are up to date.
                   </p>
                 </div>
               </div>

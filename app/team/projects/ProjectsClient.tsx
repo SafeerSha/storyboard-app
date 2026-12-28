@@ -15,7 +15,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import type { TeamAssignedProject } from "@/lib/team-projects";
+export interface TeamAssignedProject {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  created_at?: string;
+  updated_at?: string;
+}
 
 export interface ProjectWithStats extends TeamAssignedProject {
   totalStories: number;

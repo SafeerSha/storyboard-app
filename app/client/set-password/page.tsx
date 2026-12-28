@@ -1,21 +1,23 @@
 import { redirect } from "next/navigation";
-import { getAuthenticatedClient } from "@/lib/client-session";
+import { backendFetchJson } from "@/lib/backend-server";
 import { SetPasswordForm } from "./SetPasswordForm";
 import { StoryBoardLogoMark } from "@/components/brand/StoryBoardLogo";
 
 export const dynamic = "force-dynamic";
 
 export default async function SetPasswordPage() {
-  // Server-side guard: allow session with pending password change
-  const client = await getAuthenticatedClient({ allowPendingPasswordChange: true });
+  const me = await backendFetchJson<{
+    actorType?: string;
+    user?: { id?: string; name?: string | null; isPasswordChanged?: boolean } | null;
+  }>("/api/auth/me");
 
   // 1. If not authenticated, bounce to login
-  if (!client) {
+  if (!me?.user?.id || me.actorType !== "client") {
     redirect("/login");
   }
 
   // 2. If password has already been set, forbid accessing onboarding; bounce to client portal
-  if (client.is_password_changed) {
+  if (me.user.isPasswordChanged !== false) {
     redirect("/client");
   }
 
@@ -34,7 +36,7 @@ export default async function SetPasswordPage() {
           </p>
         </div>
 
-        <SetPasswordForm clientName={client.name} />
+        <SetPasswordForm clientName={me.user.name || "Client"} />
       </div>
     </main>
   );

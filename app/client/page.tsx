@@ -13,9 +13,7 @@ import {
   Layers,
   ListTodo,
 } from "lucide-react";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getAuthenticatedClient } from "@/lib/client-session";
-import { backendFetchJson, isNestBackendEnabled } from "@/lib/backend-server";
+import { backendFetchJson } from "@/lib/backend-server";
 import { Button } from "@/components/ui/Button";
 import { ClientStoryCard, type EnrichedClientStory } from "@/components/clients/ClientStoryCard";
 import type { Story, Epic } from "@/lib/types";
@@ -33,135 +31,45 @@ export default async function ClientOverviewPage() {
   const epicStats: Record<string, { total: number; approved: number }> = {};
   let clientQuotation: any = null;
 
-  if (isNestBackendEnabled()) {
-    const me = await backendFetchJson<{
-      actorType?: string;
-      user?: { id?: string; name?: string | null; isPasswordChanged?: boolean } | null;
-    }>("/api/auth/me");
-    if (!me?.user?.id || me.actorType !== "client") redirect("/login");
-    if (me.user.isPasswordChanged === false) redirect("/client/set-password");
+  const me = await backendFetchJson<{
+    actorType?: string;
+    user?: { id?: string; name?: string | null; isPasswordChanged?: boolean } | null;
+  }>("/api/auth/me");
+  if (!me?.user?.id || me.actorType !== "client") redirect("/login");
+  if (me.user.isPasswordChanged === false) redirect("/client/set-password");
 
-    const [projRes, storiesRes, notesRes, estRes] = await Promise.all([
-      backendFetchJson<any>("/api/client/project"),
-      backendFetchJson<any[]>("/api/client/stories"),
-      backendFetchJson<any[]>("/api/client/notes"),
-      backendFetchJson<{ estimates?: any[] }>("/api/client/estimates"),
-    ]);
+  const [projRes, storiesRes, notesRes, estRes] = await Promise.all([
+    backendFetchJson<any>("/api/client/project"),
+    backendFetchJson<any[]>("/api/client/stories"),
+    backendFetchJson<any[]>("/api/client/notes"),
+    backendFetchJson<{ estimates?: any[] }>("/api/client/estimates"),
+  ]);
 
-    project = projRes ? { name: projRes.name, description: projRes.description } : null;
-    epics = Array.isArray(projRes?.epics) ? (projRes.epics as Epic[]) : [];
-    const allStories = Array.isArray(storiesRes) ? storiesRes : [];
-    const notesList = Array.isArray(notesRes) ? notesRes : [];
-    sharedNotesCount = notesList.filter((n) => n?.status !== "archived").length;
-    clientQuotation = Array.isArray(estRes?.estimates) ? (estRes.estimates[0] ?? null) : null;
+  project = projRes ? { name: projRes.name, description: projRes.description } : null;
+  epics = Array.isArray(projRes?.epics) ? (projRes.epics as Epic[]) : [];
+  const allStories = Array.isArray(storiesRes) ? storiesRes : [];
+  const notesList = Array.isArray(notesRes) ? notesRes : [];
+  sharedNotesCount = notesList.filter((n) => n?.status !== "archived").length;
+  clientQuotation = Array.isArray(estRes?.estimates) ? (estRes.estimates[0] ?? null) : null;
 
-    total = allStories.length;
-    for (const s of allStories) {
-      const isApproved =
-        s.clientReviewStatus === "approved" ||
-        s.client_review_status === "approved" ||
-        s.status === "approved";
-      const isChanges =
-        s.clientReviewStatus === "changes_requested" ||
-        s.client_review_status === "changes_requested" ||
-        s.status === "changes_requested";
-      if (isApproved) approved += 1;
-      else needsAction += 1;
-      if (isChanges) changes += 1;
+  total = allStories.length;
+  for (const s of allStories) {
+    const isApproved =
+      s.clientReviewStatus === "approved" ||
+      s.client_review_status === "approved" ||
+      s.status === "approved";
+    const isChanges =
+      s.clientReviewStatus === "changes_requested" ||
+      s.client_review_status === "changes_requested" ||
+      s.status === "changes_requested";
+    if (isApproved) approved += 1;
+    else needsAction += 1;
+    if (isChanges) changes += 1;
 
-      const k = s.epicId || s.epic_id || "uncategorized";
-      if (!epicStats[k]) epicStats[k] = { total: 0, approved: 0 };
-      epicStats[k].total += 1;
-      if (isApproved) epicStats[k].approved += 1;
-    }
-  } else {
-    const client = await getAuthenticatedClient({ allowPendingPasswordChange: true });
-    if (!client) redirect("/login");
-    if (!client.is_password_changed) redirect("/client/set-password");
-
-    const db = createAdminClient();
-
-    // Parallel server queries for Overview
-    const [
-      { data: projectData },
-      { count: totalStoriesCount },
-      { count: approvedStoriesCount },
-      { count: changesRequestedCount },
-      { count: needsActionCount },
-      { data: epicsData },
-      { data: storyEpicMap },
-      { data: quotationData },
-      sharedNotesRes,
-    ] = await Promise.all([
-      db
-        .from("projects")
-        .select("name, description")
-        .eq("id", client.project_id)
-        .single(),
-      db
-        .from("stories")
-        .select("id", { count: "exact", head: true })
-        .eq("project_id", client.project_id),
-      db
-        .from("stories")
-        .select("id", { count: "exact", head: true })
-        .eq("project_id", client.project_id)
-        .or("client_review_status.eq.approved,status.eq.approved"),
-      db
-        .from("stories")
-        .select("id", { count: "exact", head: true })
-        .eq("project_id", client.project_id)
-        .or("client_review_status.eq.changes_requested,status.eq.changes_requested"),
-      db
-        .from("stories")
-        .select("id", { count: "exact", head: true })
-        .eq("project_id", client.project_id)
-        .neq("client_review_status", "approved")
-        .neq("status", "approved"),
-      db
-        .from("epics")
-        .select("id, name, description, created_at")
-        .eq("project_id", client.project_id)
-        .order("created_at", { ascending: false }),
-      db
-        .from("stories")
-        .select("id, epic_id, status, client_review_status")
-        .eq("project_id", client.project_id),
-      db
-        .from("remuneration_estimates")
-        .select("id, currency, final_amount, final_total_hours, project_summary, updated_at, created_at")
-        .eq("project_id", client.project_id)
-        .order("created_at", { ascending: false }),
-      db
-        .from("project_notes")
-        .select("id", { count: "exact", head: true })
-        .eq("project_id", client.project_id)
-        .eq("is_client_visible", true)
-        .neq("status", "archived"),
-    ]);
-
-    project = projectData;
-    sharedNotesCount = sharedNotesRes?.count ?? 0;
-    total = totalStoriesCount ?? 0;
-    approved = approvedStoriesCount ?? 0;
-    changes = changesRequestedCount ?? 0;
-    needsAction = needsActionCount ?? 0;
-    epics = (epicsData || []) as Epic[];
-
-    (storyEpicMap || []).forEach((s) => {
-      const k = s.epic_id || "uncategorized";
-      if (!epicStats[k]) epicStats[k] = { total: 0, approved: 0 };
-      epicStats[k].total += 1;
-      if (s.client_review_status === "approved" || s.status === "approved") {
-        epicStats[k].approved += 1;
-      }
-    });
-
-    clientQuotation = (quotationData || []).find((est: any) => {
-      const pub = est.project_summary?.publishing;
-      if (!pub || pub.status === "draft") return false;
-      return Array.isArray(pub.published_to_client_ids) && pub.published_to_client_ids.includes(client.id);
-    });
+    const k = s.epicId || s.epic_id || "uncategorized";
+    if (!epicStats[k]) epicStats[k] = { total: 0, approved: 0 };
+    epicStats[k].total += 1;
+    if (isApproved) epicStats[k].approved += 1;
   }
 
   const progressPercent = total ? Math.round((approved / total) * 100) : 0;

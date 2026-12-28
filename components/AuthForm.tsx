@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, AtSign, Mail, ShieldCheck, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
 import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
 import { ForgotPasswordModal } from "@/components/ForgotPasswordModal";
@@ -60,23 +59,6 @@ export function AuthForm() {
               : "Server is temporarily unavailable. Please try again in a moment.",
           );
         }
-      }
-
-      if (data.action === "SUPABASE_AUTH") {
-        const supabase = createClient();
-        const { error: authError } = await supabase.auth.signInWithPassword({
-          email: identifier,
-          password,
-        });
-
-        if (authError) throw authError;
-
-        success = true;
-        setIsRedirecting(true);
-        toast.success("Login successful");
-        router.push("/");
-        router.refresh();
-        return;
       }
 
       if (!res.ok) {

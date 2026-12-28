@@ -1,8 +1,6 @@
 import { FreelancerLayout } from "@/components/layout/FreelancerLayout";
-import { backendFetchJson, isNestBackendEnabled } from "@/lib/backend-server";
-import { createServerClient } from "@supabase/ssr";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { cookies, headers } from "next/headers";
+import { backendFetchJson } from "@/lib/backend-server";
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +27,7 @@ export default async function DashboardRootLayout({
       email,
       role,
     };
-  } else if (isNestBackendEnabled()) {
+  } else {
     const me = await backendFetchJson<{
       actorType?: string;
       user?: {
@@ -51,58 +49,6 @@ export default async function DashboardRootLayout({
             ? "collaborator"
             : me.user.role || me.actorType || "freelancer",
       };
-    }
-  } else {
-    // 2. Fallback path if headers were not present (e.g. direct server rendering without middleware hit)
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.SUPABASE_URL!,
-      process.env.SUPABASE_PUBLISHABLE_KEY!,
-      {
-        cookies: {
-          getAll: () => cookieStore.getAll(),
-          setAll: () => {},
-        },
-      }
-    );
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (user) {
-      const adminClient = createAdminClient();
-      const { data: profile } = await adminClient
-        .from("freelancer_profiles")
-        .select("id, name, email, role, status")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      const role = profile?.role || "freelancer";
-      const name =
-        profile?.name ||
-        user.user_metadata?.name ||
-        user.email?.split("@")[0] ||
-        "Freelancer";
-
-      initialUser = {
-        id: user.id,
-        name,
-        email: user.email || "",
-        role,
-      };
-    } else {
-      // Check if team member is logged in
-      const { getAuthenticatedTeamUser } = await import("@/lib/team-session");
-      const teamUser = await getAuthenticatedTeamUser();
-      if (teamUser) {
-        initialUser = {
-          id: teamUser.id,
-          name: teamUser.name,
-          email: teamUser.username,
-          role: "collaborator",
-        };
-      }
     }
   }
 

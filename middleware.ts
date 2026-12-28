@@ -2,8 +2,6 @@
 import "@/lib/env";
 import { type NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
-import { createServerClient } from "@supabase/ssr";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 const TEAM_COOKIE = "storyboard_team_session";
 const FREELANCER_COOKIE = "storyboard_session";
@@ -90,64 +88,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  // 2b. NestJS Backend Auth path (when USE_NEST_BACKEND=true)
-  if (process.env.USE_NEST_BACKEND === "true") {
-    const nestUser = await resolveNestSession(request);
-    const isInboxPath = pathname === "/inbox" || pathname.startsWith("/inbox/");
-    const protectedFreelancerPath =
-      pathname === "/" ||
-      pathname.startsWith("/clients") ||
-      pathname.startsWith("/projects") ||
-      pathname.startsWith("/project") ||
-      pathname.startsWith("/settings") ||
-      pathname.startsWith("/users");
-
-    if (isInboxPath) {
-      if (!nestUser && !hasTeamSession) {
-        return NextResponse.redirect(new URL("/login", request.url));
-      }
-    } else if (protectedFreelancerPath && !nestUser) {
-      return NextResponse.redirect(new URL("/login", request.url));
-    }
-
-    if (pathname === "/login" && nestUser) {
-      return NextResponse.redirect(new URL("/", request.url));
-    }
-
-    if (nestUser) {
-      const requestHeaders = new Headers(request.headers);
-      requestHeaders.set("x-user-id", nestUser.id);
-      requestHeaders.set("x-user-email", nestUser.email);
-      requestHeaders.set("x-user-role", nestUser.role);
-      requestHeaders.set("x-user-name", encodeURIComponent(nestUser.name));
-      return NextResponse.next({ request: { headers: requestHeaders } });
-    }
-
-    return NextResponse.next({ request });
-  }
-
-  // 3. Supabase Auth for Freelancer / Admin routes
-  let response = NextResponse.next({ request });
-  const supabase = createServerClient(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll: () => request.cookies.getAll(),
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-        },
-      },
-    }
-  );
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  // Protect Freelancer routes
+  // 3. NestJS Backend Auth for Freelancer / Admin routes
+  const nestUser = await resolveNestSession(request);
   const isInboxPath = pathname === "/inbox" || pathname.startsWith("/inbox/");
   const protectedFreelancerPath =
     pathname === "/" ||
@@ -158,88 +100,27 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/users");
 
   if (isInboxPath) {
-    if (!user && !hasTeamSession) {
+    if (!nestUser && !hasTeamSession) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
-  } else if (protectedFreelancerPath && !user) {
+  } else if (protectedFreelancerPath && !nestUser) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  if (pathname === "/login" && user) {
+  if (pathname === "/login" && nestUser) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-
-  // Super Admin & Profile verification
-  let isSuperAdmin = false;
-  let profileName = "";
-  let profileRole = "freelancer";
-
-  if (user) {
-    const adminClient = createAdminClient();
-    let { data: profile } = await adminClient
-      .from("freelancer_profiles")
-      .select("name, role, status")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (!profile) {
-      const defaultName =
-        user.user_metadata?.name ||
-        user.user_metadata?.full_name ||
-        user.email?.split("@")[0] ||
-        "Freelancer";
-
-      const { data: createdProfile } = await adminClient
-        .from("freelancer_profiles")
-        .insert({
-          id: user.id,
-          email: user.email || "",
-          name: defaultName,
-          role: "freelancer",
-          status: "active",
-          updated_at: new Date().toISOString(),
-        })
-        .select("name, role, status")
-        .maybeSingle();
-
-      profile = createdProfile;
-    }
-
-    if (profile?.status === "disabled") {
-      await supabase.auth.signOut();
-      return NextResponse.redirect(new URL("/login", request.url));
-    }
-
-    if (profile?.role === "super_admin") {
-      isSuperAdmin = true;
-    }
-    profileRole = profile?.role || "freelancer";
-    profileName =
-      profile?.name ||
-      user.user_metadata?.name ||
-      user.email?.split("@")[0] ||
-      "Freelancer";
-
-    // /users is accessible to all freelancers — each sees only their own team members
-    // (data isolation is enforced at the API layer via owner_id scoping)
-
-    // Attach verified user identity headers to forward down to Server Components
-    // This avoids duplicate auth.getUser() + freelancer_profiles queries in layout.tsx
+  if (nestUser) {
     const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-user-id", user.id);
-    requestHeaders.set("x-user-email", user.email || "");
-    requestHeaders.set("x-user-role", profileRole);
-    requestHeaders.set("x-user-name", encodeURIComponent(profileName));
-
-    response = NextResponse.next({
-      request: {
-        headers: requestHeaders,
-      },
-    });
+    requestHeaders.set("x-user-id", nestUser.id);
+    requestHeaders.set("x-user-email", nestUser.email);
+    requestHeaders.set("x-user-role", nestUser.role);
+    requestHeaders.set("x-user-name", encodeURIComponent(nestUser.name));
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
-  return response;
+  return NextResponse.next({ request });
 }
 
 export const config = {

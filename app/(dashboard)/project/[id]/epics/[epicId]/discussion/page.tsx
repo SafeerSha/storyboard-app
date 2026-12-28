@@ -1,10 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { headers } from "next/headers";
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { backendFetchJson, isNestBackendEnabled } from "@/lib/backend-server";
+import { backendFetchJson } from "@/lib/backend-server";
 import { EpicFeedbackThread } from "@/components/epics/EpicFeedbackThread";
 import { ArrowLeft } from "lucide-react";
 
@@ -20,7 +17,7 @@ export default async function AdminEpicDiscussionPage({
   let viewerId = headerList.get("x-user-id");
   let viewerType = headerList.get("x-user-role") as any;
 
-  if (!viewerId && isNestBackendEnabled()) {
+  if (!viewerId) {
     const me = await backendFetchJson<{
       actorType?: string;
       user?: { id: string; role?: string } | null;
@@ -28,28 +25,6 @@ export default async function AdminEpicDiscussionPage({
     if (me?.user?.id) {
       viewerId = me.user.id;
       viewerType = me.user.role || me.actorType || "freelancer";
-    }
-  } else if (!viewerId) {
-    // Fallback to supabase auth
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll();
-          },
-          setAll(cookiesToSet) {
-            // Read-only on pages
-          },
-        },
-      }
-    );
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      viewerId = user.id;
-      viewerType = "freelancer";
     }
   }
 
@@ -60,41 +35,23 @@ export default async function AdminEpicDiscussionPage({
   let epic: { id: string; project_id: string; name: string; description?: string | null } | null = null;
   let project: { name?: string | null; owner_id?: string | null } | null = null;
 
-  if (isNestBackendEnabled()) {
-    const [projRes, epicsRes] = await Promise.all([
-      backendFetchJson<any>(`/api/projects/${projectId}`),
-      backendFetchJson<any>(`/api/epics?projectId=${projectId}`),
-    ]);
-    const p = projRes?.project ?? projRes;
-    if (p?.id) {
-      project = { name: p.name, owner_id: p.ownerId ?? p.owner_id ?? null };
-    }
-    const list = Array.isArray(epicsRes) ? epicsRes : (epicsRes?.epics ?? []);
-    const found = list.find((e: any) => e.id === epicId);
-    if (found) {
-      epic = {
-        id: found.id,
-        project_id: found.projectId ?? found.project_id ?? projectId,
-        name: found.name,
-        description: found.description ?? null,
-      };
-    }
-  } else {
-    const admin = createAdminClient();
-    const { data: epicData } = await admin
-      .from("epics")
-      .select("id, project_id, name, description")
-      .eq("id", epicId)
-      .maybeSingle();
-    epic = epicData;
-    if (epicData) {
-      const { data: projectData } = await admin
-        .from("projects")
-        .select("name, owner_id")
-        .eq("id", epicData.project_id)
-        .maybeSingle();
-      project = projectData;
-    }
+  const [projRes, epicsRes] = await Promise.all([
+    backendFetchJson<any>(`/api/projects/${projectId}`),
+    backendFetchJson<any>(`/api/epics?projectId=${projectId}`),
+  ]);
+  const p = projRes?.project ?? projRes;
+  if (p?.id) {
+    project = { name: p.name, owner_id: p.ownerId ?? p.owner_id ?? null };
+  }
+  const list = Array.isArray(epicsRes) ? epicsRes : (epicsRes?.epics ?? []);
+  const found = list.find((e: any) => e.id === epicId);
+  if (found) {
+    epic = {
+      id: found.id,
+      project_id: found.projectId ?? found.project_id ?? projectId,
+      name: found.name,
+      description: found.description ?? null,
+    };
   }
 
   if (!epic || epic.project_id !== projectId) {

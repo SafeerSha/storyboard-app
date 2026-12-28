@@ -11,9 +11,7 @@ import {
   CheckCircle2,
   Layers,
 } from "lucide-react";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { getAuthenticatedClient } from "@/lib/client-session";
-import { backendFetchJson, isNestBackendEnabled } from "@/lib/backend-server";
+import { backendFetchJson } from "@/lib/backend-server";
 import type { ProjectNote } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -23,63 +21,32 @@ export default async function ClientNotesPage() {
   let notes: ProjectNote[] = [];
   const epicMap = new Map<string, string>();
 
-  if (isNestBackendEnabled()) {
-    const me = await backendFetchJson<{
-      actorType?: string;
-      user?: { id?: string; isPasswordChanged?: boolean } | null;
-    }>("/api/auth/me");
-    if (!me?.user?.id || me.actorType !== "client") redirect("/login");
-    if (me.user.isPasswordChanged === false) redirect("/client/set-password");
+  const me = await backendFetchJson<{
+    actorType?: string;
+    user?: { id?: string; isPasswordChanged?: boolean } | null;
+  }>("/api/auth/me");
+  if (!me?.user?.id || me.actorType !== "client") redirect("/login");
+  if (me.user.isPasswordChanged === false) redirect("/client/set-password");
 
-    const [projRes, notesRes] = await Promise.all([
-      backendFetchJson<any>("/api/client/project"),
-      backendFetchJson<any[]>("/api/client/notes"),
-    ]);
+  const [projRes, notesRes] = await Promise.all([
+    backendFetchJson<any>("/api/client/project"),
+    backendFetchJson<any[]>("/api/client/notes"),
+  ]);
 
-    project = projRes ? { name: projRes.name, description: projRes.description } : null;
-    const epicsList = Array.isArray(projRes?.epics) ? projRes.epics : [];
-    epicsList.forEach((ep: any) => epicMap.set(ep.id, ep.name));
+  project = projRes ? { name: projRes.name, description: projRes.description } : null;
+  const epicsList = Array.isArray(projRes?.epics) ? projRes.epics : [];
+  epicsList.forEach((ep: any) => epicMap.set(ep.id, ep.name));
 
-    notes = (Array.isArray(notesRes) ? notesRes : [])
-      .filter((n) => n?.status !== "archived")
-      .map((n) => ({
-        ...n,
-        project_id: n.projectId ?? n.project_id,
-        epic_id: n.epicId ?? n.epic_id ?? null,
-        created_by_name: n.createdByName ?? n.created_by_name ?? null,
-        created_at: n.createdAt ?? n.created_at,
-        updated_at: n.updatedAt ?? n.updated_at,
-      })) as ProjectNote[];
-  } else {
-    const client = await getAuthenticatedClient();
-    if (!client) redirect("/login");
-    if (!client.is_password_changed) redirect("/client/set-password");
-
-    const db = createAdminClient();
-
-    const [{ data: projectData }, { data: notesData }, { data: epicsData }] = await Promise.all([
-      db
-        .from("projects")
-        .select("name, description")
-        .eq("id", client.project_id)
-        .single(),
-      db
-        .from("project_notes")
-        .select("id, project_id, epic_id, title, content, tags, images, status, created_by_name, created_at, updated_at")
-        .eq("project_id", client.project_id)
-        .eq("is_client_visible", true)
-        .neq("status", "archived")
-        .order("updated_at", { ascending: false }),
-      db
-        .from("epics")
-        .select("id, name")
-        .eq("project_id", client.project_id),
-    ]);
-
-    project = projectData;
-    notes = (notesData || []) as ProjectNote[];
-    (epicsData || []).forEach((ep) => epicMap.set(ep.id, ep.name));
-  }
+  notes = (Array.isArray(notesRes) ? notesRes : [])
+    .filter((n) => n?.status !== "archived")
+    .map((n) => ({
+      ...n,
+      project_id: n.projectId ?? n.project_id,
+      epic_id: n.epicId ?? n.epic_id ?? null,
+      created_by_name: n.createdByName ?? n.created_by_name ?? null,
+      created_at: n.createdAt ?? n.created_at,
+      updated_at: n.updatedAt ?? n.updated_at,
+    })) as ProjectNote[];
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 space-y-6">
