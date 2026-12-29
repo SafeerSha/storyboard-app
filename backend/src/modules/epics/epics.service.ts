@@ -6,6 +6,7 @@ import {
   buildEntityText,
   EmbeddingsService,
 } from '../../common/services/embeddings.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   CreateEpicDto,
@@ -21,6 +22,7 @@ export class EpicsService {
     private readonly projectAccess: ProjectAccessService,
     private readonly aiService: AiService,
     @Optional() private readonly embeddings?: EmbeddingsService,
+    @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
   correctName(name: string, description?: string) {
@@ -58,6 +60,10 @@ export class EpicsService {
         description: created.description,
       }),
     });
+    this.realtime?.emitToProject(created.projectId, 'epic:updated', {
+      projectId: created.projectId,
+      epicId: created.id,
+    });
     return created;
   }
 
@@ -86,6 +92,10 @@ export class EpicsService {
         description: updated.description,
       }),
     });
+    this.realtime?.emitToProject(updated.projectId, 'epic:updated', {
+      projectId: updated.projectId,
+      epicId: updated.id,
+    });
     return updated;
   }
 
@@ -95,6 +105,10 @@ export class EpicsService {
     await this.projectAccess.assertProjectOwnerOrAdmin(epic.projectId, actor);
     await this.prisma.epic.delete({ where: { id } });
     this.embeddings?.deleteEntitySafe('epic', id);
+    this.realtime?.emitToProject(epic.projectId, 'epic:updated', {
+      projectId: epic.projectId,
+      epicId: id,
+    });
     return { deleted: true };
   }
 

@@ -782,6 +782,12 @@ export class TasksService {
         }),
       );
 
+      for (const createdTask of createdTasks) {
+        this.realtime?.emitToProject(createdTask.projectId, 'task:updated', {
+          projectId: createdTask.projectId,
+          taskId: createdTask.id,
+        });
+      }
       return { tasks: createdTasks };
     }
 
@@ -804,6 +810,9 @@ export class TasksService {
         priority: dto.priority,
       },
     });
+    for (const pid of new Set(tasks.map((t) => t.projectId))) {
+      this.realtime?.emitToProject(pid, 'task:updated', { projectId: pid });
+    }
     return { updatedCount: result.count };
   }
 

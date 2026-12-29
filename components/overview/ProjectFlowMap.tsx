@@ -288,6 +288,7 @@ export function ProjectFlowMap({
         if (!res.ok) throw new Error(`Failed to load flow (${res.status})`);
         const data = (await res.json()) as FlowPayload;
         setFlowData(data);
+        setNowMs(Date.now());
         setError(null);
       } catch (err: unknown) {
         if ((err as { name?: string })?.name === "AbortError") return;

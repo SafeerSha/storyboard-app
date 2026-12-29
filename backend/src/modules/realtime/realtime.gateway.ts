@@ -35,14 +35,27 @@ function parseCookies(header?: string): Record<string, string> {
   return out;
 }
 
-const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+function getAllowedOrigins(): string[] {
+  return (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+}
 
 @WebSocketGateway({
   cors: {
-    origin: allowedOrigins,
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      // Allow non-browser clients (no Origin header) and configured origins dynamically
+      // so ConfigModule / .env values are always respected after module load.
+      if (!origin || getAllowedOrigins().includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Origin not allowed by Socket.IO CORS'), false);
+    },
     credentials: true,
     methods: ['GET', 'POST'],
   },
@@ -83,11 +96,22 @@ export class RealtimeGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { projectId?: unknown },
   ) {
-    const actor = client.data.actor as AuthActor | undefined;
+    // Guard against race where client emits project:join before async handleConnection finishes.
+    let actor = client.data.actor as AuthActor | undefined;
+    if (!actor) {
+      const resolved = await this.resolveSocketActor(client);
+      if (!resolved) {
+        return { ok: false, error: 'Unauthorized' };
+      }
+      client.data.actor = resolved;
+      await client.join(`user:${resolved.id}`);
+      actor = resolved;
+    }
+
     const projectId =
       typeof payload?.projectId === 'string' ? payload.projectId.trim() : '';
 
-    if (!actor || !UUID_REGEX.test(projectId)) {
+    if (!UUID_REGEX.test(projectId)) {
       return { ok: false, error: 'Invalid project id' };
     }
 
