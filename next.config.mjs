@@ -1,9 +1,34 @@
 import fs from "node:fs";
 import path from "node:path";
+import { execSync } from "node:child_process";
+
+function resolveAppVersion() {
+  const fromEnv =
+    process.env.NEXT_PUBLIC_APP_VERSION ||
+    process.env.COOLIFY_GIT_COMMIT_SHA ||
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.SOURCE_COMMIT ||
+    process.env.CI_COMMIT_SHORT_SHA;
+  if (fromEnv && fromEnv.trim()) {
+    return fromEnv.trim().slice(0, 16);
+  }
+  try {
+    return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    return process.env.npm_package_version || "1.0.0";
+  }
+}
+
+const APP_VERSION = resolveAppVersion();
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_APP_VERSION: APP_VERSION,
+  },
 
   async rewrites() {
     let backendUrl = (process.env.BACKEND_URL ?? "")
@@ -143,6 +168,7 @@ const nextConfig = {
         value: "max-age=31536000; includeSubDomains",
       },
       { key: "X-DNS-Prefetch-Control", value: "on" },
+      { key: "X-App-Version", value: APP_VERSION },
     ];
 
     return [
