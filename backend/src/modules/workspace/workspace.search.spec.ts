@@ -1,0 +1,179 @@
+import { ForbiddenException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { WorkspaceController } from './workspace.controller.js';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import type { AiService } from '../../common/services/ai.service.js';
+import type { EmbeddingsService } from '../../common/services/embeddings.service.js';
+import type { StorageService } from '../../common/services/storage.service.js';
+import type { McpToolsService } from '../mcp/mcp-tools.service.js';
+import type { AuthActor } from '../../common/auth/auth.types.js';
+
+function createController(overrides?: {
+  projectAccess?: Partial<ProjectAccessService>;
+  embeddings?: Partial<EmbeddingsService>;
+  ai?: Partial<AiService>;
+  prisma?: Partial<PrismaService>;
+  mcpTools?: Partial<McpToolsService>;
+}) {
+  const projectAccess = {
+    assertProjectAccess: vi.fn().mockResolvedValue({ id: 'p1', name: 'Proj' }),
+    getAccessibleProjectIds: vi.fn().mockResolvedValue(['p1', 'p2']),
+    ...overrides?.projectAccess,
+  } as unknown as ProjectAccessService;
+
+  const embeddings = {
+    searchSimilar: vi.fn().mockResolvedValue([]),
+    syncEntitySafe: vi.fn(),
+    ...overrides?.embeddings,
+  } as unknown as EmbeddingsService;
+
+  const ai = {
+    isConfigured: vi.fn().mockReturnValue(true),
+    generateText: vi.fn().mockResolvedValue('Answer from context'),
+    ...overrides?.ai,
+  } as unknown as AiService;
+
+  const prisma = {
+    workspaceBotConversation: {
+      findFirst: vi.fn(),
+      create: vi.fn().mockResolvedValue({ id: 'c1' }),
+    },
+    workspaceBotMessage: {
+      create: vi.fn().mockResolvedValue({ id: 'm1' }),
+    },
+    ...overrides?.prisma,
+  } as unknown as PrismaService;
+
+  const controller = new WorkspaceController(
+    prisma,
+    projectAccess,
+    ai,
+    embeddings,
+    {} as StorageService,
+    overrides?.mcpTools as McpToolsService | undefined,
+  );
+
+  return { controller, projectAccess, embeddings, ai, prisma };
+}
+
+describe('WorkspaceController semantic search & RAG', () => {
+  it('forces clientOnly=true for client actors', async () => {
+    const { controller, embeddings, projectAccess } = createController({
+      projectAccess: {
+        getAccessibleProjectIds: vi.fn().mockResolvedValue(['p-client']),
+      },
+    });
+    const clientActor: AuthActor = {
+      id: 'u-client',
+      actorType: 'client',
+      role: 'client',
+      projectId: 'p-client',
+    };
+
+    await controller.semanticSearch({ query: 'login flow', limit: 5 }, clientActor);
+
+    expect(projectAccess.getAccessibleProjectIds).toHaveBeenCalledWith(clientActor);
+    expect(embeddings.searchSimilar).toHaveBeenCalledWith({
+      query: 'login flow',
+      projectIds: ['p-client'],
+      entityTypes: undefined,
+      clientOnly: true,
+      limit: 5,
+    });
+  });
+
+  it('rejects unauthorized projectId before querying embeddings', async () => {
+    const { controller, embeddings } = createController({
+      projectAccess: {
+        assertProjectAccess: vi.fn().mockRejectedValue(new ForbiddenException('no access')),
+      },
+    });
+    const actor: AuthActor = {
+      id: 'u1',
+      actorType: 'freelancer',
+      role: 'freelancer',
+    };
+
+    await expect(
+      controller.semanticSearch({ query: 'billing', projectId: 'p-other' }, actor),
+    ).rejects.toThrow(ForbiddenException);
+    expect(embeddings.searchSimilar).not.toHaveBeenCalled();
+  });
+
+  it('injects scoped RAG context into botChat and falls back if vector search fails', async () => {
+    const hit = {
+      entityType: 'story',
+      entityId: 's1',
+      projectId: 'p1',
+      chunkIndex: 0,
+      visibility: 'internal',
+      content: 'Story about password reset',
+      similarity: 0.88,
+    };
+    const { controller, ai } = createController({
+      embeddings: {
+        searchSimilar: vi.fn().mockResolvedValue([hit]),
+      },
+    });
+    const actor: AuthActor = {
+      id: 'u1',
+      actorType: 'freelancer',
+      role: 'freelancer',
+    };
+
+    const res = await controller.botChat({ message: 'How does reset work?', projectId: 'p1' }, actor);
+    expect(res.sources).toEqual([{ entityType: 'story', entityId: 's1', similarity: 0.88 }]);
+    expect(ai.generateText).toHaveBeenCalledWith(
+      expect.stringContaining('Story about password reset'),
+    );
+
+    const failing = createController({
+      embeddings: {
+        searchSimilar: vi.fn().mockRejectedValue(new Error('relation "search_embeddings" does not exist')),
+      },
+    });
+    const fallbackRes = await failing.controller.botChat(
+      { message: 'Hello', projectId: 'p1' },
+      actor,
+    );
+    expect(fallbackRes.status).toBe('completed');
+    expect(fallbackRes.sources).toEqual([]);
+  });
+
+  it('uses runAgentWithTools and returns confirmation_required for pending write actions', async () => {
+    const executeTool = vi.fn();
+    const runAgentWithTools = vi.fn().mockResolvedValue({
+      reply: 'Please confirm create_story',
+      toolCalls: [],
+      pendingActions: [{ tool: 'create_story', args: { projectId: 'p1', title: 'New' } }],
+    });
+
+    const { controller } = createController({
+      ai: {
+        isConfigured: vi.fn().mockReturnValue(true),
+        runAgentWithTools,
+      },
+      mcpTools: { executeTool },
+    });
+    const actor: AuthActor = {
+      id: 'u1',
+      actorType: 'freelancer',
+      role: 'freelancer',
+    };
+
+    const res = await controller.botChat(
+      { message: 'Create a story for auth', projectId: 'p1' },
+      actor,
+    );
+
+    expect(runAgentWithTools).toHaveBeenCalledWith(
+      expect.objectContaining({ allowWrites: false, maxSteps: 4 }),
+    );
+    expect(res.status).toBe('confirmation_required');
+    expect(res.pendingActions).toEqual([
+      { tool: 'create_story', args: { projectId: 'p1', title: 'New' } },
+    ]);
+    expect(executeTool).not.toHaveBeenCalled();
+  });
+});

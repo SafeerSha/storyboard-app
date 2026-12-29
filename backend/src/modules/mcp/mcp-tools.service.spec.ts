@@ -5,6 +5,11 @@ import { MCP_TOOL_DEFINITIONS, McpToolsService } from './mcp-tools.service.js';
 describe('McpToolsService', () => {
   const projectAccessMock = {
     assertProjectAccess: vi.fn(),
+    getAccessibleProjectIds: vi.fn().mockResolvedValue([]),
+  };
+
+  const embeddingsMock = {
+    searchSimilar: vi.fn().mockResolvedValue([]),
   };
 
   const prismaMock = {
@@ -51,11 +56,12 @@ describe('McpToolsService', () => {
     service = new McpToolsService(
       prismaMock as any,
       projectAccessMock as any,
+      embeddingsMock as any,
     );
   });
 
-  it('registers all 11 expected MCP tools', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(11);
+  it('registers all 12 expected MCP tools', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(12);
     const names = MCP_TOOL_DEFINITIONS.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([
@@ -70,8 +76,52 @@ describe('McpToolsService', () => {
         'create_story',
         'update_story',
         'add_acceptance_criteria',
+        'semantic_search',
       ]),
     );
+  });
+
+  it('executes semantic_search with project scoping and input validation', async () => {
+    const projectId = '33333333-3333-4333-8333-333333333333';
+    projectAccessMock.assertProjectAccess.mockResolvedValue({ id: projectId });
+    embeddingsMock.searchSimilar.mockResolvedValue([
+      {
+        entityType: 'story',
+        entityId: '44444444-4444-4444-8444-444444444444',
+        projectId,
+        chunkIndex: 0,
+        visibility: 'internal',
+        content: 'Type: story\nTitle: Expired session redirect',
+        similarity: 0.87,
+      },
+    ]);
+
+    const res = await service.executeTool(
+      'semantic_search',
+      { query: 'expired session', projectId, entityTypes: ['story'], limit: 5 },
+      freelancer,
+    );
+
+    expect(projectAccessMock.assertProjectAccess).toHaveBeenCalledWith(projectId, freelancer);
+    expect(embeddingsMock.searchSimilar).toHaveBeenCalledWith({
+      query: 'expired session',
+      projectIds: [projectId],
+      entityTypes: ['story'],
+      clientOnly: false,
+      limit: 5,
+    });
+    expect(res).toMatchObject({ query: 'expired session', count: 1 });
+
+    await expect(
+      service.executeTool('semantic_search', { query: 'a' }, freelancer),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.executeTool(
+        'semantic_search',
+        { query: 'valid query', entityTypes: ['users'] },
+        freelancer,
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('scopes list_projects to owned/member projects for freelancers and all for super_admin', async () => {

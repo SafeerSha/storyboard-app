@@ -2,10 +2,25 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import {
+  type EmbeddingEntityType,
+  EmbeddingsService,
+} from '../../common/services/embeddings.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
+
+const SEARCH_ENTITY_TYPES: readonly EmbeddingEntityType[] = [
+  'story',
+  'epic',
+  'note',
+  'task',
+  'meeting',
+  'inbox_item',
+  'inbox_insight',
+];
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -234,6 +249,24 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       required: ['criteria'],
     },
   },
+  {
+    name: 'semantic_search',
+    description:
+      'Search accessible Reqly projects by meaning (vector similarity) across stories, epics, tasks, notes, meetings, and linked inbox items. Scoped strictly to projects authorized for the authenticated user.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', minLength: 2, maxLength: 500 },
+        projectId: { type: 'string', format: 'uuid' },
+        entityTypes: {
+          type: 'array',
+          items: { type: 'string', enum: [...SEARCH_ENTITY_TYPES] },
+        },
+        limit: { type: 'integer', minimum: 1, maximum: 20, default: 8 },
+      },
+      required: ['query'],
+    },
+  },
 ];
 
 @Injectable()
@@ -241,6 +274,7 @@ export class McpToolsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
+    @Optional() private readonly embeddings?: EmbeddingsService,
   ) {}
 
   private isSuperAdmin(actor: AuthActor): boolean {
@@ -316,9 +350,61 @@ export class McpToolsService {
         return this.updateStory(args, actor);
       case 'add_acceptance_criteria':
         return this.addAcceptanceCriteria(args, actor);
+      case 'semantic_search':
+        return this.semanticSearch(args, actor);
       default:
         throw new BadRequestException(`Unknown MCP tool: ${name}`);
     }
+  }
+
+  private async semanticSearch(args: Record<string, unknown>, actor: AuthActor) {
+    if (!this.embeddings) {
+      throw new BadRequestException('Semantic search is not available.');
+    }
+
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    if (query.length < 2 || query.length > 500) {
+      throw new BadRequestException('query must be between 2 and 500 characters');
+    }
+
+    let projectIds: string[];
+    if (args.projectId !== undefined && args.projectId !== null) {
+      const projectId = this.assertUuid(args.projectId, 'projectId');
+      await this.projectAccess.assertProjectAccess(projectId, actor);
+      projectIds = [projectId];
+    } else {
+      projectIds = await this.projectAccess.getAccessibleProjectIds(actor);
+    }
+
+    let entityTypes: EmbeddingEntityType[] | undefined;
+    if (args.entityTypes !== undefined) {
+      if (!Array.isArray(args.entityTypes)) {
+        throw new BadRequestException('entityTypes must be an array of allowed types');
+      }
+      const allowed = new Set<string>(SEARCH_ENTITY_TYPES);
+      const invalid = args.entityTypes.filter(
+        (t) => typeof t !== 'string' || !allowed.has(t),
+      );
+      if (invalid.length > 0) {
+        throw new BadRequestException('entityTypes contains invalid entity type');
+      }
+      entityTypes = args.entityTypes as EmbeddingEntityType[];
+    }
+
+    const limit = this.clampInt(args.limit, 8, 1, 20);
+    const results = await this.embeddings.searchSimilar({
+      query,
+      projectIds,
+      entityTypes,
+      clientOnly: actor.actorType === 'client',
+      limit,
+    });
+
+    return {
+      query,
+      count: results.length,
+      results,
+    };
   }
 
   private async listProjects(args: Record<string, unknown>, actor: AuthActor) {

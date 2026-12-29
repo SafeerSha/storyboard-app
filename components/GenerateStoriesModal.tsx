@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/lib/toast";
 import { Textarea } from "@/components/ui/Textarea";
+import { SimilarStoriesBanner } from "@/components/stories/SimilarStoriesBanner";
 import type { Story } from "@/lib/types";
 
 export function GenerateStoriesModal({
@@ -254,6 +255,8 @@ export function GenerateStoriesModal({
                 The AI will determine whether the requirement should be one story or multiple stories.
               </p>
             </div>
+
+            <SimilarStoriesBanner projectId={projectId} query={requirement} />
 
             {error && (
               <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">

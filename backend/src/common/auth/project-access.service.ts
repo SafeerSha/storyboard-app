@@ -69,4 +69,39 @@ export class ProjectAccessService {
 
     throw new ForbiddenException('Only project owner can perform this action');
   }
+
+  async getAccessibleProjectIds(actor: AuthActor): Promise<string[]> {
+    if (actor.actorType === 'super_admin' || actor.role === 'super_admin') {
+      const projects = await this.prisma.project.findMany({ select: { id: true } });
+      return projects.map((p) => p.id);
+    }
+
+    if (actor.actorType === 'freelancer') {
+      const [owned, memberships] = await Promise.all([
+        this.prisma.project.findMany({
+          where: { ownerId: actor.id },
+          select: { id: true },
+        }),
+        this.prisma.projectMember.findMany({
+          where: { userId: actor.id },
+          select: { projectId: true },
+        }),
+      ]);
+      return [...new Set([...owned.map((p) => p.id), ...memberships.map((m) => m.projectId)])];
+    }
+
+    if (actor.actorType === 'team_user') {
+      const memberships = await this.prisma.projectTeamMember.findMany({
+        where: { teamUserId: actor.id },
+        select: { projectId: true },
+      });
+      return [...new Set(memberships.map((m) => m.projectId))];
+    }
+
+    if (actor.actorType === 'client' && actor.projectId) {
+      return [actor.projectId];
+    }
+
+    return [];
+  }
 }

@@ -1,7 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { AiService } from '../../common/services/ai.service.js';
+import {
+  buildEntityText,
+  EmbeddingsService,
+} from '../../common/services/embeddings.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   CreateEpicDto,
@@ -16,6 +20,7 @@ export class EpicsService {
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
     private readonly aiService: AiService,
+    @Optional() private readonly embeddings?: EmbeddingsService,
   ) {}
 
   correctName(name: string, description?: string) {
@@ -32,7 +37,7 @@ export class EpicsService {
 
   async create(dto: CreateEpicDto, actor: AuthActor) {
     await this.projectAccess.assertProjectAccess(dto.projectId, actor);
-    return this.prisma.epic.create({
+    const created = await this.prisma.epic.create({
       data: {
         projectId: dto.projectId,
         name: dto.name,
@@ -43,6 +48,17 @@ export class EpicsService {
         createdById: actor.id,
       },
     });
+    this.embeddings?.syncEntitySafe({
+      projectId: created.projectId,
+      entityType: 'epic',
+      entityId: created.id,
+      visibility: 'internal',
+      text: buildEntityText('epic', {
+        name: created.name,
+        description: created.description,
+      }),
+    });
+    return created;
   }
 
   async update(id: string, dto: UpdateEpicDto, actor: AuthActor) {
@@ -50,7 +66,7 @@ export class EpicsService {
     if (!epic) throw new NotFoundException('Epic not found');
     await this.projectAccess.assertProjectAccess(epic.projectId, actor);
 
-    return this.prisma.epic.update({
+    const updated = await this.prisma.epic.update({
       where: { id },
       data: {
         name: dto.name,
@@ -60,6 +76,17 @@ export class EpicsService {
         sortOrder: dto.sortOrder,
       },
     });
+    this.embeddings?.syncEntitySafe({
+      projectId: updated.projectId,
+      entityType: 'epic',
+      entityId: updated.id,
+      visibility: 'internal',
+      text: buildEntityText('epic', {
+        name: updated.name,
+        description: updated.description,
+      }),
+    });
+    return updated;
   }
 
   async remove(id: string, actor: AuthActor) {
@@ -67,6 +94,7 @@ export class EpicsService {
     if (!epic) throw new NotFoundException('Epic not found');
     await this.projectAccess.assertProjectOwnerOrAdmin(epic.projectId, actor);
     await this.prisma.epic.delete({ where: { id } });
+    this.embeddings?.deleteEntitySafe('epic', id);
     return { deleted: true };
   }
 

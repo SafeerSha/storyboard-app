@@ -4,6 +4,10 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import {
+  buildEntityText,
+  EmbeddingsService,
+} from '../../common/services/embeddings.service.js';
 import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
 import {
   buildCursorPage,
@@ -24,6 +28,7 @@ export class StoriesService {
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
     @Optional() private readonly realtime?: RealtimeService,
+    @Optional() private readonly embeddings?: EmbeddingsService,
   ) {}
 
   private readonly reviewerInclude = {
@@ -247,6 +252,20 @@ export class StoriesService {
       },
     });
     await this.syncEpicStatus(created.epicId);
+    this.embeddings?.syncEntitySafe({
+      projectId: created.projectId,
+      entityType: 'story',
+      entityId: created.id,
+      visibility: 'internal',
+      text: buildEntityText('story', {
+        title: created.title,
+        rawRequirement: created.rawRequirement,
+        description: created.description,
+        acceptanceCriteria: created.acceptanceCriteria,
+        assumptions: created.assumptions,
+        clarifications: created.clarifications,
+      }),
+    });
     const normalized = this.normalizeStory(created);
     this.realtime?.emitToProject(created.projectId, 'story:created', {
       projectId: created.projectId,
@@ -356,6 +375,20 @@ export class StoriesService {
     if (existing.epicId && existing.epicId !== updated.epicId) {
       await this.syncEpicStatus(existing.epicId);
     }
+    this.embeddings?.syncEntitySafe({
+      projectId: updated.projectId,
+      entityType: 'story',
+      entityId: updated.id,
+      visibility: 'internal',
+      text: buildEntityText('story', {
+        title: updated.title,
+        rawRequirement: updated.rawRequirement,
+        description: updated.description,
+        acceptanceCriteria: updated.acceptanceCriteria,
+        assumptions: updated.assumptions,
+        clarifications: updated.clarifications,
+      }),
+    });
 
     const normalized = this.normalizeStory(updated);
     this.realtime?.emitToProject(existing.projectId, 'story:updated', {
@@ -395,6 +428,7 @@ export class StoriesService {
     if (!existing) throw new NotFoundException('Story not found');
     await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
     await this.prisma.story.delete({ where: { id } });
+    this.embeddings?.deleteEntitySafe('story', id);
     await this.syncEpicStatus(existing.epicId);
     this.realtime?.emitToProject(existing.projectId, 'story:deleted', {
       projectId: existing.projectId,

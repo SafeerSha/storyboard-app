@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { FreelancerSidebar } from "./FreelancerSidebar";
 import { WorkspaceCopilot } from "@/components/bot/WorkspaceCopilot";
+import { SemanticSearchDialog } from "@/components/search/SemanticSearchDialog";
 
 export interface DashboardUser {
   id: string;
@@ -18,6 +19,7 @@ interface DashboardContextType {
   user: DashboardUser | null;
   desktopNavMode: "dock" | "sidebar";
   toggleDesktopNavMode: () => void;
+  openSearch: () => void;
 }
 
 const DashboardContext = createContext<DashboardContextType>({
@@ -27,6 +29,7 @@ const DashboardContext = createContext<DashboardContextType>({
   user: null,
   desktopNavMode: "dock",
   toggleDesktopNavMode: () => {},
+  openSearch: () => {},
 });
 
 export const useDashboard = () => useContext(DashboardContext);
@@ -39,7 +42,19 @@ export function FreelancerLayout({
   initialUser?: DashboardUser | null;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [desktopNavMode, setDesktopNavMode] = useState<"dock" | "sidebar">("dock");
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Load layout preference from localStorage
   useEffect(() => {
@@ -72,6 +87,7 @@ export function FreelancerLayout({
         user: initialUser,
         desktopNavMode,
         toggleDesktopNavMode,
+        openSearch: () => setSearchOpen(true),
       }}
     >
       <div className="w-full min-h-screen bg-transparent">
@@ -95,6 +111,9 @@ export function FreelancerLayout({
 
         {/* Global Workspace AI Copilot Drawer */}
         <WorkspaceCopilot initialUser={initialUser} />
+
+        {/* Global Semantic Search (Cmd+K / Ctrl+K) */}
+        <SemanticSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
     </DashboardContext.Provider>
   );

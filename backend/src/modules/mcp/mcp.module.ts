@@ -7,5 +7,6 @@ import { McpToolsService } from './mcp-tools.service.js';
   imports: [McpTokensModule],
   controllers: [McpController],
   providers: [McpToolsService],
+  exports: [McpToolsService],
 })
 export class McpModule {}

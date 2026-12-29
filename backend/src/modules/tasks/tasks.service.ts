@@ -8,6 +8,10 @@ import {
   type ParsedCursorPagination,
 } from '../../common/utils/pagination.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import {
+  buildEntityText,
+  EmbeddingsService,
+} from '../../common/services/embeddings.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   BatchTasksDto,
@@ -25,6 +29,7 @@ export class TasksService {
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
     @Optional() private readonly realtime?: RealtimeService,
+    @Optional() private readonly embeddings?: EmbeddingsService,
   ) {}
 
   private isActorAssigneeOrCreator(
@@ -320,6 +325,18 @@ export class TasksService {
         link: `/project/${created.projectId}?taskId=${created.id}`,
       });
     }
+    this.embeddings?.syncEntitySafe({
+      projectId: created.projectId,
+      entityType: 'task',
+      entityId: created.id,
+      visibility: 'internal',
+      text: buildEntityText('task', {
+        title: created.title,
+        description: created.description,
+        blockerReason: created.blockerReason,
+      }),
+    });
+
     return { ...normalized, task: normalized };
   }
 
@@ -553,6 +570,18 @@ export class TasksService {
       }
     }
 
+    this.embeddings?.syncEntitySafe({
+      projectId: updated.projectId,
+      entityType: 'task',
+      entityId: updated.id,
+      visibility: 'internal',
+      text: buildEntityText('task', {
+        title: updated.title,
+        description: updated.description,
+        blockerReason: updated.blockerReason,
+      }),
+    });
+
     return { ...normalized, task: normalized };
   }
 
@@ -565,6 +594,7 @@ export class TasksService {
       await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
     }
     await this.prisma.task.delete({ where: { id } });
+    this.embeddings?.deleteEntitySafe('task', id);
     return { deleted: true };
   }
 

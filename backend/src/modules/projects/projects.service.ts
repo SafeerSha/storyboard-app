@@ -15,6 +15,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { OrganizationAccessService } from '../../common/auth/organization-access.service.js';
 import { AiService } from '../../common/services/ai.service.js';
+import {
+  buildEntityText,
+  EmbeddingsService,
+} from '../../common/services/embeddings.service.js';
 import { StorageService } from '../../common/services/storage.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
@@ -61,6 +65,7 @@ export class ProjectsService {
     private readonly aiService: AiService,
     private readonly storageService: StorageService,
     @Optional() private readonly realtime?: RealtimeService,
+    @Optional() private readonly embeddings?: EmbeddingsService,
   ) {}
 
   async list(actor: AuthActor, pagination?: ParsedCursorPagination) {
@@ -611,6 +616,17 @@ export class ProjectsService {
         createdByName: actor.name,
       },
     });
+    this.embeddings?.syncEntitySafe({
+      projectId: created.projectId,
+      entityType: 'note',
+      entityId: created.id,
+      visibility: created.isClientVisible ? 'client' : 'internal',
+      text: buildEntityText('note', {
+        title: created.title,
+        content: created.content,
+        tags: created.tags,
+      }),
+    });
     const note = this.normalizeNote(created);
     return { ...note, note };
   }
@@ -638,13 +654,27 @@ export class ProjectsService {
         ...(clientVisibleVal !== undefined ? { isClientVisible: clientVisibleVal } : {}),
       },
     });
+    this.embeddings?.syncEntitySafe({
+      projectId: updated.projectId,
+      entityType: 'note',
+      entityId: updated.id,
+      visibility: updated.isClientVisible ? 'client' : 'internal',
+      text: buildEntityText('note', {
+        title: updated.title,
+        content: updated.content,
+        tags: updated.tags,
+      }),
+    });
     const note = this.normalizeNote(updated);
     return { ...note, note };
   }
 
   async deleteNote(projectId: string, noteId: string, actor: AuthActor) {
     await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
-    await this.prisma.projectNote.deleteMany({ where: { id: noteId, projectId } });
+    const result = await this.prisma.projectNote.deleteMany({ where: { id: noteId, projectId } });
+    if (result.count > 0) {
+      this.embeddings?.deleteEntitySafe('note', noteId);
+    }
     return { deleted: true };
   }
 
@@ -683,6 +713,16 @@ export class ProjectsService {
         createdByName: actor.name,
         createdByType: actor.actorType,
       },
+    });
+    this.embeddings?.syncEntitySafe({
+      projectId: created.projectId,
+      entityType: 'meeting',
+      entityId: created.id,
+      visibility: 'internal',
+      text: buildEntityText('meeting', {
+        title: created.title,
+        agenda: created.agenda,
+      }),
     });
     const meeting = this.normalizeMeeting(created);
     return { ...meeting, meeting };
@@ -725,13 +765,28 @@ export class ProjectsService {
         updatedByName: actor.name,
       },
     });
+    this.embeddings?.syncEntitySafe({
+      projectId: updated.projectId,
+      entityType: 'meeting',
+      entityId: updated.id,
+      visibility: 'internal',
+      text: buildEntityText('meeting', {
+        title: updated.title,
+        agenda: updated.agenda,
+      }),
+    });
     const meeting = this.normalizeMeeting(updated);
     return { ...meeting, meeting };
   }
 
   async deleteMeeting(projectId: string, meetingId: string, actor: AuthActor) {
     await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
-    await this.prisma.projectMeeting.deleteMany({ where: { id: meetingId, projectId } });
+    const result = await this.prisma.projectMeeting.deleteMany({
+      where: { id: meetingId, projectId },
+    });
+    if (result.count > 0) {
+      this.embeddings?.deleteEntitySafe('meeting', meetingId);
+    }
     return { deleted: true };
   }
 

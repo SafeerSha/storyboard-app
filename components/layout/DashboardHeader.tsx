@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Menu } from "lucide-react";
+import { ArrowLeft, Menu, Search } from "lucide-react";
 import { useDashboard } from "./FreelancerLayout";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
@@ -33,7 +33,7 @@ export function DashboardHeader({
   maxWidth = "max-w-[1720px]",
   hideNotifications = false,
 }: DashboardHeaderProps) {
-  const { toggleMobile } = useDashboard();
+  const { toggleMobile, openSearch } = useDashboard();
   const label = eyebrow || category;
   const desc = description || subtitle;
 
@@ -99,11 +99,21 @@ export function DashboardHeader({
         )}
 
         {/* Single NotificationCenter mount for mobile & desktop */}
-        {!hideNotifications && (
-          <div className="absolute right-4 top-3.5 sm:static sm:shrink-0">
-            <NotificationCenter />
-          </div>
-        )}
+        <div className="absolute right-4 top-3.5 sm:static sm:shrink-0 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openSearch}
+            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:border-[#F97316]/50 transition-colors"
+            aria-label="Open semantic search"
+          >
+            <Search size={13} />
+            <span>Search</span>
+            <kbd className="rounded bg-[#26211D] px-1.5 py-0.5 text-[10px] text-stone-400">
+              ⌘K
+            </kbd>
+          </button>
+          {!hideNotifications && <NotificationCenter />}
+        </div>
       </div>
     </header>
   );
