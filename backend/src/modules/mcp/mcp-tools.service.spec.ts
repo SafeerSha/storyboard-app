@@ -1,0 +1,251 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { MCP_TOOL_DEFINITIONS, McpToolsService } from './mcp-tools.service.js';
+
+describe('McpToolsService', () => {
+  const projectAccessMock = {
+    assertProjectAccess: vi.fn(),
+  };
+
+  const prismaMock = {
+    project: {
+      findMany: vi.fn(),
+      count: vi.fn(),
+    },
+    epic: {
+      findMany: vi.fn(),
+    },
+    story: {
+      groupBy: vi.fn(),
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      update: vi.fn(),
+    },
+    storyRevision: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
+    },
+    $transaction: vi.fn(async (fn: any) => fn(prismaMock)),
+  };
+
+  let service: McpToolsService;
+
+  const freelancer = {
+    id: '11111111-1111-4111-8111-111111111111',
+    actorType: 'freelancer' as const,
+    role: 'freelancer',
+    name: 'Freelancer',
+    email: 'f@example.com',
+  };
+
+  const superAdmin = {
+    id: '22222222-2222-4222-8222-222222222222',
+    actorType: 'super_admin' as const,
+    role: 'super_admin',
+    name: 'Super Admin',
+    email: 'sa@example.com',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    service = new McpToolsService(
+      prismaMock as any,
+      projectAccessMock as any,
+    );
+  });
+
+  it('registers all 11 expected MCP tools', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(11);
+    const names = MCP_TOOL_DEFINITIONS.map((t) => t.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'list_projects',
+        'get_project_details',
+        'list_epics',
+        'list_stories',
+        'get_story_details',
+        'get_pending_reviews',
+        'get_epic_spec',
+        'create_epic',
+        'create_story',
+        'update_story',
+        'add_acceptance_criteria',
+      ]),
+    );
+  });
+
+  it('scopes list_projects to owned/member projects for freelancers and all for super_admin', async () => {
+    prismaMock.project.findMany.mockResolvedValue([]);
+    prismaMock.project.count.mockResolvedValue(0);
+
+    await service.executeTool('list_projects', { status: 'all' }, freelancer);
+    expect(prismaMock.project.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { ownerId: freelancer.id },
+            { projectMembers: { some: { userId: freelancer.id } } },
+          ],
+        },
+      }),
+    );
+
+    await service.executeTool('list_projects', { status: 'all' }, superAdmin);
+    expect(prismaMock.project.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: {} }),
+    );
+  });
+
+  it('rejects invalid UUIDs and unknown tools', async () => {
+    await expect(
+      service.executeTool('get_project_details', { projectId: 'not-a-uuid' }, freelancer),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.executeTool('non_existent_tool', {}, freelancer),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('propagates ForbiddenException when accessing another users project', async () => {
+    projectAccessMock.assertProjectAccess.mockRejectedValueOnce(
+      new ForbiddenException('You do not have access to this project'),
+    );
+
+    await expect(
+      service.executeTool(
+        'get_project_details',
+        { projectId: '33333333-3333-4333-8333-333333333333' },
+        freelancer,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('update_story records a revision snapshot and resets approved status to review', async () => {
+    const storyId = '44444444-4444-4444-8444-444444444444';
+    const projectId = '33333333-3333-4333-8333-333333333333';
+
+    prismaMock.story.findUnique.mockResolvedValueOnce({
+      id: storyId,
+      projectId,
+      epicId: null,
+      title: 'Old title',
+      description: 'Desc',
+      acceptanceCriteria: ['AC 1'],
+      assumptions: [],
+      clarifications: [],
+      status: 'approved',
+    });
+    projectAccessMock.assertProjectAccess.mockResolvedValueOnce({ id: projectId });
+    prismaMock.storyRevision.findFirst.mockResolvedValueOnce({ revisionNumber: 2 });
+    prismaMock.storyRevision.create.mockResolvedValueOnce({});
+    prismaMock.story.update.mockResolvedValueOnce({
+      id: storyId,
+      projectId,
+      epicId: null,
+      title: 'New title',
+      description: 'Desc',
+      acceptanceCriteria: ['AC 1'],
+      assumptions: [],
+      clarifications: [],
+      status: 'review',
+      updatedAt: new Date(),
+    });
+
+    const result = (await service.executeTool(
+      'update_story',
+      { storyId, title: 'New title' },
+      freelancer,
+    )) as { status: string };
+
+    expect(prismaMock.storyRevision.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          storyId,
+          revisionNumber: 3,
+          title: 'Old title',
+        }),
+      }),
+    );
+    expect(prismaMock.story.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ title: 'New title', status: 'review' }),
+      }),
+    );
+    expect(result.status).toBe('review');
+  });
+
+  it('list_epics without projectId returns accessible projects for selection', async () => {
+    prismaMock.project.findMany.mockResolvedValueOnce([
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        name: 'REQly',
+        status: 'active',
+        _count: { epics: 4, stories: 12 },
+      },
+    ]);
+
+    const res = (await service.executeTool('list_epics', {}, freelancer)) as {
+      requiresSelection: boolean;
+      projects: Array<{ projectId: string; name: string }>;
+    };
+
+    expect(prismaMock.project.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { ownerId: freelancer.id },
+            { projectMembers: { some: { userId: freelancer.id } } },
+          ],
+        },
+      }),
+    );
+    expect(res.requiresSelection).toBe(true);
+    expect(res.projects).toHaveLength(1);
+    expect(res.projects[0].name).toBe('REQly');
+  });
+
+  it('get_epic_spec without epicId returns accessible epics for selection', async () => {
+    prismaMock.epic.findMany.mockResolvedValueOnce([
+      {
+        id: '55555555-5555-4555-8555-555555555555',
+        projectId: '33333333-3333-4333-8333-333333333333',
+        name: 'Auth Module',
+        status: 'in_progress',
+        priority: 'high',
+        project: { name: 'REQly' },
+        _count: { stories: 5 },
+      },
+    ]);
+
+    const res = (await service.executeTool('get_epic_spec', {}, freelancer)) as {
+      requiresSelection: boolean;
+      epics: Array<{ epicId: string; name: string }>;
+    };
+
+    expect(res.requiresSelection).toBe(true);
+    expect(res.epics).toHaveLength(1);
+    expect(res.epics[0].name).toBe('Auth Module');
+  });
+
+  it('get_story_details without storyId returns accessible stories for selection', async () => {
+    prismaMock.story.findMany.mockResolvedValueOnce([
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        projectId: '33333333-3333-4333-8333-333333333333',
+        epicId: '55555555-5555-4555-8555-555555555555',
+        title: 'User login',
+        status: 'review',
+        project: { name: 'REQly' },
+      },
+    ]);
+
+    const res = (await service.executeTool('get_story_details', {}, freelancer)) as {
+      requiresSelection: boolean;
+      stories: Array<{ storyId: string; title: string }>;
+    };
+
+    expect(res.requiresSelection).toBe(true);
+    expect(res.stories).toHaveLength(1);
+    expect(res.stories[0].title).toBe('User login');
+  });
+});

@@ -39,6 +39,7 @@ const nextConfig = {
       "/api/notifications/:path*",
       "/api/push/:path*",
       "/api/settings/:path*",
+      "/api/mcp",
       "/api/bot/:path*",
       "/api/generate-stories",
       "/api/ai/:path*",

@@ -20,6 +20,7 @@ import { PortalsModule } from './modules/portals/portals.module.js';
 import { WorkspaceModule } from './modules/workspace/workspace.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { McpTokensModule } from './modules/mcp-tokens/mcp-tokens.module.js';
+import { McpModule } from './modules/mcp/mcp.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { PushModule } from './modules/push/push.module.js';
 
@@ -42,6 +43,7 @@ import { PushModule } from './modules/push/push.module.js';
     WorkspaceModule,
     OrganizationsModule,
     McpTokensModule,
+    McpModule,
     RealtimeModule,
     PushModule,
   ],

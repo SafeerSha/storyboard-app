@@ -120,4 +120,69 @@ export class McpTokensService {
     await this.recordAudit('mcp_token.revoked', actor, id);
     return { revoked: true };
   }
+
+  /**
+   * Verifies a plaintext `reqly_pat_...` bearer token by SHA-256 hash.
+   * Returns null for missing prefix, unknown hash, revoked, expired, or disabled user.
+   */
+  async verifyToken(rawToken: string): Promise<AuthActor | null> {
+    if (!rawToken || !rawToken.startsWith('reqly_pat_') || rawToken.length > 200) {
+      return null;
+    }
+
+    const tokenHash = this.hashToken(rawToken);
+    const record = await this.prisma.mcpToken.findUnique({
+      where: { tokenHash },
+      select: {
+        id: true,
+        revokedAt: true,
+        expiresAt: true,
+        lastUsedAt: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            fullName: true,
+            role: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!record || record.revokedAt) {
+      return null;
+    }
+    if (record.expiresAt && record.expiresAt.getTime() <= Date.now()) {
+      return null;
+    }
+    if (!record.user || record.user.status !== 'active') {
+      return null;
+    }
+
+    // Throttle lastUsedAt updates to at most once per minute.
+    const now = Date.now();
+    if (!record.lastUsedAt || now - record.lastUsedAt.getTime() > 60_000) {
+      void this.prisma.mcpToken
+        .update({
+          where: { id: record.id },
+          data: { lastUsedAt: new Date(now) },
+        })
+        .catch(() => undefined);
+    }
+
+    const isSuperAdmin = record.user.role === 'super_admin';
+    return {
+      id: record.user.id,
+      actorType: isSuperAdmin ? 'super_admin' : 'freelancer',
+      role: record.user.role,
+      name:
+        record.user.fullName ||
+        record.user.name ||
+        record.user.email.split('@')[0] ||
+        'Freelancer',
+      email: record.user.email,
+    };
+  }
 }

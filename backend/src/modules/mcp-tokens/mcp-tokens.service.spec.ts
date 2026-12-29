@@ -7,8 +7,10 @@ describe('McpTokensService', () => {
   const prismaMock = {
     mcpToken: {
       findMany: vi.fn(),
+      findUnique: vi.fn(),
       count: vi.fn(),
       create: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
       updateMany: vi.fn(),
     },
     auditLog: {
@@ -81,5 +83,91 @@ describe('McpTokensService', () => {
         },
       }),
     );
+  });
+
+  it('verifyToken rejects missing prefix, revoked, expired, and disabled users', async () => {
+    expect(await service.verifyToken('')).toBeNull();
+    expect(await service.verifyToken('invalid_token')).toBeNull();
+    expect(prismaMock.mcpToken.findUnique).not.toHaveBeenCalled();
+
+    prismaMock.mcpToken.findUnique.mockResolvedValueOnce({
+      id: 'tok-1',
+      revokedAt: new Date(),
+      expiresAt: null,
+      lastUsedAt: null,
+      user: {
+        id: 'u1',
+        email: 'a@b.com',
+        name: 'A',
+        fullName: null,
+        role: 'freelancer',
+        status: 'active',
+      },
+    });
+    expect(await service.verifyToken('reqly_pat_revoked')).toBeNull();
+
+    prismaMock.mcpToken.findUnique.mockResolvedValueOnce({
+      id: 'tok-2',
+      revokedAt: null,
+      expiresAt: new Date(Date.now() - 1000),
+      lastUsedAt: null,
+      user: {
+        id: 'u1',
+        email: 'a@b.com',
+        name: 'A',
+        fullName: null,
+        role: 'freelancer',
+        status: 'active',
+      },
+    });
+    expect(await service.verifyToken('reqly_pat_expired')).toBeNull();
+
+    prismaMock.mcpToken.findUnique.mockResolvedValueOnce({
+      id: 'tok-3',
+      revokedAt: null,
+      expiresAt: null,
+      lastUsedAt: null,
+      user: {
+        id: 'u1',
+        email: 'a@b.com',
+        name: 'A',
+        fullName: null,
+        role: 'freelancer',
+        status: 'disabled',
+      },
+    });
+    expect(await service.verifyToken('reqly_pat_disabled')).toBeNull();
+  });
+
+  it('verifyToken returns super_admin actor for valid active token', async () => {
+    const rawToken = 'reqly_pat_valid123456';
+    const expectedHash = createHash('sha256').update(rawToken).digest('hex');
+
+    prismaMock.mcpToken.findUnique.mockResolvedValueOnce({
+      id: 'tok-ok',
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      lastUsedAt: null,
+      user: {
+        id: 'sa-1',
+        email: 'admin@reqly.test',
+        name: 'Admin',
+        fullName: 'Super Admin',
+        role: 'super_admin',
+        status: 'active',
+      },
+    });
+
+    const resolved = await service.verifyToken(rawToken);
+    expect(prismaMock.mcpToken.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tokenHash: expectedHash } }),
+    );
+    expect(resolved).toEqual({
+      id: 'sa-1',
+      actorType: 'super_admin',
+      role: 'super_admin',
+      name: 'Super Admin',
+      email: 'admin@reqly.test',
+    });
   });
 });
