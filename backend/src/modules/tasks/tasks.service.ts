@@ -3,6 +3,10 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
+import {
+  buildCursorPage,
+  type ParsedCursorPagination,
+} from '../../common/utils/pagination.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
@@ -85,7 +89,12 @@ export class TasksService {
     }
   }
 
-  async list(actor: AuthActor, projectId?: string, storyId?: string) {
+  async list(
+    actor: AuthActor,
+    projectId?: string,
+    storyId?: string,
+    pagination?: ParsedCursorPagination,
+  ) {
     if (projectId) {
       await this.projectAccess.assertProjectAccess(projectId, actor);
     }
@@ -106,14 +115,21 @@ export class TasksService {
       ? { AND: [accessScope, { storyId }] }
       : accessScope;
 
-    const rawTasks = await this.prisma.task.findMany({
+    const queryLimit = pagination?.limit;
+    const rawRows = await this.prisma.task.findMany({
       where,
       include: {
         project: { select: { id: true, name: true } },
         story: { select: { id: true, title: true, status: true } },
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      ...(queryLimit !== undefined ? { take: queryLimit + 1 } : {}),
+      ...(pagination?.cursor ? { cursor: { id: pagination.cursor }, skip: 1 } : {}),
     });
+
+    const page =
+      queryLimit !== undefined ? buildCursorPage(rawRows, queryLimit) : null;
+    const rawTasks = page ? page.items : rawRows;
 
     const taskIds = rawTasks.map((t) => t.id);
     const timeTotals =
@@ -177,7 +193,7 @@ export class TasksService {
       };
     });
 
-    return { tasks };
+    return page ? { tasks, pagination: page.pagination } : { tasks };
   }
 
   private async assertAssigneesBelongToProjectOrg(

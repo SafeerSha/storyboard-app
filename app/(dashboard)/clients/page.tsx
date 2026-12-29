@@ -22,6 +22,10 @@ import { Modal } from "@/components/ui/Modal";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { TableRowSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  INFINITE_PAGE_SIZE,
+  InfiniteScrollSentinel,
+} from "@/components/ui/InfiniteScrollSentinel";
 
 import { ClientPortalShareModal } from "@/components/clients/ClientPortalShareModal";
 import { generateTemporaryPassword } from "@/lib/client-credentials";
@@ -79,6 +83,11 @@ export default function ClientsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "pending" | "disabled">("all");
+  const [visibleCount, setVisibleCount] = useState(INFINITE_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(INFINITE_PAGE_SIZE);
+  }, [searchQuery, projectFilter, statusFilter]);
 
   // Create Client Modal State
   const [showCreate, setShowCreate] = useState(false);
@@ -615,7 +624,7 @@ export default function ClientsPage() {
                 </div>
 
                 <div className="space-y-2.5">
-                  {filteredClients.map((client) => {
+                  {filteredClients.slice(0, visibleCount).map((client) => {
                     const projectName = client.projects?.name || "Assigned Project";
                     const isCopied = copiedLoginId === client.login_id;
 
@@ -742,6 +751,12 @@ export default function ClientsPage() {
                       </div>
                     );
                   })}
+                  {visibleCount < filteredClients.length && (
+                    <InfiniteScrollSentinel
+                      label={`Loading more clients (${visibleCount}/${filteredClients.length})...`}
+                      onIntersect={() => setVisibleCount((prev) => prev + INFINITE_PAGE_SIZE)}
+                    />
+                  )}
                 </div>
               </div>
             )}

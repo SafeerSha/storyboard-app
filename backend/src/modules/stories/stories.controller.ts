@@ -20,6 +20,7 @@ import {
   UpdateStoryDto,
 } from './stories.dto.js';
 import { StoriesService } from './stories.service.js';
+import { parseCursorPagination } from '../../common/utils/pagination.js';
 
 @Controller()
 export class StoriesController {
@@ -29,9 +30,12 @@ export class StoriesController {
   list(
     @Query('projectId', ParseUUIDPipe) projectId: string,
     @Query('epicId') epicId: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Query('cursor') cursor: string | undefined,
     @CurrentActor() actor: AuthActor,
   ) {
-    return this.storiesService.list(projectId, actor, epicId);
+    const pagination = parseCursorPagination(limit, cursor);
+    return this.storiesService.list(projectId, actor, epicId, pagination);
   }
 
   @Post('stories')

@@ -5,6 +5,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
+import {
+  buildCursorPage,
+  type ParsedCursorPagination,
+} from '../../common/utils/pagination.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   AddFeedbackMessageDto,
@@ -151,25 +155,35 @@ export class StoriesService {
     };
   }
 
-  async list(projectId: string, actor: AuthActor, epicId?: string) {
+  async list(
+    projectId: string,
+    actor: AuthActor,
+    epicId?: string,
+    pagination?: ParsedCursorPagination,
+  ) {
     await this.projectAccess.assertProjectAccess(projectId, actor);
-    const [rows, isAllowedReviewer] = await Promise.all([
+    const queryLimit = pagination?.limit;
+    const [rawRows, isAllowedReviewer] = await Promise.all([
       this.prisma.story.findMany({
         where: { projectId, ...(epicId ? { epicId } : {}) },
         include: this.reviewerInclude,
-        orderBy: { createdAt: 'asc' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        ...(queryLimit !== undefined ? { take: queryLimit + 1 } : {}),
+        ...(pagination?.cursor ? { cursor: { id: pagination.cursor }, skip: 1 } : {}),
       }),
       this.getActiveOrgReviewerMatcher(projectId),
     ]);
-    return {
-      stories: rows.map((s) =>
-        this.normalizeStory(
-          isAllowedReviewer && Array.isArray(s.reviewers)
-            ? { ...s, reviewers: s.reviewers.filter(isAllowedReviewer) }
-            : s,
-        ),
+    const page =
+      queryLimit !== undefined ? buildCursorPage(rawRows, queryLimit) : null;
+    const rows = page ? page.items : rawRows;
+    const stories = rows.map((s) =>
+      this.normalizeStory(
+        isAllowedReviewer && Array.isArray(s.reviewers)
+          ? { ...s, reviewers: s.reviewers.filter(isAllowedReviewer) }
+          : s,
       ),
-    };
+    );
+    return page ? { stories, pagination: page.pagination } : { stories };
   }
 
   private async syncEpicStatus(epicId: string | null | undefined): Promise<void> {

@@ -29,6 +29,10 @@ import {
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchableSelect, SearchableSelectOption } from "@/components/ui/SearchableSelect";
+import {
+  INFINITE_PAGE_SIZE,
+  InfiniteScrollSentinel,
+} from "@/components/ui/InfiniteScrollSentinel";
 import { toast } from "@/lib/toast";
 import {
   MEETING_PLATFORM_CONFIG,
@@ -100,6 +104,7 @@ export function AdminMeetingsWorkspace({
 
   const [meetingToEdit, setMeetingToEdit] = useState<AdminMeetingItem | null>(null);
   const [activeActionMenuId, setActiveActionMenuId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(INFINITE_PAGE_SIZE);
 
   // Team members cache per project for sharing modal
   const [projectTeamMembersMap, setProjectTeamMembersMap] = useState<Record<string, any[]>>({});
@@ -561,8 +566,9 @@ export function AdminMeetingsWorkspace({
           }
         />
       ) : (
+        <>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-          {filteredMeetings.map((m) => {
+          {filteredMeetings.slice(0, visibleCount).map((m) => {
             const platformConfig = MEETING_PLATFORM_CONFIG[m.platform];
             const typeConfig = MEETING_TYPE_CONFIG[m.meeting_type];
             const statusConfig = MEETING_STATUS_CONFIG[m.status];
@@ -786,6 +792,13 @@ export function AdminMeetingsWorkspace({
             );
           })}
         </div>
+        {visibleCount < filteredMeetings.length && (
+          <InfiniteScrollSentinel
+            label={`Loading more meetings (${visibleCount}/${filteredMeetings.length})...`}
+            onIntersect={() => setVisibleCount((prev) => prev + INFINITE_PAGE_SIZE)}
+          />
+        )}
+        </>
       )}
           </section>
         </div>

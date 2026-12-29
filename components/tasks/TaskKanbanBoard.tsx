@@ -3,6 +3,10 @@
 import React from "react";
 import { Plus, CheckCircle2, Clock, CircleDot, CheckSquare } from "lucide-react";
 import { TaskCard } from "./TaskCard";
+import {
+  INFINITE_PAGE_SIZE,
+  InfiniteScrollSentinel,
+} from "@/components/ui/InfiniteScrollSentinel";
 import type { Task, TaskStatus } from "@/lib/types/task";
 import { getTaskStatusLabel } from "@/lib/types/task";
 
@@ -40,6 +44,7 @@ export function TaskKanbanBoard({
   onCreateInStatus,
 }: TaskKanbanBoardProps) {
   const [mobileActiveColumn, setMobileActiveColumn] = React.useState<TaskStatus>("todo");
+  const [visibleColCounts, setVisibleColCounts] = React.useState<Partial<Record<TaskStatus, number>>>({});
   const [dragState, setDragState] = React.useState<{
     task: Task;
     x: number;
@@ -236,6 +241,9 @@ export function TaskKanbanBoard({
       <div className="flex md:grid md:grid-cols-2 xl:grid-cols-4 gap-3.5 overflow-x-auto pb-4 md:pb-0 snap-x snap-mandatory md:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 lg:flex-1 lg:min-h-0 items-stretch">
         {columns.map((col) => {
           const colTasks = tasksByStatus[col.id] || [];
+          const colLimit = visibleColCounts[col.id] ?? INFINITE_PAGE_SIZE;
+          const visibleColTasks = colTasks.slice(0, colLimit);
+          const hasMoreCol = visibleColTasks.length < colTasks.length;
 
           return (
             <div
@@ -281,40 +289,53 @@ export function TaskKanbanBoard({
               className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pb-24 overscroll-contain [&::-webkit-scrollbar]:hidden"
             >
               {colTasks.length > 0 ? (
-                colTasks.map((task) => (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    showProject={showProject}
-                    draggable
-                    isDragging={dragState?.task.id === task.id}
-                    onPointerDown={(e) => {
-                      if (e.button !== 0) return;
-                      const target = e.target as HTMLElement;
-                      if (target.closest("button, a, input, select")) return;
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      pendingDragRef.current = {
-                        task,
-                        startX: e.clientX,
-                        startY: e.clientY,
-                        offsetX: e.clientX - rect.left,
-                        offsetY: e.clientY - rect.top,
-                        width: rect.width,
-                      };
-                    }}
-                    onClick={() => {
-                      if (justDraggedRef.current) return;
-                      onTaskClick(task);
-                    }}
-                    onStatusChange={(newStatus) => onStatusChange(task.id, newStatus)}
-                    assignableMembers={assignableMembersByProject?.[task.project_id] ?? []}
-                    onAssigneeChange={
-                      onAssigneeChange
-                        ? (member) => onAssigneeChange(task.id, member)
-                        : undefined
-                    }
-                  />
-                ))
+                <>
+                  {visibleColTasks.map((task) => (
+                    <TaskCard
+                      key={task.id}
+                      task={task}
+                      showProject={showProject}
+                      draggable
+                      isDragging={dragState?.task.id === task.id}
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        const target = e.target as HTMLElement;
+                        if (target.closest("button, a, input, select")) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        pendingDragRef.current = {
+                          task,
+                          startX: e.clientX,
+                          startY: e.clientY,
+                          offsetX: e.clientX - rect.left,
+                          offsetY: e.clientY - rect.top,
+                          width: rect.width,
+                        };
+                      }}
+                      onClick={() => {
+                        if (justDraggedRef.current) return;
+                        onTaskClick(task);
+                      }}
+                      onStatusChange={(newStatus) => onStatusChange(task.id, newStatus)}
+                      assignableMembers={assignableMembersByProject?.[task.project_id] ?? []}
+                      onAssigneeChange={
+                        onAssigneeChange
+                          ? (member) => onAssigneeChange(task.id, member)
+                          : undefined
+                      }
+                    />
+                  ))}
+                  {hasMoreCol && (
+                    <InfiniteScrollSentinel
+                      label={`Loading more (${visibleColTasks.length}/${colTasks.length})...`}
+                      onIntersect={() =>
+                        setVisibleColCounts((prev) => ({
+                          ...prev,
+                          [col.id]: (prev[col.id] ?? INFINITE_PAGE_SIZE) + INFINITE_PAGE_SIZE,
+                        }))
+                      }
+                    />
+                  )}
+                </>
               ) : (
                 <div className="py-12 flex flex-col items-center justify-center text-center px-4 rounded-xl border border-dashed border-zinc-800 bg-[#080706]/60">
                   <p className="text-xs text-zinc-400 font-medium">No tasks in {col.label}</p>

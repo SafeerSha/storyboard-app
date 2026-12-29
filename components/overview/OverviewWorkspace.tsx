@@ -391,330 +391,420 @@ export function OverviewWorkspace({
           </div>
         )}
 
-        {/* Top Row: Sign-off Pipeline + 3 Compact Stat Cards */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Hero Pipeline Card */}
-          <div className="lg:col-span-7 rounded-[18px] border border-[#26211D] bg-[#12100E] p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col justify-between gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                  Story Sign-off Pipeline
-                </span>
-                <div className="flex items-baseline gap-2.5 mt-1 flex-wrap">
-                  <span className="text-2xl font-bold tracking-tight text-white">
-                    {approvedPct}% Approved
+        {/* Unified Hero Strip: Sign-off Pipeline + 3 Inline KPI Stats */}
+        <section className="rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#161311] via-[#12100E] to-[#100E0C] p-5 shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-0 items-center">
+            {/* Pipeline Progress */}
+            <div className="lg:col-span-7 lg:pr-7 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                    Story Sign-off Pipeline
                   </span>
-                  <span className="text-xs text-stone-400">
-                    {totals.approved} of {totals.stories} stories completed or signed off
-                  </span>
+                  <div className="flex items-baseline gap-2.5 mt-1 flex-wrap">
+                    <span className="text-2xl sm:text-[26px] font-bold tracking-tight text-white tabular-nums">
+                      {approvedPct}% Approved
+                    </span>
+                    <span className="text-xs text-stone-400">
+                      {totals.approved} of {totals.stories} stories completed or signed off
+                    </span>
+                  </div>
                 </div>
+
+                <Link
+                  href="/projects"
+                  className="text-xs font-medium text-stone-300 hover:text-[#FB923C] transition"
+                >
+                  All workspaces →
+                </Link>
               </div>
 
-              <Link
-                href="/projects"
-                className="text-xs font-medium text-[#FB923C] hover:text-[#F97316] transition"
-              >
-                All workspaces →
-              </Link>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="h-3 w-full rounded-full bg-[#080706] border border-[#26211D] overflow-hidden flex">
+              <div className="h-2.5 w-full rounded-full bg-black/50 ring-1 ring-inset ring-white/[0.06] overflow-hidden flex">
                 {totalStories > 0 ? (
                   <>
                     {approvedPct > 0 && (
                       <div
-                        className="h-full bg-gradient-to-r from-[#F97316] to-[#EA580C] transition-all duration-300"
+                        className="h-full bg-gradient-to-r from-[#F97316] to-[#FB923C] transition-all duration-500"
                         style={{ width: `${approvedPct}%` }}
                         title={`Approved / Done: ${totals.approved}`}
                       />
                     )}
                     {reviewPct > 0 && (
                       <div
-                        className="h-full bg-sky-400 transition-all duration-300"
+                        className="h-full bg-sky-400 transition-all duration-500"
                         style={{ width: `${reviewPct}%` }}
                         title={`In review / Active: ${totals.review}`}
                       />
                     )}
                     {changesPct > 0 && (
                       <div
-                        className="h-full bg-rose-400 transition-all duration-300"
+                        className="h-full bg-rose-400 transition-all duration-500"
                         style={{ width: `${changesPct}%` }}
                         title={`Changes requested: ${totals.changesRequested}`}
                       />
                     )}
                     {draftPct > 0 && (
                       <div
-                        className="h-full bg-zinc-700/80 transition-all duration-300"
+                        className="h-full bg-white/[0.09] transition-all duration-500"
                         style={{ width: `${draftPct}%` }}
                         title={`Drafting: ${totals.draft}`}
                       />
                     )}
                   </>
                 ) : (
-                  <div className="h-full w-full bg-zinc-800/70" />
+                  <div className="h-full w-full bg-white/[0.06]" />
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#F97316]" />
-                  <span className="text-stone-300">Approved / Done</span>
+                  <span className="h-2 w-2 rounded-full bg-[#F97316]" />
+                  <span className="text-stone-400">Approved / Done</span>
                   <span className="font-semibold tabular-nums text-white">{totals.approved}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
-                  <span className="text-zinc-300">In Review / Active</span>
-                  <span className="font-semibold tabular-nums text-zinc-50">{totals.review}</span>
+                  <span className="h-2 w-2 rounded-full bg-sky-400" />
+                  <span className="text-stone-400">In Review / Active</span>
+                  <span className="font-semibold tabular-nums text-white">{totals.review}</span>
                 </div>
                 {totals.changesRequested > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                    <span className="text-zinc-300">Changes Requested</span>
-                    <span className="font-semibold tabular-nums text-zinc-50">
+                    <span className="h-2 w-2 rounded-full bg-rose-400" />
+                    <span className="text-stone-400">Changes Requested</span>
+                    <span className="font-semibold tabular-nums text-white">
                       {totals.changesRequested}
                     </span>
                   </div>
                 )}
                 <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
-                  <span className="text-zinc-300">Drafting</span>
-                  <span className="font-semibold tabular-nums text-zinc-50">{totals.draft}</span>
+                  <span className="h-2 w-2 rounded-full bg-white/25" />
+                  <span className="text-stone-400">Drafting</span>
+                  <span className="font-semibold tabular-nums text-white">{totals.draft}</span>
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* 3 Compact Stat Cards */}
-          <div className="lg:col-span-5 grid grid-cols-3 gap-3">
-            {[
-              {
-                label: "Projects",
-                value: totals.projects,
-                note: `${totals.activeProjects} active`,
-                icon: FolderKanban,
-                href: "/projects",
-              },
-              {
-                label: "Epics",
-                value: totals.epics,
-                note: `~${avgEpics} per project`,
-                icon: Layers,
-                href: "/projects",
-              },
-              {
-                label: "Stories",
-                value: totals.stories,
-                note: `${totals.addedThisWeek} added this wk`,
-                icon: Sparkles,
-                href: "/projects",
-              },
-            ].map((stat) => {
-              const Icon = stat.icon;
-              return (
-                <Link
-                  key={stat.label}
-                  href={stat.href}
-                  className="rounded-[18px] border border-zinc-800 bg-[#12100E] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col justify-between transition hover:border-[#F97316]/55"
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 truncate">
-                      {stat.label}
-                    </span>
-                    <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F97316]/15 border border-[#F97316]/30 text-[#F97316]">
-                      <Icon size={14} />
+            {/* 3 Inline Compact KPIs */}
+            <div className="lg:col-span-5 grid grid-cols-3 gap-3 border-t border-white/[0.06] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7">
+              {[
+                {
+                  label: "Projects",
+                  value: totals.projects,
+                  note: `${totals.activeProjects} active`,
+                  icon: FolderKanban,
+                  href: "/projects",
+                },
+                {
+                  label: "Epics",
+                  value: totals.epics,
+                  note: `~${avgEpics}/proj`,
+                  icon: Layers,
+                  href: "/projects",
+                },
+                {
+                  label: "Stories",
+                  value: totals.stories,
+                  note: `${totals.addedThisWeek} this wk`,
+                  icon: Sparkles,
+                  href: "/projects",
+                },
+              ].map((stat) => {
+                const Icon = stat.icon;
+                return (
+                  <Link
+                    key={stat.label}
+                    href={stat.href}
+                    className="group rounded-xl bg-white/[0.025] hover:bg-white/[0.05] border border-white/[0.05] hover:border-white/[0.1] px-3.5 py-3 transition flex flex-col justify-between"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 truncate">
+                        {stat.label}
+                      </span>
+                      <Icon
+                        size={14}
+                        className="shrink-0 text-stone-500 group-hover:text-[#FB923C] transition"
+                      />
                     </div>
-                  </div>
-                  <div className="mt-3">
-                    <p className="text-2xl font-bold tracking-tight text-zinc-50 tabular-nums">
-                      {stat.value}
-                    </p>
-                    <p className="text-[11px] text-zinc-400 truncate mt-0.5">{stat.note}</p>
-                  </div>
-                </Link>
-              );
-            })}
+                    <div className="mt-2">
+                      <p className="text-2xl font-bold tracking-tight text-white tabular-nums leading-none">
+                        {stat.value}
+                      </p>
+                      <p className="text-[11px] text-stone-500 truncate mt-1.5">{stat.note}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        {/* Main Workspace Split */}
-        <section className="grid grid-cols-1 lg:grid-cols-[1.2fr_0.8fr] gap-5 items-start">
-          {/* Left Column: Active Workspaces */}
-          <div className="rounded-[18px] border border-zinc-800 bg-[#12100E] shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-5 py-4">
-              <div>
-                <h2 className="text-sm sm:text-base font-semibold text-zinc-50 tracking-tight">
-                  Active Workspaces
-                </h2>
-                <p className="text-xs text-zinc-400">
-                  Sorted by recent activity · click any project to open
-                </p>
+        {/* Main Balanced Bento Grid */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Column (~60%): Active Workspaces + Recent Activity */}
+          <div className="lg:col-span-7 space-y-5 min-w-0">
+            {/* Active Workspaces */}
+            <div className="rounded-2xl border border-white/[0.07] bg-[#12100E] shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
+                <div>
+                  <h2 className="text-sm sm:text-base font-semibold text-white tracking-tight">
+                    Active Workspaces
+                  </h2>
+                  <p className="text-xs text-stone-400">
+                    Sorted by recent activity · click any project to open
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1 rounded-xl bg-black/40 p-1 border border-white/[0.06] overflow-x-auto whitespace-nowrap">
+                  {(
+                    [
+                      { key: "all", label: `All (${filterCounts.all})` },
+                      { key: "review", label: `In Review (${filterCounts.review})` },
+                      { key: "draft", label: `Needs Scope (${filterCounts.draft})` },
+                    ] as const
+                  ).map((tab) => {
+                    const active = filter === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setFilter(tab.key)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                          active
+                            ? "bg-[#F97316]/18 text-[#FDBA74] shadow-xs"
+                            : "text-stone-400 hover:text-stone-100"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-                {(
-                  [
-                    { key: "all", label: `All (${filterCounts.all})` },
-                    { key: "review", label: `In Review (${filterCounts.review})` },
-                    { key: "draft", label: `Needs Scope (${filterCounts.draft})` },
-                  ] as const
-                ).map((tab) => {
-                  const active = filter === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setFilter(tab.key)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                        active
-                          ? "bg-[#F97316]/15 text-[#F97316] border border-[#F97316]/35"
-                          : "text-zinc-400 hover:text-zinc-100 border border-transparent"
-                      }`}
+              {projects.length === 0 ? (
+                <EmptyState
+                  icon={FolderKanban}
+                  title="Your workspace is empty"
+                  description="Create your first project to start turning client requirements into feature stories."
+                  action={
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<Plus size={14} />}
+                      onClick={() => setCreateModalOpen(true)}
                     >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+                      Create project
+                    </Button>
+                  }
+                  className="border-none rounded-none py-10"
+                />
+              ) : filteredProjects.length === 0 ? (
+                <div className="px-5 py-10 text-center space-y-2">
+                  <p className="text-sm font-medium text-stone-100">No matching projects</p>
+                  <p className="text-xs text-stone-400">
+                    Try clearing your search query or switching filter tabs.
+                  </p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setFilter("all");
+                    }}
+                  >
+                    Reset filters
+                  </Button>
+                </div>
+              ) : (
+                <div className="divide-y divide-white/[0.05]">
+                  {filteredProjects.slice(0, 7).map((project, idx) => {
+                    const progress = project.total
+                      ? Math.round((project.approved / project.total) * 100)
+                      : 0;
+                    const inReviewPct = project.total
+                      ? Math.round((project.review / project.total) * 100)
+                      : 0;
+                    const badge = getProjectBadge(project);
+                    const toneClass = AVATAR_TONES[idx % AVATAR_TONES.length];
+
+                    const ringSize = 36;
+                    const strokeWidth = 3;
+                    const radius = (ringSize - strokeWidth) / 2;
+                    const circumference = 2 * Math.PI * radius;
+                    const approvedDash = (progress / 100) * circumference;
+                    const reviewDash = (inReviewPct / 100) * circumference;
+
+                    return (
+                      <Link
+                        href={`/project/${project.id}`}
+                        key={project.id}
+                        className="group flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-white/[0.03]"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          <div
+                            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xs font-bold ${toneClass}`}
+                          >
+                            {project.name.slice(0, 1).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="text-sm font-semibold text-stone-100 group-hover:text-[#FB923C] transition truncate">
+                                {project.name}
+                              </h3>
+                              <Badge variant={badge.variant} size="sm">
+                                {badge.label}
+                              </Badge>
+                            </div>
+                            <p className="text-xs text-stone-500 truncate mt-0.5">
+                              {project.epics} epics · {project.total} stories · Updated{" "}
+                              {formatRelativeTime(project.updated_at || project.created_at, serverNowMs)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="hidden sm:flex items-center gap-3 shrink-0">
+                          <div className="text-right">
+                            <div className="text-xs font-semibold text-stone-200 tabular-nums">
+                              {progress}%
+                            </div>
+                            <div className="text-[11px] text-stone-500 tabular-nums">
+                              {project.approved}/{project.total} done
+                            </div>
+                          </div>
+
+                          <svg
+                            width={ringSize}
+                            height={ringSize}
+                            viewBox={`0 0 ${ringSize} ${ringSize}`}
+                            className="-rotate-90 shrink-0"
+                            aria-hidden="true"
+                          >
+                            <circle
+                              cx={ringSize / 2}
+                              cy={ringSize / 2}
+                              r={radius}
+                              fill="none"
+                              stroke="rgba(255,255,255,0.08)"
+                              strokeWidth={strokeWidth}
+                            />
+                            {reviewDash > 0 && (
+                              <circle
+                                cx={ringSize / 2}
+                                cy={ringSize / 2}
+                                r={radius}
+                                fill="none"
+                                stroke="#38bdf8"
+                                strokeWidth={strokeWidth}
+                                strokeDasharray={`${reviewDash} ${circumference}`}
+                                strokeDashoffset={-approvedDash}
+                                strokeLinecap="round"
+                              />
+                            )}
+                            {approvedDash > 0 && (
+                              <circle
+                                cx={ringSize / 2}
+                                cy={ringSize / 2}
+                                r={radius}
+                                fill="none"
+                                stroke="#F97316"
+                                strokeWidth={strokeWidth}
+                                strokeDasharray={`${approvedDash} ${circumference}`}
+                                strokeLinecap="round"
+                              />
+                            )}
+                          </svg>
+
+                          <ArrowRight
+                            size={15}
+                            className="text-stone-600 transition group-hover:text-[#FB923C] group-hover:translate-x-0.5"
+                          />
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+
+              {projects.length > 0 && (
+                <div className="flex items-center justify-between border-t border-white/[0.06] bg-white/[0.015] px-5 py-3 text-xs">
+                  <span className="text-stone-500">
+                    Showing {Math.min(filteredProjects.length, 7)} of {projects.length} projects
+                  </span>
+                  <Link
+                    href="/projects"
+                    className="font-medium text-stone-300 hover:text-[#FB923C] transition"
+                  >
+                    Manage all projects →
+                  </Link>
+                </div>
+              )}
             </div>
 
-            {projects.length === 0 ? (
-              <EmptyState
-                icon={FolderKanban}
-                title="Your workspace is empty"
-                description="Create your first project to start turning client requirements into feature stories."
-                action={
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    leftIcon={<Plus size={14} />}
-                    onClick={() => setCreateModalOpen(true)}
-                  >
-                    Create project
-                  </Button>
-                }
-                className="border-none rounded-none py-10"
-              />
-            ) : filteredProjects.length === 0 ? (
-              <div className="px-5 py-10 text-center space-y-2">
-                <p className="text-sm font-medium text-slate-100">No matching projects</p>
-                <p className="text-xs text-slate-400">
-                  Try clearing your search query or switching filter tabs.
-                </p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setFilter("all");
-                  }}
-                >
-                  Reset filters
-                </Button>
+            {/* Recent Activity (moved under Active Workspaces for balanced Bento height) */}
+            <div className="rounded-2xl border border-white/[0.07] bg-[#12100E] p-4 sm:p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-white">Recent Activity</h3>
+                <span className="text-xs text-stone-500">Latest story updates</span>
               </div>
-            ) : (
-              <div className="divide-y divide-zinc-800/80">
-                {filteredProjects.slice(0, 7).map((project, idx) => {
-                  const progress = project.total
-                    ? Math.round((project.approved / project.total) * 100)
-                    : 0;
-                  const inReviewPct = project.total
-                    ? Math.round((project.review / project.total) * 100)
-                    : 0;
-                  const badge = getProjectBadge(project);
-                  const toneClass = AVATAR_TONES[idx % AVATAR_TONES.length];
 
-                  return (
-                    <Link
-                      href={`/project/${project.id}`}
-                      key={project.id}
-                      className="group flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-zinc-900/80"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                        <div
-                          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xs font-bold ${toneClass}`}
-                        >
-                          {project.name.slice(0, 1).toUpperCase()}
-                        </div>
+              {recentActivity.length === 0 ? (
+                <p className="text-xs text-stone-400">
+                  Story updates across your workspaces will appear here.
+                </p>
+              ) : (
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  {recentActivity.map((item) => (
+                    <li key={item.id}>
+                      <Link
+                        href={`/project/${item.projectId}`}
+                        className="flex items-start gap-2.5 rounded-xl border border-white/[0.04] bg-white/[0.02] p-3 transition hover:bg-white/[0.05] hover:border-white/[0.09] h-full"
+                      >
+                        <span
+                          className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${getActivityDotClass(
+                            item.status
+                          )}`}
+                        />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-sm font-semibold text-zinc-100 group-hover:text-[#F97316] transition truncate">
-                              {project.name}
-                            </h3>
-                            <Badge variant={badge.variant} size="sm">
-                              {badge.label}
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-zinc-400 truncate mt-0.5">
-                            {project.epics} epics · {project.total} stories · Updated{" "}
-                            {formatRelativeTime(project.updated_at || project.created_at, serverNowMs)}
+                          <p className="text-stone-100 truncate">
+                            <span className="font-medium text-stone-300">
+                              {getActivityVerb(item.status)}:
+                            </span>{" "}
+                            {item.title}
+                          </p>
+                          <p className="text-stone-500 truncate mt-1">
+                            {item.projectName} · {formatRelativeTime(item.updatedAt, serverNowMs)}
                           </p>
                         </div>
-                      </div>
-
-                      <div className="hidden sm:flex items-center gap-3 shrink-0">
-                        <div className="w-28 text-right">
-                          <div className="text-xs font-medium text-zinc-200 tabular-nums mb-1">
-                            {project.approved}/{project.total}{" "}
-                            <span className="text-zinc-400">({progress}%)</span>
-                          </div>
-                          <div className="h-1.5 w-full bg-[#080706] border border-zinc-800 rounded-full overflow-hidden flex">
-                            <div
-                              className="h-full bg-[#F97316] transition-all duration-300"
-                              style={{ width: `${progress}%` }}
-                            />
-                            <div
-                              className="h-full bg-sky-400 transition-all duration-300"
-                              style={{ width: `${inReviewPct}%` }}
-                            />
-                          </div>
-                        </div>
-                        <ArrowRight
-                          size={15}
-                          className="text-zinc-500 transition group-hover:text-[#F97316] group-hover:translate-x-0.5"
-                        />
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-
-            {projects.length > 0 && (
-              <div className="flex items-center justify-between border-t border-zinc-800 bg-[#0F0F12] px-5 py-3 text-xs">
-                <span className="text-zinc-400">
-                  Showing {Math.min(filteredProjects.length, 7)} of {projects.length} projects
-                </span>
-                <Link
-                  href="/projects"
-                  className="font-medium text-[#F97316] hover:text-[#FB923C] transition"
-                >
-                  Manage all projects →
-                </Link>
-              </div>
-            )}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
 
-          {/* Right Column: Action Center */}
-          <div className="space-y-4">
-            {/* 1. Quick AI Scope Launchpad */}
-            <div className="rounded-[18px] border border-[#F97316]/35 bg-[#12100E] p-4 sm:p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-3 relative overflow-hidden">
-              <div className="pointer-events-none absolute inset-0 bg-[#F97316]/[0.04]" />
+          {/* Right Column (~40%): Featured AI Scope + Needs Attention */}
+          <div className="lg:col-span-5 space-y-5 min-w-0">
+            {/* 1. Quick AI Scope Launchpad (primary accent hero card) */}
+            <div className="rounded-2xl border border-[#F97316]/35 bg-gradient-to-br from-[#1C140F] via-[#14100E] to-[#110F0E] p-4 sm:p-5 shadow-[0_16px_40px_rgba(0,0,0,0.5),0_0_0_1px_rgba(249,115,22,0.06)] space-y-3 relative overflow-hidden">
+              <div className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full bg-[#F97316]/12 blur-3xl" />
               <div className="relative space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="grid h-7 w-7 place-items-center rounded-lg bg-[#F97316] text-white shadow-xs">
+                    <div className="grid h-7 w-7 place-items-center rounded-lg bg-[#F97316] text-white shadow-[0_4px_12px_rgba(249,115,22,0.35)]">
                       <Sparkles size={14} />
                     </div>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[#F97316]">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#FDBA74]">
                       Quick AI Scope
                     </span>
                   </div>
-                  <span className="text-xs text-zinc-400">Gemini GenAI</span>
+                  <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-stone-300 border border-white/[0.06]">
+                    Gemini GenAI
+                  </span>
                 </div>
 
                 {projects.length === 0 ? (
-                  <p className="text-xs text-zinc-300 leading-relaxed">
+                  <p className="text-xs text-stone-300 leading-relaxed">
                     Create a project first, then paste client scope here to turn rough notes into
                     atomic user stories and acceptance criteria.
                   </p>
@@ -730,7 +820,7 @@ export function OverviewWorkspace({
                           const nextProj = projects.find((p) => p.id === nextId);
                           setSelectedEpicId(nextProj?.epicList[0]?.id ?? "");
                         }}
-                        className="h-9 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-white/[0.08] bg-black/50 px-3 text-xs text-stone-100 focus:border-[#F97316] focus:outline-none"
                       >
                         {projects.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -744,7 +834,7 @@ export function OverviewWorkspace({
                         value={selectedEpicId}
                         onChange={(e) => setSelectedEpicId(e.target.value)}
                         disabled={!selectedProject || selectedProject.epicList.length === 0}
-                        className="h-9 w-full rounded-xl border border-zinc-800 bg-[#080706] px-3 text-xs text-zinc-100 focus:border-[#F97316] focus:outline-none disabled:opacity-70"
+                        className="h-9 w-full rounded-xl border border-white/[0.08] bg-black/50 px-3 text-xs text-stone-100 focus:border-[#F97316] focus:outline-none disabled:opacity-70"
                       >
                         {selectedProject && selectedProject.epicList.length > 0 ? (
                           selectedProject.epicList.map((epic) => (
@@ -759,15 +849,15 @@ export function OverviewWorkspace({
                     </div>
 
                     <Textarea
-                      rows={2}
+                      rows={3}
                       value={requirementText}
                       onChange={(e) => setRequirementText(e.target.value)}
                       placeholder="Paste rough client notes or a meeting snippet to draft stories..."
-                      className="min-h-[64px] rounded-xl border border-zinc-800 bg-[#080706] px-3 py-2 text-xs text-zinc-100 placeholder:text-zinc-500"
+                      className="min-h-[82px] rounded-xl border border-white/[0.08] bg-black/50 px-3 py-2.5 text-xs text-stone-100 placeholder:text-stone-500"
                     />
 
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-zinc-400">
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[11px] text-stone-400">
                         Creates atomic stories + AC
                       </span>
                       <Button
@@ -785,19 +875,19 @@ export function OverviewWorkspace({
                 )}
 
                 {generatedPreview && (
-                  <div className="rounded-xl border border-[#F97316]/35 bg-[#080706] p-3 space-y-1.5 text-xs">
+                  <div className="rounded-xl border border-[#F97316]/35 bg-black/50 p-3 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#F97316]">
+                      <span className="font-semibold text-[#FDBA74]">
                         Drafted for {generatedPreview.projectName}:
                       </span>
                       <Link
                         href={`/project/${generatedPreview.projectId}`}
-                        className="font-medium text-[#F97316] hover:underline"
+                        className="font-medium text-[#FB923C] hover:underline"
                       >
                         Open →
                       </Link>
                     </div>
-                    <ul className="space-y-1 text-zinc-300">
+                    <ul className="space-y-1 text-stone-300">
                       {generatedPreview.titles.map((title, i) => (
                         <li key={i} className="truncate">
                           • {title}
@@ -810,21 +900,21 @@ export function OverviewWorkspace({
             </div>
 
             {/* 2. Needs Attention */}
-            <div className="rounded-[18px] border border-zinc-800 bg-[#12100E] shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
-              <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-3">
-                <h3 className="text-sm font-semibold text-zinc-50">Needs Attention</h3>
+            <div className="rounded-2xl border border-white/[0.07] bg-[#12100E] shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden">
+              <div className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5">
+                <h3 className="text-sm font-semibold text-white">Needs Attention</h3>
                 <Badge variant={attentionItems.length > 0 ? "warning" : "success"} size="sm">
                   {attentionItems.length > 0 ? `${attentionItems.length} open` : "All clear"}
                 </Badge>
               </div>
 
               {attentionItems.length === 0 ? (
-                <div className="px-5 py-5 text-xs text-zinc-400 flex items-center gap-2.5">
+                <div className="px-5 py-6 text-xs text-stone-400 flex items-center gap-2.5">
                   <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
                   <span>No pending client reviews, urgent tasks, or upcoming calls.</span>
                 </div>
               ) : (
-                <div className="divide-y divide-zinc-800/80">
+                <div className="divide-y divide-white/[0.05]">
                   {attentionItems.map((item) => {
                     const Icon =
                       item.kind === "meeting"
@@ -832,69 +922,37 @@ export function OverviewWorkspace({
                         : item.kind === "task"
                         ? ClipboardList
                         : Clock;
+                    const iconTone =
+                      item.kind === "meeting"
+                        ? "bg-sky-500/12 border-sky-400/25 text-sky-300"
+                        : item.kind === "task"
+                        ? "bg-amber-500/12 border-amber-400/25 text-amber-300"
+                        : "bg-[#F97316]/12 border-[#F97316]/25 text-[#FB923C]";
 
                     return (
                       <Link
                         key={item.id}
                         href={item.href}
-                        className="flex items-center justify-between gap-3 px-5 py-3 text-xs transition hover:bg-zinc-900/80"
+                        className="group flex items-center justify-between gap-3 px-5 py-3.5 text-xs transition hover:bg-white/[0.03]"
                       >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <div className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#F97316]/15 border border-[#F97316]/30 text-[#F97316]">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div
+                            className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg border ${iconTone}`}
+                          >
                             <Icon size={13} />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-medium text-zinc-100 truncate">{item.title}</p>
-                            <p className="text-zinc-400 truncate mt-0.5">{item.subtitle}</p>
+                            <p className="font-medium text-stone-100 truncate">{item.title}</p>
+                            <p className="text-stone-500 truncate mt-0.5">{item.subtitle}</p>
                           </div>
                         </div>
-                        <span className="font-medium text-[#F97316] shrink-0">{item.ctaLabel}</span>
+                        <span className="font-medium text-stone-400 group-hover:text-[#FB923C] transition shrink-0">
+                          {item.ctaLabel}
+                        </span>
                       </Link>
                     );
                   })}
                 </div>
-              )}
-            </div>
-
-            {/* 3. Recent Activity */}
-            <div className="rounded-[18px] border border-zinc-800 bg-[#12100E] p-4 sm:p-5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-zinc-50">Recent Activity</h3>
-                <span className="text-xs text-zinc-400">Latest story updates</span>
-              </div>
-
-              {recentActivity.length === 0 ? (
-                <p className="text-xs text-zinc-400">
-                  Story updates across your workspaces will appear here.
-                </p>
-              ) : (
-                <ul className="space-y-2 text-xs">
-                  {recentActivity.map((item) => (
-                    <li key={item.id}>
-                      <Link
-                        href={`/project/${item.projectId}`}
-                        className="flex items-start gap-2.5 rounded-lg p-1.5 -m-1.5 transition hover:bg-zinc-900/80"
-                      >
-                        <span
-                          className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${getActivityDotClass(
-                            item.status
-                          )}`}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-zinc-100 truncate">
-                            <span className="font-medium text-zinc-200">
-                              {getActivityVerb(item.status)}:
-                            </span>{" "}
-                            {item.title}
-                          </p>
-                          <p className="text-zinc-400 truncate mt-0.5">
-                            {item.projectName} · {formatRelativeTime(item.updatedAt, serverNowMs)}
-                          </p>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
               )}
             </div>
           </div>

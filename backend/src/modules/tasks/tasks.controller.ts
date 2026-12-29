@@ -21,6 +21,7 @@ import {
   UpdateTaskDto,
 } from './tasks.dto.js';
 import { TasksService } from './tasks.service.js';
+import { parseCursorPagination } from '../../common/utils/pagination.js';
 
 @Controller()
 export class TasksController {
@@ -31,8 +32,11 @@ export class TasksController {
     @CurrentActor() actor: AuthActor,
     @Query('projectId') projectId?: string,
     @Query('storyId') storyId?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
   ) {
-    return this.tasksService.list(actor, projectId, storyId);
+    const pagination = parseCursorPagination(limit, cursor);
+    return this.tasksService.list(actor, projectId, storyId, pagination);
   }
 
   @Post('tasks')

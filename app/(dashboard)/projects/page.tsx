@@ -23,6 +23,10 @@ import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { ProjectCardSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Textarea } from "@/components/ui/Textarea";
+import {
+  INFINITE_PAGE_SIZE,
+  InfiniteScrollSentinel,
+} from "@/components/ui/InfiniteScrollSentinel";
 import { toast } from "@/lib/toast";
 import { getRealtimeSocket } from "@/lib/realtime";
 
@@ -88,6 +92,7 @@ export default function ProjectsPage() {
   const [error, setError] = useState("");
 
   // Search, Filter, Sort, & View state
+  const [visibleCount, setVisibleCount] = useState(INFINITE_PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<FilterKey>("all");
   const [sortBy, setSortBy] = useState<SortKey>("recent");
@@ -740,7 +745,7 @@ export default function ProjectsPage() {
         ) : viewMode === "table" ? (
           <div className="space-y-2.5">
             <div className="space-y-2.5">
-              {filteredProjects.map((project, idx) => {
+              {filteredProjects.slice(0, visibleCount).map((project, idx) => {
                 const total = project.total || 0;
                 const approved = project.approved || 0;
                 const review = project.review || 0;
@@ -820,11 +825,18 @@ export default function ProjectsPage() {
                   </div>
                 );
               })}
+              {visibleCount < filteredProjects.length && (
+                <InfiniteScrollSentinel
+                  label={`Loading more projects (${visibleCount}/${filteredProjects.length})...`}
+                  onIntersect={() => setVisibleCount((prev) => prev + INFINITE_PAGE_SIZE)}
+                />
+              )}
             </div>
           </div>
         ) : (
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredProjects.map((project, idx) => {
+            {filteredProjects.slice(0, visibleCount).map((project, idx) => {
               const total = project.total || 0;
               const approved = project.approved || 0;
               const review = project.review || 0;
@@ -945,6 +957,13 @@ export default function ProjectsPage() {
               );
             })}
           </div>
+          {visibleCount < filteredProjects.length && (
+            <InfiniteScrollSentinel
+              label={`Loading more projects (${visibleCount}/${filteredProjects.length})...`}
+              onIntersect={() => setVisibleCount((prev) => prev + INFINITE_PAGE_SIZE)}
+            />
+          )}
+          </>
         )}
           </section>
         </div>

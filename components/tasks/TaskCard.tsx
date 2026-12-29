@@ -203,7 +203,7 @@ export function TaskCard({
           )}
 
           {showProject && task.project && (
-            <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[9.5px] sm:text-[10px] font-medium text-[#334155] truncate max-w-[80px] sm:max-w-[120px]">
+            <span className="rounded bg-[#F97316]/12 border border-[#F97316]/25 px-1.5 py-0.5 text-[9.5px] sm:text-[10px] font-medium text-[#FB923C] truncate max-w-[80px] sm:max-w-[120px]">
               {task.project.name}
             </span>
           )}

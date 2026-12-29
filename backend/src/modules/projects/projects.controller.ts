@@ -31,14 +31,20 @@ import {
   UpdateProjectNoteDto,
 } from './projects.dto.js';
 import { ProjectsService } from './projects.service.js';
+import { parseCursorPagination } from '../../common/utils/pagination.js';
 
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
   @Get()
-  list(@CurrentActor() actor: AuthActor) {
-    return this.projectsService.list(actor);
+  list(
+    @CurrentActor() actor: AuthActor,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+  ) {
+    const pagination = parseCursorPagination(limit, cursor);
+    return this.projectsService.list(actor, pagination);
   }
 
   @Post()

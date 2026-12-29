@@ -114,22 +114,7 @@ const nextConfig = {
         }
         return origins.filter(Boolean).join(" ");
       })(),
-      (() => {
-        let r2Origin = "";
-        try {
-          if (process.env.R2_PUBLIC_URL) {
-            r2Origin = new URL(process.env.R2_PUBLIC_URL).origin;
-          }
-        } catch {
-          // ignore invalid url
-        }
-        return [
-          "img-src 'self' data: blob: https://*.supabase.co https://*.r2.dev https://*.r2.cloudflarestorage.com",
-          r2Origin,
-        ]
-          .filter(Boolean)
-          .join(" ");
-      })(),
+      "img-src 'self' data: blob: https://*.supabase.co https://*.r2.dev https://*.r2.cloudflarestorage.com",
       "media-src 'self' blob:",
       "frame-ancestors 'none'",
       "object-src 'none'",

@@ -28,6 +28,10 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  INFINITE_PAGE_SIZE,
+  InfiniteScrollSentinel,
+} from "@/components/ui/InfiniteScrollSentinel";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
 import { TableRowSkeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -51,6 +55,11 @@ export default function UsersPage() {
   const [activeTab, setActiveTab] = useState<"all" | UserType>("all");
   const [projectFilter, setProjectFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled">("all");
+  const [visibleCount, setVisibleCount] = useState(INFINITE_PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(INFINITE_PAGE_SIZE);
+  }, [search, activeTab, projectFilter, statusFilter]);
 
   // Create user modal state
   const [showCreate, setShowCreate] = useState(false);
@@ -973,7 +982,7 @@ export default function UsersPage() {
             </div>
 
             <div className="space-y-2.5">
-              {filteredUsers.map((u) => {
+              {filteredUsers.slice(0, visibleCount).map((u) => {
                 const userProjects = Array.from(
                   new Map((u.projects || []).map((p) => [p.id, p])).values()
                 );
@@ -1120,6 +1129,12 @@ export default function UsersPage() {
                 </div>
               );
             })}
+            {visibleCount < filteredUsers.length && (
+              <InfiniteScrollSentinel
+                label={`Loading more users (${visibleCount}/${filteredUsers.length})...`}
+                onIntersect={() => setVisibleCount((prev) => prev + INFINITE_PAGE_SIZE)}
+              />
+            )}
             </div>
           </div>
         )}

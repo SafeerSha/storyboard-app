@@ -18,6 +18,10 @@ import { AiService } from '../../common/services/ai.service.js';
 import { StorageService } from '../../common/services/storage.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
+import {
+  buildCursorPage,
+  type ParsedCursorPagination,
+} from '../../common/utils/pagination.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   ConvertNoteCommitDto,
@@ -59,7 +63,7 @@ export class ProjectsService {
     @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
-  async list(actor: AuthActor) {
+  async list(actor: AuthActor, pagination?: ParsedCursorPagination) {
     const isSuperAdmin =
       actor.actorType === 'super_admin' || actor.role === 'super_admin';
 
@@ -67,25 +71,35 @@ export class ProjectsService {
       organization: { select: { id: true, name: true, slug: true } },
     } as const;
 
-    let projects;
+    const queryLimit = pagination?.limit;
+    const paginationArgs = {
+      ...(queryLimit !== undefined ? { take: queryLimit + 1 } : {}),
+      ...(pagination?.cursor ? { cursor: { id: pagination.cursor }, skip: 1 } : {}),
+    };
+
+    let rawProjects;
     if (isSuperAdmin) {
-      projects = await this.prisma.project.findMany({
+      rawProjects = await this.prisma.project.findMany({
         include: orgInclude,
-        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        ...paginationArgs,
       });
     } else if (actor.actorType === 'team_user') {
-      projects = await this.prisma.project.findMany({
+      rawProjects = await this.prisma.project.findMany({
         where: { projectTeamMembers: { some: { teamUserId: actor.id } } },
         include: orgInclude,
-        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        ...paginationArgs,
       });
     } else if (actor.actorType === 'client' && actor.projectId) {
-      projects = await this.prisma.project.findMany({
+      rawProjects = await this.prisma.project.findMany({
         where: { id: actor.projectId },
         include: orgInclude,
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        ...paginationArgs,
       });
     } else {
-      projects = await this.prisma.project.findMany({
+      rawProjects = await this.prisma.project.findMany({
         where: {
           OR: [
             { ownerId: actor.id },
@@ -93,9 +107,14 @@ export class ProjectsService {
           ],
         },
         include: orgInclude,
-        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+        orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        ...paginationArgs,
       });
     }
+
+    const page =
+      queryLimit !== undefined ? buildCursorPage(rawProjects, queryLimit) : null;
+    const projects = page ? page.items : rawProjects;
 
     const projectIds = projects.map((p) => p.id);
     const ownerIds = [
@@ -180,19 +199,22 @@ export class ProjectsService {
       counts[g.projectId] = c;
     }
 
+    const mappedProjects = projects.map((p) => ({
+      ...p,
+      owner_id: p.ownerId,
+      organization_id: p.organizationId ?? null,
+      organization: p.organization ?? null,
+      created_at: p.createdAt,
+      updated_at: p.updatedAt,
+      ...(counts[p.id] ?? { total: 0, approved: 0, review: 0, epics: 0 }),
+      owner: p.ownerId ? freelancerMap.get(p.ownerId) ?? null : null,
+    }));
+
     return {
-      projects: projects.map((p) => ({
-        ...p,
-        owner_id: p.ownerId,
-        organization_id: p.organizationId ?? null,
-        organization: p.organization ?? null,
-        created_at: p.createdAt,
-        updated_at: p.updatedAt,
-        ...(counts[p.id] ?? { total: 0, approved: 0, review: 0, epics: 0 }),
-        owner: p.ownerId ? freelancerMap.get(p.ownerId) ?? null : null,
-      })),
+      projects: mappedProjects,
       isSuperAdmin,
       freelancers,
+      ...(page ? { pagination: page.pagination } : {}),
     };
   }
 

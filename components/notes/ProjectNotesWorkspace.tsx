@@ -26,6 +26,10 @@ import { Textarea } from "@/components/ui/Textarea";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { MarkdownNoteEditor } from "@/components/notes/MarkdownNoteEditor";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  INFINITE_PAGE_SIZE,
+  InfiniteScrollSentinel,
+} from "@/components/ui/InfiniteScrollSentinel";
 import { ConvertNoteModal } from "@/components/notes/ConvertNoteModal";
 import { NoteImageGallery } from "@/components/notes/NoteImageGallery";
 import { convertImageToWebP } from "@/lib/image-utils";
@@ -77,6 +81,27 @@ export function ProjectNotesWorkspace({
 
   // Conversion modal state
   const [convertModalOpen, setConvertModalOpen] = useState(false);
+  const [visibleNotesCount, setVisibleNotesCount] = useState(INFINITE_PAGE_SIZE);
+
+  // Precomputed O(1) lookup maps for epics & note counts
+  const epicById = useMemo(() => {
+    const map = new Map<string, (typeof epics)[number]>();
+    for (const ep of epics) map.set(ep.id, ep);
+    return map;
+  }, [epics]);
+
+  const noteCountStats = useMemo(() => {
+    let projectWide = 0;
+    const byEpic = new Map<string, number>();
+    for (const n of notes) {
+      if (!n.epic_id) {
+        projectWide += 1;
+      } else {
+        byEpic.set(n.epic_id, (byEpic.get(n.epic_id) ?? 0) + 1);
+      }
+    }
+    return { projectWide, byEpic };
+  }, [notes]);
 
   // Debounce auto-save ref
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -464,9 +489,9 @@ export function ProjectNotesWorkspace({
                   className="w-full h-7 rounded-lg border border-[rgba(15,23,42,0.10)] bg-white px-2 text-[11px] font-medium text-[#0F172A] outline-none transition focus:border-[#F97316]"
                 >
                   <option value="all">All Epics &amp; General ({notes.length})</option>
-                  <option value="none">Project-wide Only ({notes.filter((n) => !n.epic_id).length})</option>
+                  <option value="none">Project-wide Only ({noteCountStats.projectWide})</option>
                   {epics.map((ep) => {
-                    const count = notes.filter((n) => n.epic_id === ep.id).length;
+                    const count = noteCountStats.byEpic.get(ep.id) ?? 0;
                     return (
                       <option key={ep.id} value={ep.id}>
                         {ep.name} ({count})
@@ -489,10 +514,11 @@ export function ProjectNotesWorkspace({
                 </p>
               </div>
             ) : (
-              filteredNotes.map((noteItem) => {
+              <>
+              {filteredNotes.slice(0, visibleNotesCount).map((noteItem) => {
                 const isSelected = noteItem.id === activeNoteId;
                 const isConverted = noteItem.status === "converted";
-                const linkedEpic = noteItem.epic_id ? epics.find((e) => e.id === noteItem.epic_id) : null;
+                const linkedEpic = noteItem.epic_id ? epicById.get(noteItem.epic_id) ?? null : null;
 
                 return (
                   <button
@@ -568,7 +594,14 @@ export function ProjectNotesWorkspace({
                     </div>
                   </button>
                 );
-              })
+              })}
+              {visibleNotesCount < filteredNotes.length && (
+                <InfiniteScrollSentinel
+                  label={`Loading more notes (${visibleNotesCount}/${filteredNotes.length})...`}
+                  onIntersect={() => setVisibleNotesCount((prev) => prev + INFINITE_PAGE_SIZE)}
+                />
+              )}
+              </>
             )}
           </div>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -177,6 +177,7 @@ export function ProjectWorkspace({
 
   // Inline Team Member assignment popover state
   const [teamPopoverOpen, setTeamPopoverOpen] = useState(false);
+  const teamPopoverRef = useRef<HTMLDivElement | null>(null);
   const [allCompanyTeamUsers, setAllCompanyTeamUsers] = useState<
     Array<{ id: string; name: string; username?: string | null; role?: string }>
   >([]);
@@ -885,6 +886,29 @@ export function ProjectWorkspace({
       setLoadingCompanyTeam(false);
     }
   }, [teamPopoverOpen, projectOrg?.id, fetchOrgMembers, allCompanyTeamUsers.length, loadingCompanyTeam]);
+
+  useEffect(() => {
+    if (!teamPopoverOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        teamPopoverRef.current &&
+        !teamPopoverRef.current.contains(e.target as Node)
+      ) {
+        setTeamPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setTeamPopoverOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [teamPopoverOpen]);
 
   const handleToggleOrgProjectMember = useCallback(
     async (userId: string, isAssigned: boolean) => {
@@ -1803,7 +1827,7 @@ export function ProjectWorkspace({
               </div>
             )}
             {viewerType === "freelancer" && (
-              <div className="relative">
+              <div ref={teamPopoverRef} className="relative">
                 <Button
                   variant="secondary"
                   className="h-9 sm:h-10 px-3 text-xs sm:text-sm justify-center whitespace-nowrap shadow-2xs"
@@ -1835,12 +1859,7 @@ export function ProjectWorkspace({
                 </Button>
 
                 {teamPopoverOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-30"
-                      onClick={() => setTeamPopoverOpen(false)}
-                    />
-                    <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#26211D] bg-[#141210] p-3 shadow-2xl z-40">
+                  <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[#26211D] bg-[#141210] p-3 shadow-2xl z-50">
                       <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#26211D]">
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-white truncate">
@@ -1993,7 +2012,6 @@ export function ProjectWorkspace({
                         </div>
                       )}
                     </div>
-                  </>
                 )}
               </div>
             )}

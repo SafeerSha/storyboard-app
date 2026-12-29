@@ -202,8 +202,12 @@ export default function Home() {
       if (isChanges) bucket.changesRequested += 1;
     }
 
+    const epicsByProject = new Map<string, Array<{ id: string; name: string }>>();
     for (const e of epics) {
       ensure(e.project_id).epics += 1;
+      const list = epicsByProject.get(e.project_id);
+      if (list) list.push({ id: e.id, name: e.name });
+      else epicsByProject.set(e.project_id, [{ id: e.id, name: e.name }]);
     }
 
     const mappedProjects: OverviewProject[] = rawProjects.map((p) => {
@@ -220,7 +224,7 @@ export default function Home() {
         review: st.review,
         changesRequested: st.changesRequested,
         epics: st.epics,
-        epicList: epics.filter((e) => e.project_id === p.id).map((e) => ({ id: e.id, name: e.name })),
+        epicList: epicsByProject.get(p.id) ?? [],
         created_at: p.created_at,
         updated_at: p.updated_at || p.created_at,
       };
@@ -308,15 +312,19 @@ export default function Home() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 space-y-5 animate-pulse">
-        <div className="h-12 w-64 rounded-xl bg-[#12100E] border border-[#26211D]" />
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="h-24 rounded-2xl bg-[#12100E] border border-[#26211D]" />
-          <div className="h-24 rounded-2xl bg-[#12100E] border border-[#26211D]" />
-          <div className="h-24 rounded-2xl bg-[#12100E] border border-[#26211D]" />
-          <div className="h-24 rounded-2xl bg-[#12100E] border border-[#26211D]" />
+      <div className="mx-auto w-full max-w-[1720px] px-4 py-6 sm:px-6 lg:px-8 space-y-5 animate-pulse">
+        <div className="h-12 w-64 rounded-xl bg-[#12100E] border border-white/[0.06]" />
+        <div className="h-28 rounded-2xl bg-[#12100E] border border-white/[0.06]" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 space-y-5">
+            <div className="h-80 rounded-2xl bg-[#12100E] border border-white/[0.06]" />
+            <div className="h-40 rounded-2xl bg-[#12100E] border border-white/[0.06]" />
+          </div>
+          <div className="lg:col-span-5 space-y-5">
+            <div className="h-56 rounded-2xl bg-[#12100E] border border-white/[0.06]" />
+            <div className="h-64 rounded-2xl bg-[#12100E] border border-white/[0.06]" />
+          </div>
         </div>
-        <div className="h-64 rounded-2xl bg-[#12100E] border border-[#26211D]" />
       </div>
     );
   }
