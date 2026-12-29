@@ -193,15 +193,21 @@ export class StoriesService {
 
   private async syncEpicStatus(epicId: string | null | undefined): Promise<void> {
     if (!epicId) return;
-    const stories = await this.prisma.story.findMany({
-      where: { epicId },
-      select: { status: true },
-    });
+    const [epic, stories] = await Promise.all([
+      this.prisma.epic.findUnique({ where: { id: epicId }, select: { status: true } }),
+      this.prisma.story.findMany({
+        where: { epicId },
+        select: { status: true },
+      }),
+    ]);
+    if (!epic) return;
+
     let nextStatus = 'backlog';
     if (stories.length > 0) {
       const statuses = stories.map((s) => (s.status || '').toLowerCase());
       if (statuses.every((st) => st === 'done' || st === 'completed')) {
-        nextStatus = 'done';
+        // Move to QA once all stories complete; preserve 'done' if QA already signed off.
+        nextStatus = epic.status === 'done' ? 'done' : 'qa_review';
       } else if (
         statuses.some(
           (st) =>
@@ -215,13 +221,15 @@ export class StoriesService {
       ) {
         nextStatus = 'in_progress';
       } else {
-        nextStatus = 'todo';
+        nextStatus = 'backlog';
       }
     }
-    await this.prisma.epic.updateMany({
-      where: { id: epicId, status: { not: nextStatus } },
-      data: { status: nextStatus },
-    });
+    if (epic.status !== nextStatus) {
+      await this.prisma.epic.update({
+        where: { id: epicId },
+        data: { status: nextStatus },
+      });
+    }
   }
 
   async create(dto: CreateStoryDto, actor: AuthActor) {

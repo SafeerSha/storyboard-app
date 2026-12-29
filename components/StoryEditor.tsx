@@ -1812,7 +1812,7 @@ export function StoryEditor({
         <div
           className={
             embedded
-              ? "sticky bottom-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#221E1A] bg-[#0B0A09]/95 backdrop-blur-md"
+              ? "reqly-story-footer sticky bottom-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[#221E1A] bg-[#0B0A09]/95 backdrop-blur-md"
               : "flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[rgba(15,23,42,0.06)] pt-5"
           }
         >

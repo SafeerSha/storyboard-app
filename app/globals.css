@@ -976,6 +976,12 @@ html.light .tasks-page .bg-\[\#141418\] {
   border-color: #E2DCD2 !important;
 }
 
+html.light .tasks-page .bg-\[\#1E1A16\] {
+  background-color: #F3EFEA !important;
+  border-color: #E2DCD2 !important;
+  color: #475569 !important;
+}
+
 html.light .tasks-page .bg-\[\#0B0907\] {
   background-color: #FAF9F7 !important;
 }
@@ -1426,4 +1432,638 @@ html.theme-snapshot *::after {
   .toast-glow-ring::before {
     background: rgba(var(--toast-glow-rgb), 0.25);
   }
+}
+
+/* Copilot floating launcher in light mode */
+html.light .reqly-copilot-trigger {
+  background: linear-gradient(135deg, #F97316, #EA580C) !important;
+  border-color: rgba(234, 88, 12, 0.45) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10px 26px rgba(249, 115, 22, 0.32), 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+}
+
+html.light .reqly-copilot-trigger:hover {
+  box-shadow: 0 14px 32px rgba(249, 115, 22, 0.42), 0 4px 10px rgba(15, 23, 42, 0.14) !important;
+}
+
+html.light .reqly-copilot-trigger-icon {
+  color: #FFFFFF !important;
+}
+
+/* Header semantic search trigger in light mode */
+html.light .reqly-search-trigger {
+  background-color: #FFFFFF !important;
+  border-color: #E2DCD2 !important;
+  color: #475569 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+html.light .reqly-search-trigger:hover {
+  background-color: #FAF8F5 !important;
+  border-color: rgba(249, 115, 22, 0.45) !important;
+  color: #0F172A !important;
+}
+
+html.light .reqly-search-kbd {
+  background-color: #F3EFEA !important;
+  border: 1px solid #E2DCD2 !important;
+  color: #64748B !important;
+}
+
+/* Semantic search dialog in light mode */
+html.light .reqly-search-backdrop {
+  background-color: rgba(15, 23, 42, 0.35) !important;
+}
+
+html.light .reqly-search-dialog {
+  background-color: #FFFFFF !important;
+  border-color: #E2DCD2 !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.08) !important;
+}
+
+html.light .reqly-search-dialog-divider {
+  border-color: #ECE7DF !important;
+}
+
+html.light .reqly-search-dialog-input {
+  background-color: transparent !important;
+  color: #0F172A !important;
+}
+
+html.light .reqly-search-dialog-input::placeholder {
+  color: #94A3B8 !important;
+}
+
+html.light .reqly-search-dialog-close {
+  color: #64748B !important;
+}
+
+html.light .reqly-search-dialog-close:hover {
+  background-color: #F5F2ED !important;
+  color: #0F172A !important;
+}
+
+html.light .reqly-search-chip {
+  background-color: #F5F2ED !important;
+  border-color: #E2DCD2 !important;
+  color: #475569 !important;
+}
+
+html.light .reqly-search-chip:hover {
+  background-color: #ECE7DF !important;
+  color: #0F172A !important;
+}
+
+html.light .reqly-search-chip-active {
+  background-color: #FFF7ED !important;
+  border-color: rgba(249, 115, 22, 0.5) !important;
+  color: #C2410C !important;
+}
+
+html.light .reqly-search-dialog-muted {
+  color: #64748B !important;
+}
+
+html.light .reqly-search-result:hover {
+  background-color: #FAF7F2 !important;
+}
+
+html.light .reqly-search-badge {
+  background-color: #F1EFEA !important;
+  color: #475569 !important;
+}
+
+html.light .reqly-search-snippet {
+  color: #334155 !important;
+}
+
+/* Nested task & bug tiles inside epic/story drawer in light mode */
+html.light .bg-\[\#0D0B09\] {
+  background-color: #FFFFFF !important;
+  border-color: #E2DCD2 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light .bg-\[\#0D0B09\]:hover {
+  background-color: #FAF8F5 !important;
+  border-color: #D6D0C4 !important;
+}
+
+html.light .bg-\[\#110C0C\] {
+  background-color: #FEF2F2 !important;
+  border-color: rgba(220, 38, 38, 0.45) !important;
+  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.10) !important;
+}
+
+html.light .bg-\[\#110C0C\] [class*="hover:bg-[#191212]"]:hover {
+  background-color: #FEE2E2 !important;
+}
+
+/* Stronger crimson/red contrast for bug badges, icons, and connectors in light mode */
+html.light .bg-\[\#110C0C\] [class*="text-rose-"],
+html.light [class*="text-rose-300"],
+html.light [class*="text-rose-400"] {
+  color: #B91C1C !important;
+}
+
+html.light .bg-\[\#110C0C\] [class*="bg-rose-500/1"] {
+  background-color: #FEE2E2 !important;
+  border-color: rgba(220, 38, 38, 0.4) !important;
+}
+
+html.light .bg-\[\#110C0C\] [class*="border-rose-500/"] {
+  border-color: rgba(220, 38, 38, 0.5) !important;
+}
+
+html.light span[class*="bg-rose-500/45"] {
+  background-color: rgba(220, 38, 38, 0.65) !important;
+}
+
+html.light span[class*="border-rose-500/45"] {
+  border-color: rgba(220, 38, 38, 0.65) !important;
+}
+
+html.light span.bg-\[\#3A322B\] {
+  background-color: #D6CFC4 !important;
+}
+
+html.light span.border-\[\#3A322B\] {
+  border-color: #D6CFC4 !important;
+}
+
+/* Action buttons (New, Raise Bug, Delete, Details) inside task/bug rows in light mode */
+html.light .bg-\[\#0D0B09\] .bg-\[\#14110E\],
+html.light .bg-\[\#110C0C\] .bg-\[\#14110E\] {
+  background-color: #FFFFFF !important;
+  border-color: #DDD6CB !important;
+  color: #334155 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+html.light .bg-\[\#0D0B09\] .bg-\[\#14110E\]:hover,
+html.light .bg-\[\#110C0C\] .bg-\[\#14110E\]:hover {
+  background-color: #F5F2ED !important;
+  border-color: #C7BEB0 !important;
+  color: #0F172A !important;
+}
+
+/* Slightly stronger bug icon & delete affordance contrast on light rows */
+html.light .bg-\[\#0D0B09\] .bg-\[\#14110E\] svg,
+html.light .bg-\[\#110C0C\] .bg-\[\#14110E\] svg {
+  color: #475569;
+}
+
+html.light .bg-\[\#0D0B09\] .bg-\[\#14110E\]:hover svg.text-rose-400,
+html.light .bg-\[\#110C0C\] .bg-\[\#14110E\]:hover svg.text-rose-400 {
+  color: #E11D48 !important;
+}
+
+/* Also brighten story/task borders inside white drawer slightly */
+html.light .bg-\[\#0D0B09\] .text-zinc-200,
+html.light .bg-\[\#110C0C\] .text-zinc-200 {
+  color: #0F172A !important;
+}
+
+/* Story editor sticky drawer footer in light mode */
+html.light .reqly-story-footer {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border-top-color: #E5E0D8 !important;
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.06) !important;
+}
+
+html.light .reqly-story-footer button {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+html.light .reqly-story-footer button[class*="border-"]:not([class*="bg-[#F97316]"]):not([class*="bg-orange-"]) {
+  background-color: #FFFFFF !important;
+}
+
+html.light .reqly-story-footer button[class*="border-rose-"],
+html.light .reqly-story-footer button[class*="text-rose-"] {
+  background-color: #FEF2F2 !important;
+  border-color: rgba(220, 38, 38, 0.4) !important;
+  color: #B91C1C !important;
+}
+
+html.light .reqly-story-footer button[class*="border-rose-"]:hover,
+html.light .reqly-story-footer button[class*="text-rose-"]:hover {
+  background-color: #FEE2E2 !important;
+}
+
+/* Global Tooltip styling for light mode (dark mode keeps #161311 inline classes) */
+html.light .reqly-tooltip {
+  background-color: #0F172A !important;
+  border-color: #1E293B !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22) !important;
+}
+
+html.light .reqly-tooltip .reqly-tooltip-arrow-top {
+  border-top-color: #0F172A !important;
+}
+
+html.light .reqly-tooltip .reqly-tooltip-arrow-bottom {
+  border-bottom-color: #0F172A !important;
+}
+
+/* REQly Copilot slide-over drawer in light mode */
+html.light .reqly-copilot-drawer {
+  background-color: #FFFFFF !important;
+  border-left-color: #E5E0D8 !important;
+  color: #0F172A !important;
+  box-shadow: -12px 0 40px rgba(15, 23, 42, 0.14) !important;
+}
+
+html.light .reqly-copilot-drawer .bg-\[\#161420\],
+html.light .reqly-copilot-drawer .bg-\[\#161420\]\/80,
+html.light .reqly-copilot-drawer .bg-\[\#0F0C0A\]\/90,
+html.light .reqly-copilot-drawer .bg-slate-900\/80,
+html.light .reqly-copilot-drawer .bg-\[\#100D0B\]\/98 {
+  background-color: #FAF8F5 !important;
+  border-color: #E8E2D8 !important;
+}
+
+/* Copilot header gradient logo icon stays white on orange */
+html.light .reqly-copilot-drawer .bg-gradient-to-tr {
+  color: #FFFFFF !important;
+}
+
+/* Copilot header + New Chat button in light mode */
+html.light .reqly-copilot-drawer .bg-gradient-to-r {
+  background-image: none !important;
+  background-color: #FFF7ED !important;
+  border-color: rgba(249, 115, 22, 0.45) !important;
+  color: #C2410C !important;
+}
+
+html.light .reqly-copilot-drawer .bg-gradient-to-r:hover {
+  background-color: #FFEDD5 !important;
+}
+
+/* Copilot header History count badge */
+html.light .reqly-copilot-drawer .bg-black\/30 {
+  background-color: #F3EFEA !important;
+  color: #C2410C !important;
+}
+
+html.light .reqly-copilot-drawer .border-\[\#241D18\],
+html.light .reqly-copilot-drawer .border-\[\#241E19\],
+html.light .reqly-copilot-drawer .border-\[\#221C18\],
+html.light .reqly-copilot-drawer .border-\[\#26201B\],
+html.light .reqly-copilot-drawer .border-\[\#2A221C\],
+html.light .reqly-copilot-drawer .border-\[\#2B231D\],
+html.light .reqly-copilot-drawer .border-\[\#2C241E\],
+html.light .reqly-copilot-drawer .border-slate-800,
+html.light .reqly-copilot-drawer .border-slate-800\/80,
+html.light .reqly-copilot-drawer .border-slate-800\/90,
+html.light .reqly-copilot-drawer .border-slate-700\/80 {
+  border-color: #E5DFD6 !important;
+}
+
+/* Bento cards, history items, assistant bubbles & code blocks */
+html.light .reqly-copilot-drawer button.bg-gradient-to-b,
+html.light .reqly-copilot-drawer .bg-\[\#13100E\],
+html.light .reqly-copilot-drawer .bg-\[\#14100D\],
+html.light .reqly-copilot-drawer .bg-\[\#14121D\],
+html.light .reqly-copilot-drawer .bg-\[\#151321\],
+html.light .reqly-copilot-drawer .bg-\[\#181310\],
+html.light .reqly-copilot-drawer .bg-\[\#1B1612\],
+html.light .reqly-copilot-drawer .bg-\[\#1B1613\],
+html.light .reqly-copilot-drawer .bg-slate-900,
+html.light .reqly-copilot-drawer .bg-slate-900\/90 {
+  background-image: none !important;
+  background-color: #FFFFFF !important;
+  border-color: #E5DFD6 !important;
+  color: #334155 !important;
+}
+
+html.light .reqly-copilot-drawer button.bg-gradient-to-b:hover,
+html.light .reqly-copilot-drawer .bg-\[\#13100E\]:hover,
+html.light .reqly-copilot-drawer .bg-\[\#14121D\]:hover {
+  background-color: #FFF7ED !important;
+  border-color: rgba(249, 115, 22, 0.45) !important;
+}
+
+/* Assistant message bubble surface */
+html.light .reqly-copilot-drawer div.bg-gradient-to-b {
+  background-image: none !important;
+  background-color: #FAF8F5 !important;
+  border-color: #E5DFD6 !important;
+  color: #1E293B !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Hero icon tile */
+html.light .reqly-copilot-drawer .bg-gradient-to-br {
+  background-image: linear-gradient(135deg, #FFF7ED, #FFEDD5) !important;
+  border-color: rgba(249, 115, 22, 0.35) !important;
+  box-shadow: 0 10px 26px rgba(249, 115, 22, 0.14) !important;
+}
+
+/* Composer shell & textarea */
+html.light .reqly-copilot-drawer form.bg-slate-950 {
+  background-color: #FFFFFF !important;
+  border-color: #E2DCD2 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light .reqly-copilot-drawer textarea {
+  background-color: transparent !important;
+  color: #0F172A !important;
+}
+
+html.light .reqly-copilot-drawer textarea::placeholder {
+  color: #94A3B8 !important;
+}
+
+/* Crisp readable typography inside drawer */
+html.light .reqly-copilot-drawer h4,
+html.light .reqly-copilot-drawer .text-white,
+html.light .reqly-copilot-drawer .text-stone-100,
+html.light .reqly-copilot-drawer .text-slate-100 {
+  color: #0F172A !important;
+}
+
+html.light .reqly-copilot-drawer .text-stone-200,
+html.light .reqly-copilot-drawer .text-stone-300,
+html.light .reqly-copilot-drawer .text-slate-200,
+html.light .reqly-copilot-drawer .text-slate-300 {
+  color: #334155 !important;
+}
+
+html.light .reqly-copilot-drawer .text-stone-400,
+html.light .reqly-copilot-drawer .text-slate-400,
+html.light .reqly-copilot-drawer .text-stone-500,
+html.light .reqly-copilot-drawer .text-slate-500 {
+  color: #64748B !important;
+}
+
+/* Keep orange button labels & Ready pill crisp */
+html.light .reqly-copilot-drawer button.bg-\[\#F97316\],
+html.light .reqly-copilot-drawer button.bg-\[\#F97316\] span,
+html.light .reqly-copilot-drawer .bg-\[\#F97316\] .text-white {
+  color: #FFFFFF !important;
+}
+
+html.light .reqly-copilot-drawer .text-\[\#F5E8C8\],
+html.light .reqly-copilot-drawer .text-\[\#FB923C\],
+html.light .reqly-copilot-drawer .text-orange-300,
+html.light .reqly-copilot-drawer .text-orange-400 {
+  color: #EA580C !important;
+}
+
+html.light .reqly-copilot-drawer .bg-emerald-950\/40,
+html.light .reqly-copilot-drawer .bg-emerald-950\/25 {
+  background-color: #ECFDF5 !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+  color: #047857 !important;
+}
+
+/* Fix small assistant/user avatars inside Copilot drawer in light mode */
+html.light .reqly-copilot-drawer .bg-\[\#181622\],
+html.light .reqly-copilot-drawer .bg-slate-800 {
+  background-color: #FFF7ED !important;
+  border: 1px solid rgba(249, 115, 22, 0.3) !important;
+  color: #EA580C !important;
+}
+
+/* GPT / Gemini-style shimmer thinking state */
+@keyframes reqly-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.reqly-shimmer-text {
+  background: linear-gradient(90deg, #A8A29E 0%, #FB923C 50%, #A8A29E 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: reqly-shimmer 2.2s linear infinite;
+}
+
+.reqly-shimmer-bar {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(249, 115, 22, 0.18) 50%, rgba(255, 255, 255, 0.05) 100%);
+  background-size: 200% 100%;
+  animation: reqly-shimmer 1.8s ease-in-out infinite;
+}
+
+html.light .reqly-thinking-card {
+  background-color: #FAF8F5 !important;
+  border-color: #E5DFD6 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light .reqly-shimmer-text {
+  background: linear-gradient(90deg, #64748B 0%, #EA580C 50%, #64748B 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+html.light .reqly-shimmer-bar {
+  background: linear-gradient(90deg, #EFEBE5 0%, #FED7AA 50%, #EFEBE5 100%);
+  background-size: 200% 100%;
+}
+
+/* Open-canvas GPT/Gemini-style assistant response in light mode */
+html.light .reqly-copilot-drawer .reqly-agent-response {
+  color: #1E293B !important;
+}
+
+html.light .reqly-copilot-drawer .reqly-meta-toggle {
+  background-color: #FAF8F5 !important;
+  border-color: #E5DFD6 !important;
+  color: #475569 !important;
+}
+
+html.light .reqly-copilot-drawer .reqly-meta-toggle:hover {
+  background-color: #FFF7ED !important;
+  border-color: rgba(249, 115, 22, 0.4) !important;
+  color: #C2410C !important;
+}
+
+/* =========================================================================
+   Overview Live Flow Map (Horizontal Animated Execution Tree)
+   ========================================================================= */
+@keyframes reqly-flow-dash {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes reqly-flow-beacon {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.4;
+  }
+}
+
+@keyframes reqly-flow-node-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.reqly-flow-canvas-bg {
+  background-color: #0B0907;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.reqly-flow-edge-active {
+  stroke-dasharray: 8 6;
+  animation: reqly-flow-dash 0.95s linear infinite;
+}
+
+.reqly-flow-edge-blocked {
+  stroke-dasharray: 5 5;
+  animation: reqly-flow-dash 0.65s linear infinite;
+}
+
+.reqly-flow-edge-qa {
+  stroke-dasharray: 6 6;
+  animation: reqly-flow-dash 1.5s linear infinite;
+}
+
+.reqly-flow-beacon {
+  animation: reqly-flow-beacon 1.8s ease-in-out infinite;
+}
+
+.reqly-flow-node {
+  animation: reqly-flow-node-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 180ms ease,
+              box-shadow 180ms ease,
+              opacity 180ms ease;
+}
+
+.reqly-flow-node:hover {
+  transform: translateY(-1px);
+}
+
+.reqly-flow-edge {
+  transition: opacity 200ms ease, stroke-width 200ms ease;
+}
+
+.reqly-flow-paused .reqly-flow-edge-active,
+.reqly-flow-paused .reqly-flow-edge-blocked,
+.reqly-flow-paused .reqly-flow-edge-qa,
+.reqly-flow-paused .reqly-flow-particle,
+.reqly-flow-paused .reqly-flow-beacon {
+  animation-play-state: paused !important;
+}
+
+.reqly-flow-paused .reqly-flow-particle {
+  opacity: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reqly-flow-edge-active,
+  .reqly-flow-edge-blocked,
+  .reqly-flow-edge-qa,
+  .reqly-flow-beacon,
+  .reqly-flow-node {
+    animation: none !important;
+  }
+  .reqly-flow-particle {
+    display: none;
+  }
+}
+
+.reqly-flow-dimmed {
+  opacity: 0.16 !important;
+}
+
+.reqly-flow-highlighted {
+  border-color: #F97316 !important;
+  box-shadow: 0 0 0 2px #F97316, 0 10px 28px rgba(249, 115, 22, 0.22) !important;
+}
+
+@keyframes reqly-flow-flash-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.72), 0 0 24px rgba(249, 115, 22, 0.35);
+    border-color: #F97316;
+  }
+  55% {
+    box-shadow: 0 0 0 10px rgba(249, 115, 22, 0), 0 0 18px rgba(249, 115, 22, 0.2);
+    border-color: #FB923C;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0);
+  }
+}
+
+.reqly-flow-flash {
+  animation: reqly-flow-flash-ring 1.6s ease-out !important;
+  z-index: 10;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reqly-flow-flash {
+    animation: none !important;
+    outline: 2px solid #F97316;
+  }
+}
+
+/* Subtle ambient glow behind the circular root Project hub */
+.reqly-flow-node-project::before {
+  content: "";
+  position: absolute;
+  inset: -26px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.26) 0%, rgba(249, 115, 22, 0) 70%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Light mode polish for Live Flow Map */
+html.light .reqly-flow-canvas-bg {
+  background-color: #FAF8F5 !important;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.10) 1px, transparent 1px) !important;
+}
+
+html.light .reqly-flow-shell {
+  background-color: #FFFFFF !important;
+  border-color: #E5DFD6 !important;
+}
+
+html.light .reqly-flow-node {
+  background-color: #FFFFFF !important;
+  border-color: #E2DCD2 !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light .reqly-flow-node-project {
+  border-color: rgba(249, 115, 22, 0.65) !important;
+  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.14) !important;
+}
+
+html.light .reqly-flow-node-bug {
+  background-color: #FEF2F2 !important;
+  border-color: rgba(220, 38, 38, 0.45) !important;
+}
+
+html.light .reqly-flow-inspector {
+  background-color: #FFFFFF !important;
+  border-left-color: #E5DFD6 !important;
+  box-shadow: -12px 0 36px rgba(15, 23, 42, 0.14) !important;
 }

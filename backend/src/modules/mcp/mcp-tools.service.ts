@@ -13,6 +13,7 @@ import {
 import type { AuthActor } from '../../common/auth/auth.types.js';
 
 const SEARCH_ENTITY_TYPES: readonly EmbeddingEntityType[] = [
+  'project',
   'story',
   'epic',
   'note',

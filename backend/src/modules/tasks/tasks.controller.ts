@@ -18,6 +18,7 @@ import {
   CreateTaskDto,
   CreateTaskNoteDto,
   StartTimerDto,
+  TaskAiSuggestDto,
   UpdateTaskDto,
 } from './tasks.dto.js';
 import { TasksService } from './tasks.service.js';
@@ -55,12 +56,11 @@ export class TasksController {
   }
 
   @Post('tasks/ai-suggest')
-  aiSuggest(@Body() body: { projectId: string; storyId?: string }) {
-    return {
-      suggestions: [],
-      projectId: body.projectId,
-      storyId: body.storyId ?? null,
-    };
+  aiSuggest(
+    @Body() dto: TaskAiSuggestDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.tasksService.aiSuggest(dto, actor);
   }
 
   @Get('tasks/:id')

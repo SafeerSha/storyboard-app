@@ -246,6 +246,28 @@ export class CreateManualTimeLogDto {
   billable?: boolean;
 }
 
+export class TaskAiSuggestDto {
+  @IsUUID()
+  projectId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  storyId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  prompt?: string;
+
+  @IsOptional()
+  @IsIn(['frontend', 'backend', 'fullstack', 'test'])
+  category?: 'frontend' | 'backend' | 'fullstack' | 'test';
+
+  @IsOptional()
+  @IsIn(['single', 'breakdown', 'story'])
+  mode?: 'single' | 'breakdown' | 'story';
+}
+
 export class CreateTaskNoteDto {
   @IsString()
   content!: string;

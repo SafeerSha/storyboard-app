@@ -280,11 +280,11 @@ export function TaskCard({
       )}
 
       {/* Bottom Footer: Multi-Assignees & Meta Counts */}
-      <div className="mt-3 pt-2.5 border-t border-[rgba(15,23,42,0.06)] flex items-center justify-between gap-2 text-[11px]">
+      <div className="mt-3 pt-2.5 border-t border-[rgba(15,23,42,0.06)] flex flex-wrap items-center justify-between gap-x-2 gap-y-2 text-[11px]">
         {/* Assignees (clickable popover when onAssigneeChange provided) */}
         <div
           ref={assignRef}
-          className="relative flex items-center gap-1 min-w-0"
+          className="relative flex flex-1 items-center gap-1 min-w-[90px]"
           onClick={(e) => {
             if (onAssigneeChange && assignableMembers && task.can_edit !== false) {
               e.stopPropagation();
@@ -318,7 +318,7 @@ export function TaskCard({
                       </div>
                     ))}
                   </div>
-                  <span className="text-[#0F172A] font-medium truncate max-w-[75px] sm:max-w-[110px]">
+                  <span className="text-[#0F172A] font-medium truncate">
                     {assigneesList[0].name}
                   </span>
                 </div>
@@ -339,7 +339,7 @@ export function TaskCard({
                     setAssignOpen((prev) => !prev);
                   }}
                   title={current?.name ? `Assigned: ${current.name} (click to change)` : "Assign task"}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 -ml-1.5 hover:bg-white/5 transition cursor-pointer"
+                  className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-lg px-1.5 py-0.5 -ml-1.5 overflow-hidden hover:bg-white/5 transition cursor-pointer"
                 >
                   {chip}
                 </button>
@@ -414,7 +414,7 @@ export function TaskCard({
         </div>
 
         {/* Counts & Due Date */}
-        <div className="flex items-center gap-2.5 shrink-0 text-[#334155]">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0 text-[#334155]">
           {activeTimer?.taskId !== task.id &&
             Number(task.total_logged_seconds ?? 0) > 0 && (
               <span

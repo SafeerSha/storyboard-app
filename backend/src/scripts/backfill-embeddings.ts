@@ -79,6 +79,21 @@ async function run(): Promise<void> {
       `Starting embeddings backfill${projectFilter ? ` for project ${projectFilter}` : ''} (batch=${batchSize}, delayMs=${delayMs})...`,
     );
 
+    // 0. Projects
+    for (let skip = 0; ; skip += batchSize) {
+      const rows = await prisma.project.findMany({
+        where: projectFilter ? { id: projectFilter } : undefined,
+        select: { id: true, name: true, description: true },
+        orderBy: { createdAt: 'asc' },
+        skip,
+        take: batchSize,
+      });
+      if (rows.length === 0) break;
+      for (const row of rows) {
+        await upsertOne('project', row.id, row.id, 'client', row);
+      }
+    }
+
     // 1. Epics
     for (let skip = 0; ; skip += batchSize) {
       const rows = await prisma.epic.findMany({

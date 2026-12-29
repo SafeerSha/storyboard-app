@@ -129,8 +129,6 @@ export function EpicKanbanCard({
     switch (optimisticStatus) {
       case "backlog":
         return <Clock size={14} className="text-slate-500" />;
-      case "todo":
-        return <CircleDot size={14} className="text-amber-600" />;
       case "in_progress":
         return <PlayCircle size={14} className="text-[#C2410C]" />;
       case "qa_review":
@@ -390,6 +388,25 @@ export function EpicKanbanCard({
           </div>
         )}
       </div>
+
+      {/* QA Sign-Off Action when epic is in QA / Review */}
+      {optimisticStatus === "qa_review" && (
+        <div className="mt-3 pt-2.5 border-t border-purple-200/70">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOptimisticStatus("done");
+              onStatusChange(epic.id, "done");
+              toast.success("QA completed", `${epic.name} moved to Done`);
+            }}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition active:scale-[0.98] cursor-pointer"
+          >
+            <CheckCircle2 size={13} />
+            <span>QA Done</span>
+          </button>
+        </div>
+      )}
 
       {/* Card Footer: Quick Navigation Link */}
       {onNavigateToEpic && (

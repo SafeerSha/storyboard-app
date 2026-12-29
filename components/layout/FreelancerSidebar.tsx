@@ -850,11 +850,13 @@ export function FreelancerSidebar({
           href="/"
           className="flex items-center group focus-visible:outline-none"
         >
-          <StoryBoardLogo
-            size="md"
-            variant="full"
-            badge={userRole === "super_admin" ? "Admin" : undefined}
-          />
+          <Link href="/flow" title="Open Live Flow Map" className="block">
+            <StoryBoardLogo
+              size="md"
+              variant="full"
+              badge={userRole === "super_admin" ? "Admin" : undefined}
+            />
+          </Link>
         </Link>
       </div>
 
@@ -1073,8 +1075,8 @@ export function FreelancerSidebar({
         <AppDock
           className="hidden md:flex"
           brand={{
-            label: "Reqly",
-            href: "/",
+            label: "Reqly Flow Map",
+            href: "/flow",
             badge: userRole === "super_admin" ? "Admin" : undefined,
           }}
           sections={desktopDockSections}

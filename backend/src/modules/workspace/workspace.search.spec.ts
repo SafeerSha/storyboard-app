@@ -168,12 +168,86 @@ describe('WorkspaceController semantic search & RAG', () => {
     );
 
     expect(runAgentWithTools).toHaveBeenCalledWith(
-      expect.objectContaining({ allowWrites: false, maxSteps: 4 }),
+      expect.objectContaining({ allowWrites: false, maxSteps: 5 }),
     );
     expect(res.status).toBe('confirmation_required');
     expect(res.pendingActions).toEqual([
       { tool: 'create_story', args: { projectId: 'p1', title: 'New' } },
     ]);
     expect(executeTool).not.toHaveBeenCalled();
+  });
+
+  it('enforces project access on getOverviewFlow and aggregates task timers', async () => {
+    const projectId = '00000000-0000-0000-0000-000000000010';
+    const started = new Date('2026-12-29T10:00:00.000Z');
+    const assertProjectAccess = vi
+      .fn()
+      .mockResolvedValue({ id: projectId, name: 'Flow', status: 'active', description: '' });
+
+    const { controller } = createController({
+      projectAccess: { assertProjectAccess },
+      prisma: {
+        epic: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: 'e1', name: 'Core', status: 'in_progress', priority: 'high', sortOrder: 0 },
+          ]),
+        },
+        story: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 's1',
+              epicId: 'e1',
+              trackingCode: '123456',
+              title: 'Auth',
+              storyType: 'feature',
+              status: 'active',
+              clientReviewStatus: 'pending',
+              teamReviewStatus: 'pending',
+            },
+          ]),
+        },
+        task: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 't1',
+              storyId: 's1',
+              trackingCode: '654321',
+              title: 'JWT setup',
+              status: 'in_progress',
+              priority: 'high',
+              assigneeId: 'u1',
+              assigneeName: 'Safeer',
+              assignees: [],
+            },
+          ]),
+        },
+        taskTimeLog: {
+          findMany: vi.fn().mockResolvedValue([
+            { taskId: 't1', durationSeconds: 120, endedAt: started, startedAt: started },
+            { taskId: 't1', durationSeconds: 0, endedAt: null, startedAt: started },
+          ]),
+        },
+      } as unknown as Partial<PrismaService>,
+    });
+
+    const actor: AuthActor = { id: 'u1', actorType: 'freelancer', role: 'freelancer' };
+    const flow = await controller.getOverviewFlow(projectId, actor);
+
+    expect(assertProjectAccess).toHaveBeenCalledWith(projectId, actor);
+    expect(flow.tasks[0]).toMatchObject({
+      id: 't1',
+      totalLoggedSeconds: 120,
+      hasActiveTimer: true,
+      assignees: [{ id: 'u1', name: 'Safeer' }],
+    });
+
+    const denied = createController({
+      projectAccess: {
+        assertProjectAccess: vi.fn().mockRejectedValue(new ForbiddenException('no access')),
+      },
+    });
+    await expect(denied.controller.getOverviewFlow('p-other', actor)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });

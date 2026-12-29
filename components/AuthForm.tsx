@@ -71,7 +71,7 @@ export function AuthForm() {
           ? "/client"
           : data.actorType === "team_user"
             ? "/team"
-            : "/";
+            : "/flow";
 
       success = true;
       setIsRedirecting(true);

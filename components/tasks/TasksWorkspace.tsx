@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -55,6 +56,7 @@ interface TasksWorkspaceProps {
   fixedProjectId?: string;
   fixedProjectName?: string;
   defaultStoryId?: string;
+  sidebarPortalTarget?: HTMLElement | null;
 }
 
 const STATUS_META: Record<
@@ -144,6 +146,7 @@ export function TasksWorkspace({
   initialProjects = [],
   fixedProjectId,
   defaultStoryId,
+  sidebarPortalTarget,
 }: TasksWorkspaceProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1177,12 +1180,30 @@ export function TasksWorkspace({
     viewMode,
   ]);
 
-  return (
-    <div className="tasks-page w-full pb-24 lg:pb-0 lg:h-full lg:min-h-0">
-      <div className="flex flex-col lg:flex-row lg:items-stretch gap-5 lg:h-full lg:overflow-hidden">
-        {/* Left Sticky Filter Sidebar */}
-        <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 flex flex-col gap-3.5 lg:gap-5 lg:h-full lg:overflow-y-auto overscroll-contain lg:pb-24">
-          <div className="flex flex-col sm:flex-row lg:flex-col gap-3 lg:gap-5">
+  const filterSidebarContent = (
+        <aside
+          className={
+            sidebarPortalTarget
+              ? "tasks-page w-full shrink-0 rounded-2xl border border-[#F97316]/30 bg-[#12100E] p-3.5 flex flex-col gap-3.5 shadow-[0_6px_20px_rgba(249,115,22,0.06)]"
+              : "w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 flex flex-col gap-3.5 lg:gap-5 lg:h-full lg:overflow-y-auto overscroll-contain lg:pb-24"
+          }
+        >
+          {sidebarPortalTarget && (
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#26211D]">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#F97316]/15 border border-[#F97316]/35 text-[#F97316]">
+                  <CheckSquare size={12} />
+                </span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-200 truncate">
+                  To-Do Tasks
+                </span>
+              </div>
+              <span className="rounded-md border border-[#F97316]/30 bg-[#F97316]/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#FB923C] shrink-0">
+                Filters
+              </span>
+            </div>
+          )}
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-3 lg:gap-4">
             <div className="sm:w-36 md:w-40 lg:w-full shrink-0">
             <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
               Status
@@ -1355,6 +1376,17 @@ export function TasksWorkspace({
             </div>
           )}
         </aside>
+  );
+
+  return (
+    <div className="tasks-page w-full pb-24 lg:pb-0 lg:h-full lg:min-h-0">
+      <div className="flex flex-col lg:flex-row lg:items-stretch gap-5 lg:h-full lg:overflow-hidden">
+        {/* Left Sticky Filter Sidebar (portaled under Workspace card when inside Project → To-Do Tasks) */}
+        {sidebarPortalTarget ? (
+          createPortal(filterSidebarContent, sidebarPortalTarget)
+        ) : (
+          filterSidebarContent
+        )}
 
         {/* Right Main Content */}
         <section className="flex-1 min-w-0 flex flex-col gap-4 lg:h-full lg:min-h-0">

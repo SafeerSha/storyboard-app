@@ -31,8 +31,28 @@ import {
   Square,
   LayoutGrid,
   List,
+  Search,
+  ShieldAlert,
+  Wrench,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+
+export interface AgentSource {
+  entityType: string;
+  entityId: string;
+  similarity: number;
+}
+
+export interface AgentToolCall {
+  tool: string;
+  args: Record<string, unknown>;
+  ok: boolean;
+}
+
+export interface AgentPendingAction {
+  tool: string;
+  args: Record<string, unknown>;
+}
 
 export interface ActionReceipt {
   type: "story_created" | "task_created" | "story_updated" | "stories_bulk_created";
@@ -49,6 +69,10 @@ export interface CopilotMessage {
   role: "user" | "assistant";
   content: string;
   actionReceipts?: ActionReceipt[];
+  sources?: AgentSource[];
+  toolCalls?: AgentToolCall[];
+  pendingActions?: AgentPendingAction[];
+  originalPrompt?: string;
   timestamp: string;
 }
 
@@ -689,11 +713,18 @@ function FormattedMessageContent({
 function AssistantMessageBubble({
   message,
   onLinkClick,
+  onConfirmAction,
+  onDismissAction,
+  loading,
 }: {
   message: CopilotMessage;
   onLinkClick?: () => void;
+  onConfirmAction?: (message: CopilotMessage) => void;
+  onDismissAction?: (messageId: string) => void;
+  loading?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const [showMeta, setShowMeta] = useState(false);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(message.content);
@@ -702,32 +733,129 @@ function AssistantMessageBubble({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const toolCount = message.toolCalls?.length ?? 0;
+  const sourceCount = message.sources?.length ?? 0;
+  const hasMeta = toolCount > 0 || sourceCount > 0;
+
   return (
-    <div className="rounded-2xl rounded-tl-xs bg-gradient-to-b from-[#181526]/95 to-[#12101C]/98 border border-[#F97316]/25 hover:border-[#F97316]/45 p-3.5 sm:p-4 text-slate-200 shadow-[0_8px_30px_rgba(0,0,0,0.35)] transition-all space-y-2.5">
-      {/* Top Header inside Bubble */}
-      <div className="flex items-center justify-between pb-2 border-b border-slate-800/80 text-[11px]">
-        <div className="flex items-center gap-1.5">
-          <span className="font-semibold text-white tracking-tight">REQly Copilot</span>
+    <div className="reqly-agent-response group/resp space-y-2.5 pt-0.5 text-stone-200">
+      {/* Compact collapsible activity chip (GPT / Gemini style) */}
+      {hasMeta && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowMeta((prev) => !prev)}
+            className="reqly-meta-toggle inline-flex items-center gap-1.5 rounded-full border border-[#2B231D] bg-[#161210] px-2.5 py-1 text-[11px] font-medium text-stone-400 hover:text-stone-200 hover:border-orange-500/35 transition cursor-pointer"
+          >
+            <Wrench size={11} className="text-orange-400/90" />
+            <span>
+              {[
+                toolCount > 0 ? `Used ${toolCount} tool${toolCount === 1 ? "" : "s"}` : "",
+                sourceCount > 0 ? `${sourceCount} source${sourceCount === 1 ? "" : "s"}` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            <ChevronRight
+              size={12}
+              className={`transition-transform duration-150 ${showMeta ? "rotate-90" : ""}`}
+            />
+          </button>
+
+          {showMeta && (
+            <div className="mt-2 space-y-2 rounded-xl border border-[#26201B] bg-[#14100D] p-2.5">
+              {message.toolCalls && message.toolCalls.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {message.toolCalls.map((tc, idx) => (
+                    <span
+                      key={`${tc.tool}-${idx}`}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-mono ${
+                        tc.ok
+                          ? "border-emerald-500/25 bg-emerald-950/25 text-emerald-300"
+                          : "border-rose-500/25 bg-rose-950/25 text-rose-300"
+                      }`}
+                    >
+                      <Wrench size={10} />
+                      <span>{tc.tool}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {message.sources && message.sources.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-stone-500 mr-0.5">
+                    <Search size={10} />
+                    Sources
+                  </span>
+                  {message.sources.slice(0, 5).map((src, idx) => (
+                    <span
+                      key={`${src.entityType}-${src.entityId}-${idx}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#2C241E] bg-[#181310] px-1.5 py-0.5 text-[10px] text-stone-300"
+                    >
+                      <span className="capitalize text-orange-300">
+                        {src.entityType.replace("_", " ")}
+                      </span>
+                      <span className="font-mono text-stone-500">
+                        {Math.round(Math.max(0, Math.min(1, src.similarity)) * 100)}%
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
+      )}
 
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] text-slate-400 hover:text-white bg-slate-900/90 hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
-          title="Copy response text"
-        >
-          {copied ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
-          <span>{copied ? "Copied" : "Copy"}</span>
-        </button>
-      </div>
-
-      {/* Formatted Content with Rich Cards and Tables */}
-      <div className="text-xs sm:text-sm">
+      {/* Open-canvas response body (no nested card border, generous reading rhythm) */}
+      <div className="text-[13px] sm:text-sm leading-[1.68] tracking-[-0.005em]">
         <FormattedMessageContent
           content={message.content}
           onLinkClick={onLinkClick}
         />
       </div>
+
+      {/* Human-in-the-loop Confirmation Card for Write Actions */}
+      {message.pendingActions && message.pendingActions.length > 0 && (
+        <div className="rounded-xl border border-amber-500/35 bg-amber-950/20 p-3 space-y-2.5">
+          <div className="flex items-start gap-2 text-amber-200">
+            <ShieldAlert size={15} className="shrink-0 mt-0.5 text-amber-400" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-amber-100">
+                Approval required before modifying workspace
+              </p>
+              <ul className="mt-1 space-y-1 text-[11px] font-mono text-amber-200/80">
+                {message.pendingActions.map((act, idx) => (
+                  <li key={`${act.tool}-${idx}`} className="truncate">
+                    • {act.tool}
+                    {typeof act.args?.title === "string" ? `: "${act.args.title}"` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => onConfirmAction?.(message)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#F97316] hover:bg-[#EA580C] px-3 py-1.5 text-[11px] font-semibold text-white transition active:scale-95 disabled:opacity-50 cursor-pointer"
+            >
+              <Check size={12} />
+              <span>Confirm & Execute</span>
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => onDismissAction?.(message.id)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#332A23] bg-[#181411] hover:bg-[#221C18] px-3 py-1.5 text-[11px] font-medium text-stone-300 transition cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Action Receipts Preview Cards */}
       {message.actionReceipts && message.actionReceipts.length > 0 && (
@@ -764,10 +892,80 @@ function AssistantMessageBubble({
         </div>
       )}
 
-      {/* Bubble Footer */}
-      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-500 font-mono border-t border-slate-850/60">
-        <span>{message.timestamp}</span>
-        <span className="text-[#FB923C]/70">Autonomous Execution</span>
+      {/* Minimal GPT / Gemini-style icon action bar */}
+      <div className="flex items-center gap-1.5 pt-0.5 text-[10px] text-stone-500">
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-stone-500 hover:bg-[#1E1916] hover:text-stone-200 transition cursor-pointer"
+          title="Copy response"
+          aria-label="Copy response"
+        >
+          {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+          <span className="text-[10px]">{copied ? "Copied" : "Copy"}</span>
+        </button>
+        <span className="font-mono text-[10px] text-stone-500/80 ml-1">
+          {message.timestamp}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function AgentThinkingBubble() {
+  const phases = [
+    "Searching your workspace...",
+    "Reading relevant context...",
+    "Running workspace tools...",
+    "Synthesizing response...",
+  ];
+  const [phaseIdx, setPhaseIdx] = useState(0);
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    const stepTimer = setInterval(() => {
+      setPhaseIdx((prev) => (prev + 1) % phases.length);
+    }, 2200);
+    const secTimer = setInterval(() => {
+      setSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => {
+      clearInterval(stepTimer);
+      clearInterval(secTimer);
+    };
+  }, [phases.length]);
+
+  return (
+    <div className="flex gap-2.5 sm:gap-3 items-start">
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-sm shadow-orange-500/30 mt-0.5">
+        <Sparkles size={13} />
+      </div>
+
+      <div className="reqly-thinking-card flex-1 max-w-[85%] rounded-2xl rounded-tl-sm border border-[#2B231D] bg-[#14100D] px-4 py-3 space-y-2.5 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex items-center gap-1 shrink-0" aria-hidden="true">
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-bounce [animation-delay:-0.3s]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-bounce [animation-delay:-0.15s]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-bounce" />
+            </span>
+            <span className="reqly-shimmer-text text-xs font-medium truncate">
+              {phases[phaseIdx]}
+            </span>
+          </div>
+          {seconds > 0 && (
+            <span className="text-[10px] font-mono text-stone-500 tabular-nums shrink-0">
+              {seconds}s
+            </span>
+          )}
+        </div>
+
+        {/* Soft GPT/Gemini-style skeleton lines */}
+        <div className="space-y-1.5 pt-0.5" aria-hidden="true">
+          <div className="reqly-shimmer-bar h-2 w-[92%] rounded-full" />
+          <div className="reqly-shimmer-bar h-2 w-[74%] rounded-full" />
+          <div className="reqly-shimmer-bar h-2 w-[52%] rounded-full" />
+        </div>
       </div>
     </div>
   );
@@ -856,8 +1054,13 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
         headers: { "x-skip-loader": "1" },
       });
       const data = await res.json();
-      if (res.ok && Array.isArray(data.conversations)) {
-        setConversations(data.conversations);
+      const list = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.conversations)
+          ? data.conversations
+          : [];
+      if (res.ok) {
+        setConversations(list);
       }
     } catch {
       // Ignore background error
@@ -894,9 +1097,11 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
       if (res.ok && Array.isArray(data.messages)) {
         const loadedMessages: CopilotMessage[] = data.messages.map((m: any) => ({
           id: m.id,
-          role: m.sender_type,
+          role: m.sender_type === "user" ? "user" : "assistant",
           content: m.content,
           actionReceipts: m.metadata?.actionReceipts || [],
+          sources: Array.isArray(m.metadata?.sources) ? m.metadata.sources : [],
+          toolCalls: Array.isArray(m.metadata?.toolCalls) ? m.metadata.toolCalls : [],
           timestamp: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         }));
         setMessages(loadedMessages);
@@ -932,27 +1137,25 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
   };
 
   // Send message to Copilot
-  const handleSendMessage = async (textToSend?: string) => {
+  const handleSendMessage = async (
+    textToSend?: string,
+    options?: { allowWrites?: boolean },
+  ) => {
     const text = (textToSend || inputValue).trim();
     if (!text || loading) return;
 
     const userMessage: CopilotMessage = {
       id: "usr-" + Date.now(),
       role: "user",
-      content: text,
+      content: options?.allowWrites ? `Confirmed: ${text}` : text,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
 
     setMessages((prev) => [...prev, userMessage]);
-    setInputValue("");
+    if (!options?.allowWrites) setInputValue("");
     setLoading(true);
 
     try {
-      const historyPayload = messages.slice(-6).map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
-
       const res = await fetch("/api/bot/chat", {
         method: "POST",
         headers: {
@@ -960,10 +1163,10 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
           "x-skip-loader": "1",
         },
         body: JSON.stringify({
-          prompt: text,
-          conversationId,
-          projectId: activeProjectId,
-          history: historyPayload,
+          message: text,
+          ...(conversationId ? { conversationId } : {}),
+          ...(activeProjectId ? { projectId: activeProjectId } : {}),
+          ...(options?.allowWrites ? { allowWrites: true } : {}),
         }),
       });
 
@@ -982,8 +1185,12 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
       const botMessage: CopilotMessage = {
         id: "bot-" + Date.now(),
         role: "assistant",
-        content: data.content,
+        content: data.reply ?? data.content ?? "No response generated.",
         actionReceipts: data.actionReceipts || [],
+        sources: Array.isArray(data.sources) ? data.sources : [],
+        toolCalls: Array.isArray(data.toolCalls) ? data.toolCalls : [],
+        pendingActions: Array.isArray(data.pendingActions) ? data.pendingActions : [],
+        originalPrompt: text,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
 
@@ -1006,19 +1213,81 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
     }
   };
 
-  const starterSuggestions = activeProjectId
+  const handleConfirmPendingAction = (message: CopilotMessage) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === message.id ? { ...m, pendingActions: [] } : m)),
+    );
+    const prompt = message.originalPrompt;
+    if (prompt) {
+      void handleSendMessage(prompt, { allowWrites: true });
+    }
+  };
+
+  const handleDismissPendingAction = (messageId: string) => {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, pendingActions: [] } : m)),
+    );
+    toast.info("Write action cancelled.");
+  };
+
+  const starterSuggestions: Array<{
+    title: string;
+    subtitle: string;
+    prompt: string;
+    icon: "layers" | "sparkles" | "task" | "search";
+  }> = activeProjectId
     ? [
-      "📊 Summarize this project's epics and pending stories",
-      "💡 Break down: User can authenticate with Google & Email",
-      "📋 Create an urgent task: Set up Stripe webhook handler",
-      "🔍 Check open tasks and priority bottlenecks",
-    ]
+        {
+          title: "Project Pulse",
+          subtitle: "Summarize epics & pending stories",
+          prompt: "Summarize this project's epics and pending stories",
+          icon: "layers",
+        },
+        {
+          title: "Break Down Auth",
+          subtitle: "Turn requirement into stories",
+          prompt: "Break down: User can authenticate with Google & Email",
+          icon: "sparkles",
+        },
+        {
+          title: "Create Urgent Task",
+          subtitle: "Set up Stripe webhook handler",
+          prompt: "Create an urgent task: Set up Stripe webhook handler",
+          icon: "task",
+        },
+        {
+          title: "Find Bottlenecks",
+          subtitle: "Scan open tasks & blockers",
+          prompt: "Check open tasks and priority bottlenecks",
+          icon: "search",
+        },
+      ]
     : [
-      "📊 Show high-level overview of all workspace projects",
-      "📁 List all active projects in the workspace",
-      "💡 How do I structure acceptance criteria for a new MVP?",
-      "📋 How many unfinished tasks are currently open?",
-    ];
+        {
+          title: "Workspace Overview",
+          subtitle: "High-level view of all projects",
+          prompt: "Show high-level overview of all workspace projects",
+          icon: "layers",
+        },
+        {
+          title: "Active Projects",
+          subtitle: "List everything in progress",
+          prompt: "List all active projects in the workspace",
+          icon: "sparkles",
+        },
+        {
+          title: "AC Best Practices",
+          subtitle: "Structure criteria for a new MVP",
+          prompt: "How do I structure acceptance criteria for a new MVP?",
+          icon: "search",
+        },
+        {
+          title: "Open Tasks Count",
+          subtitle: "Check unfinished work across teams",
+          prompt: "How many unfinished tasks are currently open?",
+          icon: "task",
+        },
+      ];
 
   return (
     <>
@@ -1037,7 +1306,7 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
           }}
           onFocus={() => setLauncherExpanded(true)}
           onBlur={() => setLauncherExpanded(false)}
-          className={`group relative flex items-center justify-center rounded-full bg-[#121118] border border-[#F97316]/40 hover:border-[#F97316]/85 text-white shadow-[0_12px_32px_rgba(0,0,0,0.40),0_0_20px_rgba(249,115,22,0.16)] transition-all duration-300 hover:scale-105 hover:shadow-[0_16px_40px_rgba(0,0,0,0.50),0_0_25px_rgba(249,115,22,0.28)] focus:outline-none focus:ring-2 focus:ring-[#F97316]/60 focus:ring-offset-2 focus:ring-offset-[#121118] active:scale-95 cursor-pointer ${
+          className={`reqly-copilot-trigger group relative flex items-center justify-center rounded-full bg-[#121118] border border-[#F97316]/40 hover:border-[#F97316]/85 text-white shadow-[0_12px_32px_rgba(0,0,0,0.40),0_0_20px_rgba(249,115,22,0.16)] transition-all duration-300 hover:scale-105 hover:shadow-[0_16px_40px_rgba(0,0,0,0.50),0_0_25px_rgba(249,115,22,0.28)] focus:outline-none focus:ring-2 focus:ring-[#F97316]/60 focus:ring-offset-2 focus:ring-offset-[#121118] active:scale-95 cursor-pointer ${
             isLauncherExpanded ? "gap-2.5 px-4 py-2.5 sm:px-4 sm:py-2.5" : "p-3 sm:p-3.5"
           }`}
           aria-label="Open REQly AI Copilot"
@@ -1045,7 +1314,7 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
           title="Open REQly AI Copilot"
         >
           <div className="relative flex items-center justify-center">
-            <BotMessageSquare size={19} className="text-[#FB923C] transition-transform group-hover:scale-110" />
+            <BotMessageSquare size={19} className="reqly-copilot-trigger-icon text-[#FB923C] transition-transform group-hover:scale-110" />
             <span className="absolute -top-1 -right-1 flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
@@ -1068,7 +1337,7 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
 
       {/* 3. Copilot Slide-Over Drawer Container (Full viewport height 100dvh on mobile) */}
       <aside
-        className={`fixed inset-y-0 right-0 z-[95] flex flex-col h-[100dvh] max-h-[100dvh] bg-[#100E17] border-l border-[#F97316]/20 text-slate-100 shadow-2xl transition-all duration-300 ease-out ${isOpen
+        className={`reqly-copilot-drawer fixed inset-y-0 right-0 z-[95] flex flex-col h-[100dvh] max-h-[100dvh] bg-[#100E17] border-l border-[#F97316]/20 text-slate-100 shadow-2xl transition-all duration-300 ease-out ${isOpen
             ? "translate-x-0 opacity-100 visible pointer-events-auto"
             : "translate-x-full opacity-0 invisible pointer-events-none"
           } ${isExpanded ? "w-full md:w-[760px]" : "w-full sm:w-[480px] md:w-[520px]"
@@ -1158,17 +1427,19 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
         </div>
 
         {/* Sync Status Banner */}
-        <div className="bg-[#14121C] border-b border-[#F97316]/10 px-4 py-1.5 flex items-center justify-between text-[10px] text-slate-400">
+        <div className="bg-[#0F0C0A]/90 border-b border-[#241D18] px-4 py-1.5 flex items-center justify-between text-[10px] text-stone-400">
           <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-slate-300">Every chat is automatically recorded & saved to database</span>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
+            <span className="text-stone-300">Auto-saved · Tool-calling & semantic search ready</span>
           </div>
           {conversationId ? (
-            <span className="font-mono text-[#FB923C]/90 truncate max-w-[140px]">
-              Thread: #{conversationId.slice(0, 8)}
+            <span className="rounded bg-[#1B1612] border border-[#2C241E] px-1.5 py-0.5 font-mono text-[10px] text-orange-300 truncate max-w-[130px]">
+              #{conversationId.slice(0, 8)}
             </span>
           ) : (
-            <span className="text-emerald-400/90 font-medium">New Thread</span>
+            <span className="rounded bg-emerald-950/40 border border-emerald-500/25 px-1.5 py-0.5 text-[10px] text-emerald-300 font-medium">
+              Ready
+            </span>
           )}
         </div>
 
@@ -1266,43 +1537,75 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
           /* ========================================================================= */
           <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 text-xs sm:text-sm">
             {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center text-center pt-2 sm:pt-4 pb-4">
-                <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-[#1E1B28] border border-[#F97316]/30 text-[#FB923C] mb-3 sm:mb-4 shadow-inner">
-                  <Bot size={26} />
+              <div className="flex flex-col items-center justify-center text-center pt-5 sm:pt-7 pb-4">
+                {/* Ambient Hero Icon */}
+                <div className="relative mb-4">
+                  <div className="absolute -inset-4 rounded-full bg-orange-500/15 blur-2xl pointer-events-none" />
+                  <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#261B14] to-[#120E0B] border border-orange-500/35 text-orange-400 shadow-[0_12px_32px_rgba(249,115,22,0.18)]">
+                    <Sparkles size={24} />
+                  </div>
                 </div>
-                <h4 className="text-sm font-semibold text-white mb-1">
-                  Hi {initialUser?.name || "there"}, I'm your Workspace Copilot
+
+                <h4 className="text-base sm:text-lg font-semibold tracking-tight text-stone-100 mb-1.5">
+                  Hi {initialUser?.name || "there"}, what should we build?
                 </h4>
-                <p className="text-xs text-slate-400 max-w-sm mb-4 sm:mb-5 leading-relaxed">
-                  I can inspect your workspace, break down requirements into deliverable stories, generate tasks, and update progress. All sessions are saved automatically.
+                <p className="text-xs text-stone-400 max-w-xs mb-6 leading-relaxed">
+                  Search by meaning, inspect live epics and tasks, or draft updates with your approval.
                 </p>
 
-                {/* Quick New Chat / Status Action */}
-                <div className="mb-4">
-                  <button
-                    type="button"
-                    onClick={handleStartNewChat}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#F97316]/20 hover:bg-[#F97316]/30 text-[#F5E8C8] border border-[#F97316]/40 px-3 py-1.5 text-xs font-semibold transition active:scale-95"
-                  >
-                    <Plus size={13} className="text-[#FB923C]" />
-                    <span>Start Fresh Chat Session</span>
-                  </button>
+                {/* 2x2 Bento Suggested Actions */}
+                <div className="w-full space-y-2.5 text-left mb-5">
+                  <p className="text-[10px] font-semibold tracking-[0.14em] text-stone-500 uppercase px-1">
+                    Quick Actions
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {starterSuggestions.map((item, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => handleSendMessage(item.prompt)}
+                        disabled={loading}
+                        className="group flex flex-col justify-between gap-2.5 rounded-2xl border border-[#26201B] bg-gradient-to-b from-[#171310] to-[#110E0C] p-3.5 text-left hover:border-orange-500/45 hover:bg-[#1C1612] transition-all active:scale-[0.98] cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/12 border border-orange-500/20 text-orange-400 group-hover:scale-105 transition-transform">
+                            {item.icon === "layers" && <Layers size={14} />}
+                            {item.icon === "sparkles" && <Sparkles size={14} />}
+                            {item.icon === "task" && <CheckSquare size={14} />}
+                            {item.icon === "search" && <Search size={14} />}
+                          </span>
+                          <ArrowUpRight
+                            size={13}
+                            className="text-stone-600 group-hover:text-orange-400 transition-colors"
+                          />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-stone-100 group-hover:text-white">
+                            {item.title}
+                          </p>
+                          <p className="text-[11px] text-stone-500 mt-0.5 line-clamp-1">
+                            {item.subtitle}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {/* Recent Recorded Conversations in Empty State */}
+                {/* Recent Recorded Conversations */}
                 {conversations.length > 0 && (
-                  <div className="w-full space-y-2 text-left mb-5">
+                  <div className="w-full space-y-2 text-left">
                     <div className="flex items-center justify-between px-1">
-                      <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase flex items-center gap-1.5">
-                        <History size={12} className="text-[#FB923C]" />
-                        <span>Recent Recorded Chats</span>
+                      <p className="text-[10px] font-semibold tracking-[0.14em] text-stone-500 uppercase flex items-center gap-1.5">
+                        <History size={11} className="text-orange-400" />
+                        <span>Recent Threads</span>
                       </p>
                       <button
                         type="button"
                         onClick={() => setShowHistory(true)}
-                        className="text-[11px] text-[#FB923C] hover:text-[#F3E5C8] font-medium transition cursor-pointer"
+                        className="text-[11px] text-orange-400 hover:text-orange-300 font-medium transition cursor-pointer"
                       >
-                        View All ({conversations.length})
+                        View all ({conversations.length})
                       </button>
                     </div>
 
@@ -1312,13 +1615,13 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
                           key={conv.id}
                           type="button"
                           onClick={() => handleSelectConversation(conv)}
-                          className="flex w-full items-center justify-between rounded-xl border border-slate-800/90 bg-[#151321] p-2.5 text-xs text-slate-300 hover:border-[#F97316]/60 hover:bg-[#1C182B] hover:text-white transition group cursor-pointer text-left"
+                          className="flex w-full items-center justify-between rounded-xl border border-[#241E19] bg-[#13100E] px-3 py-2 text-xs text-stone-300 hover:border-orange-500/40 hover:bg-[#191512] hover:text-white transition group cursor-pointer text-left"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <MessageSquare size={13} className="text-[#FB923C] shrink-0" />
+                            <MessageSquare size={12} className="text-orange-400/80 shrink-0" />
                             <span className="truncate font-medium">{conv.title}</span>
                           </div>
-                          <span className="text-[10px] text-slate-500 font-mono shrink-0 ml-2">
+                          <span className="text-[10px] text-stone-500 font-mono shrink-0 ml-2">
                             {new Date(conv.updated_at || conv.created_at).toLocaleDateString([], {
                               month: "short",
                               day: "numeric",
@@ -1329,25 +1632,6 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
                     </div>
                   </div>
                 )}
-
-                {/* Suggestions */}
-                <div className="w-full space-y-2 text-left">
-                  <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase px-1">
-                    Suggested Actions
-                  </p>
-                  {starterSuggestions.map((prompt, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => handleSendMessage(prompt)}
-                      disabled={loading}
-                      className="flex w-full items-center justify-between rounded-xl border border-slate-800/90 bg-slate-900/60 p-3 min-h-[44px] text-xs text-slate-300 hover:border-[#F97316]/60 hover:bg-slate-850 hover:text-white transition active:bg-slate-800 group"
-                    >
-                      <span className="line-clamp-2 text-left">{prompt}</span>
-                      <ChevronRight size={14} className="text-slate-500 group-hover:text-[#FB923C] transition shrink-0 ml-2" />
-                    </button>
-                  ))}
-                </div>
               </div>
             ) : (
               messages.map((m) => {
@@ -1374,6 +1658,9 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
                         <AssistantMessageBubble
                           message={m}
                           onLinkClick={() => setIsOpen(false)}
+                          onConfirmAction={handleConfirmPendingAction}
+                          onDismissAction={handleDismissPendingAction}
+                          loading={loading}
                         />
                       )}
                     </div>
@@ -1388,18 +1675,8 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
               })
             )}
 
-            {/* Loading Indicator */}
-            {loading && (
-              <div className="flex gap-2.5 sm:gap-3 items-center">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#181622] border border-[#F97316]/35 text-[#FB923C] animate-pulse">
-                  <BotMessageSquare size={14} />
-                </div>
-                <div className="flex items-center gap-2 rounded-2xl border border-slate-800 bg-[#161420] px-3.5 py-2 text-xs text-slate-300">
-                  <Loader2 size={14} className="animate-spin text-[#F97316]" />
-                  <span>Copilot is reasoning & executing...</span>
-                </div>
-              </div>
-            )}
+            {/* Loading Indicator (GPT / Gemini-style thinking card) */}
+            {loading && <AgentThinkingBubble />}
 
             <div ref={messagesEndRef} />
           </div>

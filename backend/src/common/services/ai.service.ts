@@ -21,9 +21,20 @@ export interface AgentRunResult {
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
+  private client: GoogleGenAI | null = null;
+  private clientKey: string | null = null;
 
   isConfigured(): boolean {
     return Boolean(process.env.GEMINI_API_KEY?.trim());
+  }
+
+  private getClient(): GoogleGenAI {
+    const apiKey = process.env.GEMINI_API_KEY!.trim();
+    if (!this.client || this.clientKey !== apiKey) {
+      this.client = new GoogleGenAI({ apiKey });
+      this.clientKey = apiKey;
+    }
+    return this.client;
   }
 
   private getModel(): string {
@@ -51,7 +62,7 @@ export class AiService {
       return texts.map(() => null);
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    const ai = this.getClient();
     const dimensions = this.getEmbeddingDimensions();
     const response = await ai.models.embedContent({
       model: this.getEmbeddingModel(),
@@ -74,6 +85,7 @@ export class AiService {
   async runAgentWithTools(options: {
     prompt: string;
     systemInstruction: string;
+    history?: Array<{ role: 'user' | 'model'; text: string }>;
     tools: Array<{
       name: string;
       description: string;
@@ -89,7 +101,7 @@ export class AiService {
       return { reply: null, toolCalls: [], pendingActions: [] };
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    const ai = this.getClient();
     const functionDeclarations: FunctionDeclaration[] = options.tools.map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -100,6 +112,10 @@ export class AiService {
     const allowWrites = options.allowWrites === true;
 
     const contents: Content[] = [
+      ...(options.history ?? []).map((turn) => ({
+        role: turn.role,
+        parts: [{ text: turn.text }],
+      })),
       { role: 'user', parts: [{ text: options.prompt }] },
     ];
     const toolCalls: AgentToolCallRecord[] = [];
@@ -147,54 +163,82 @@ export class AiService {
         contents.push(modelContent);
       }
 
-      const responseParts: Array<{
-        functionResponse: { name: string; response: Record<string, unknown> };
-      }> = [];
+      // Execute all requested read/approved tool calls in parallel.
+      const executed = await Promise.all(
+        calls.map(async (call) => {
+          const name = call.name ?? '';
+          const args = (call.args && typeof call.args === 'object' ? call.args : {}) as Record<
+            string,
+            unknown
+          >;
+          if (!allowedToolNames.has(name)) {
+            return {
+              record: { tool: name, args, ok: false },
+              part: {
+                functionResponse: {
+                  name,
+                  response: { error: `Unknown or disallowed tool: ${name}` },
+                },
+              },
+            };
+          }
 
-      for (const call of calls) {
-        const name = call.name ?? '';
-        const args = (call.args && typeof call.args === 'object' ? call.args : {}) as Record<
-          string,
-          unknown
-        >;
-        if (!allowedToolNames.has(name)) {
-          toolCalls.push({ tool: name, args, ok: false });
-          responseParts.push({
-            functionResponse: {
-              name,
-              response: { error: `Unknown or disallowed tool: ${name}` },
-            },
-          });
-          continue;
-        }
+          try {
+            const output = await options.executeTool(name, args);
+            return {
+              record: { tool: name, args, ok: true },
+              part: {
+                functionResponse: {
+                  name,
+                  response: { result: output },
+                },
+              },
+            };
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Tool execution failed';
+            return {
+              record: { tool: name, args, ok: false },
+              part: {
+                functionResponse: {
+                  name,
+                  response: { error: message },
+                },
+              },
+            };
+          }
+        }),
+      );
 
-        try {
-          const output = await options.executeTool(name, args);
-          toolCalls.push({ tool: name, args, ok: true });
-          responseParts.push({
-            functionResponse: {
-              name,
-              response: { result: output },
-            },
-          });
-        } catch (err) {
-          const message = err instanceof Error ? err.message : 'Tool execution failed';
-          toolCalls.push({ tool: name, args, ok: false });
-          responseParts.push({
-            functionResponse: {
-              name,
-              response: { error: message },
-            },
-          });
-        }
+      for (const item of executed) {
+        toolCalls.push(item.record);
       }
 
-      contents.push({ role: 'user', parts: responseParts });
+      contents.push({ role: 'user', parts: executed.map((item) => item.part) });
     }
+
+    // Final synthesis pass (no tools) so gathered workspace data is never wasted.
+    const finalResponse = await ai.models.generateContent({
+      model: this.getModel(),
+      contents: [
+        ...contents,
+        {
+          role: 'user',
+          parts: [
+            {
+              text: 'Using the tool results already gathered above, provide a clear, helpful final answer now. Do not request more tools.',
+            },
+          ],
+        },
+      ],
+      config: {
+        systemInstruction: options.systemInstruction,
+      },
+    });
 
     return {
       reply:
-        'I gathered workspace data but reached the maximum tool-call step limit. Try asking a more specific question.',
+        finalResponse.text?.trim() ||
+        'I gathered workspace data but could not finish summarizing it. Please try asking a more specific question.',
       toolCalls,
       pendingActions: [],
     };
@@ -206,7 +250,7 @@ export class AiService {
       return null;
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    const ai = this.getClient();
     const response = await ai.models.generateContent({
       model: this.getModel(),
       contents: prompt,

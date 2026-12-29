@@ -24,6 +24,7 @@ import {
   FileText,
   Filter,
   Calendar,
+  GitBranch,
   Receipt,
 } from "lucide-react";
 import { GenerateStoriesModal } from "@/components/GenerateStoriesModal";
@@ -54,6 +55,7 @@ import { ProjectNotesWorkspace } from "@/components/notes/ProjectNotesWorkspace"
 import { EpicNotesModal } from "@/components/notes/EpicNotesModal";
 import { ProjectMeetingsTab } from "@/components/meetings/ProjectMeetingsTab";
 import { TeamMemberRemunerationTab } from "@/components/remuneration/TeamMemberRemunerationTab";
+import { ProjectFlowMap } from "@/components/overview/ProjectFlowMap";
 
 interface TeamWorkspaceProps {
   teamUser: {
@@ -78,7 +80,7 @@ interface TeamWorkspaceProps {
   initialEpics: Epic[];
   initialNotes?: ProjectNote[];
   initialTargetStoryId?: string;
-  initialTab?: "hierarchy" | "notes" | "meetings" | "remuneration";
+  initialTab?: "hierarchy" | "notes" | "meetings" | "remuneration" | "flow";
 }
 
 export function TeamWorkspace({
@@ -94,7 +96,7 @@ export function TeamWorkspace({
   const [stories, setStories] = useState<Story[]>(initialStories);
   const [epics, setEpics] = useState<Epic[]>(initialEpics);
   const [notes, setNotes] = useState<ProjectNote[]>(initialNotes || []);
-  const [activeTab, setActiveTab] = useState<"hierarchy" | "notes" | "meetings" | "remuneration">(initialTab);
+  const [activeTab, setActiveTab] = useState<"hierarchy" | "notes" | "meetings" | "remuneration" | "flow">(initialTab);
   const [feedbackCounts, setFeedbackCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -945,9 +947,30 @@ export function TeamWorkspace({
               Payouts
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("flow")}
+            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer whitespace-nowrap ${
+              activeTab === "flow"
+                ? "bg-white text-[#0F172A] shadow-2xs border border-[rgba(15,23,42,0.12)]"
+                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
+            }`}
+          >
+            <GitBranch size={14} className={activeTab === "flow" ? "text-[#F97316]" : "text-[#64748B]"} />
+            <span>Flow Map</span>
+            <span className="rounded-full bg-[rgba(249,115,22,0.10)] px-1.5 sm:px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
+              Live
+            </span>
+          </button>
         </div>
 
-        {activeTab === "meetings" ? (
+        {activeTab === "flow" ? (
+          <ProjectFlowMap
+            fixedProjectId={project.id}
+            fixedProjectName={project.name}
+          />
+        ) : activeTab === "meetings" ? (
           <ProjectMeetingsTab
             projectId={project.id}
             projectName={project.name}

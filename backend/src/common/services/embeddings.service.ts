@@ -5,6 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { AiService } from './ai.service.js';
 
 export type EmbeddingEntityType =
+  | 'project'
   | 'story'
   | 'epic'
   | 'note'
@@ -29,12 +30,14 @@ export interface SearchEmbeddingsOptions {
   entityTypes?: EmbeddingEntityType[];
   clientOnly?: boolean;
   limit?: number;
+  minSimilarity?: number;
 }
 
 export interface SearchEmbeddingHit {
   entityType: string;
   entityId: string;
   projectId: string | null;
+  projectName: string | null;
   chunkIndex: number;
   visibility: string;
   content: string;
@@ -46,6 +49,7 @@ const DEFAULT_CHUNK_SIZE = 1200;
 const DEFAULT_CHUNK_OVERLAP = 150;
 const DEFAULT_SEARCH_LIMIT = 8;
 const MAX_SEARCH_LIMIT = 30;
+const DEFAULT_MIN_SIMILARITY = 0.62;
 
 export function computeContentHash(text: string): string {
   return createHash('sha256').update(text).digest('hex');
@@ -275,11 +279,17 @@ export class EmbeddingsService {
 
     const vectorLiteral = toVectorLiteral(queryVector);
     const limit = Math.min(Math.max(1, options.limit ?? DEFAULT_SEARCH_LIMIT), MAX_SEARCH_LIMIT);
+    const minSimilarity =
+      typeof options.minSimilarity === 'number' && Number.isFinite(options.minSimilarity)
+        ? Math.max(0, Math.min(1, options.minSimilarity))
+        : DEFAULT_MIN_SIMILARITY;
+    const escapedQuery = trimmedQuery.replace(/[\\%_]/g, '\\$&');
+    const likePattern = `%${escapedQuery}%`;
     const clientOnly = options.clientOnly === true;
     const entityTypes = options.entityTypes?.length ? options.entityTypes : null;
 
     const entityTypeFilter = entityTypes
-      ? Prisma.sql`AND "entity_type" = ANY(${entityTypes}::text[])`
+      ? Prisma.sql`AND se."entity_type" = ANY(${entityTypes}::text[])`
       : Prisma.empty;
 
     const rows = await this.prisma.$queryRaw<
@@ -287,6 +297,7 @@ export class EmbeddingsService {
         entity_type: string;
         entity_id: string;
         project_id: string | null;
+        project_name: string | null;
         chunk_index: number;
         visibility: string;
         content: string;
@@ -294,19 +305,31 @@ export class EmbeddingsService {
       }>
     >`
       SELECT
-        "entity_type",
-        "entity_id",
-        "project_id",
-        "chunk_index",
-        "visibility",
-        "content",
-        1 - ("embedding" <=> ${vectorLiteral}::vector) AS "similarity"
-      FROM "search_embeddings"
-      WHERE "embedding" IS NOT NULL
-        AND "project_id" = ANY(${options.projectIds}::uuid[])
-        AND (${clientOnly} = false OR "visibility" = 'client')
+        se."entity_type",
+        se."entity_id",
+        se."project_id",
+        p."name" AS "project_name",
+        se."chunk_index",
+        se."visibility",
+        se."content",
+        1 - (se."embedding" <=> ${vectorLiteral}::vector) AS "similarity"
+      FROM "search_embeddings" se
+      LEFT JOIN "projects" p ON p."id" = se."project_id"
+      WHERE se."embedding" IS NOT NULL
+        AND se."project_id" = ANY(${options.projectIds}::uuid[])
+        AND (${clientOnly} = false OR se."visibility" = 'client')
         ${entityTypeFilter}
-      ORDER BY "embedding" <=> ${vectorLiteral}::vector
+        AND (
+          1 - (se."embedding" <=> ${vectorLiteral}::vector) >= ${minSimilarity}
+          OR se."content" ILIKE ${likePattern} ESCAPE '\\'
+          OR p."name" ILIKE ${likePattern} ESCAPE '\\'
+        )
+      ORDER BY
+        (CASE
+          WHEN se."content" ILIKE ${likePattern} ESCAPE '\\' OR p."name" ILIKE ${likePattern} ESCAPE '\\' THEN 1
+          ELSE 0
+        END) DESC,
+        se."embedding" <=> ${vectorLiteral}::vector
       LIMIT ${limit}
     `;
 
@@ -314,6 +337,7 @@ export class EmbeddingsService {
       entityType: row.entity_type,
       entityId: row.entity_id,
       projectId: row.project_id,
+      projectName: row.project_name,
       chunkIndex: row.chunk_index,
       visibility: row.visibility,
       content: row.content,

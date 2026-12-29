@@ -259,6 +259,16 @@ export class ProjectsService {
         organization: { select: { id: true, name: true, slug: true } },
       },
     });
+    this.embeddings?.syncEntitySafe({
+      projectId: created.id,
+      entityType: 'project',
+      entityId: created.id,
+      visibility: 'client',
+      text: buildEntityText('project', {
+        name: created.name,
+        description: created.description,
+      }),
+    });
     const project = {
       ...created,
       owner_id: created.ownerId,
@@ -312,6 +322,16 @@ export class ProjectsService {
       include: {
         organization: { select: { id: true, name: true, slug: true } },
       },
+    });
+    this.embeddings?.syncEntitySafe({
+      projectId: updated.id,
+      entityType: 'project',
+      entityId: updated.id,
+      visibility: 'client',
+      text: buildEntityText('project', {
+        name: updated.name,
+        description: updated.description,
+      }),
     });
 
     return {

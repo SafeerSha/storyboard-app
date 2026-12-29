@@ -15,6 +15,7 @@ import {
 import type { EmbeddingEntityType } from '../../common/services/embeddings.service.js';
 
 const ALLOWED_ENTITY_TYPES: readonly EmbeddingEntityType[] = [
+  'project',
   'story',
   'epic',
   'note',

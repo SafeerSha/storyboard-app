@@ -1,4 +1,4 @@
-export type EpicKanbanStatus = "backlog" | "todo" | "in_progress" | "qa_review" | "done";
+export type EpicKanbanStatus = "backlog" | "in_progress" | "qa_review" | "done";
 
 export type EpicStatus =
   | EpicKanbanStatus
@@ -38,19 +38,6 @@ export const EPIC_KANBAN_COLUMNS: EpicColumnConfig[] = [
     cardBorderAccent: "hover:border-slate-300",
     bgTint: "bg-slate-50/50",
     description: "Planned or awaiting kickoff requirements",
-  },
-  {
-    id: "todo",
-    label: "To Do",
-    badgeLabel: "To Do",
-    dotColor: "bg-amber-500",
-    badgeBg: "bg-amber-50",
-    badgeText: "text-amber-800",
-    headerBorderColor: "border-amber-200/80",
-    borderColor: "border-amber-200/80",
-    cardBorderAccent: "hover:border-amber-300",
-    bgTint: "bg-amber-50/30",
-    description: "Scoped and ready for development work",
   },
   {
     id: "in_progress",
@@ -94,13 +81,12 @@ export const EPIC_KANBAN_COLUMNS: EpicColumnConfig[] = [
 ];
 
 /**
- * Normalizes any existing or legacy status string into one of the 5 canonical Epic Kanban column IDs.
+ * Normalizes any existing or legacy status string into one of the 4 canonical Epic Kanban column IDs.
  */
 export function normalizeEpicStatus(status?: string | null): EpicKanbanStatus {
   if (!status) return "backlog";
   const s = status.toLowerCase().trim();
-  if (s === "backlog" || s === "pending") return "backlog";
-  if (s === "todo" || s === "to_do") return "todo";
+  if (s === "backlog" || s === "pending" || s === "todo" || s === "to_do") return "backlog";
   if (s === "in_progress" || s === "inprogress" || s === "active") return "in_progress";
   if (
     s === "qa" ||
@@ -123,8 +109,6 @@ export function getEpicStatusLabel(status?: string | null): string {
   switch (norm) {
     case "backlog":
       return "Backlog / Pending";
-    case "todo":
-      return "To Do";
     case "in_progress":
       return "In Progress";
     case "qa_review":
@@ -135,12 +119,12 @@ export function getEpicStatusLabel(status?: string | null): string {
 }
 
 /**
- * Story 1: Cycles the epic to the next logical status:
- * backlog -> todo -> in_progress -> qa_review -> done -> backlog
+ * Cycles the epic to the next logical status:
+ * backlog -> in_progress -> qa_review -> done -> backlog
  */
 export function getNextEpicStatus(currentStatus?: string | null): EpicKanbanStatus {
   const norm = normalizeEpicStatus(currentStatus);
-  const cycleOrder: EpicKanbanStatus[] = ["backlog", "todo", "in_progress", "qa_review", "done"];
+  const cycleOrder: EpicKanbanStatus[] = ["backlog", "in_progress", "qa_review", "done"];
   const currentIndex = cycleOrder.indexOf(norm);
   const nextIndex = (currentIndex + 1) % cycleOrder.length;
   return cycleOrder[nextIndex];

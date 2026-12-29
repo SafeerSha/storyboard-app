@@ -73,8 +73,9 @@ import { EpicFeedbackThread } from "@/components/epics/EpicFeedbackThread";
 import { EpicKanbanBoard } from "@/components/epics/EpicKanbanBoard";
 import { useRequirementsViewPreference } from "@/hooks/useRequirementsViewPreference";
 import type { EpicKanbanStatus, EpicStatus, EpicPriority } from "@/lib/types/epic";
-import { getEpicStatusLabel, extractEpicPriority, cleanEpicDescription } from "@/lib/types/epic";
+import { getEpicStatusLabel, extractEpicPriority, cleanEpicDescription, normalizeEpicStatus } from "@/lib/types/epic";
 import { Textarea } from "@/components/ui/Textarea";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { sortEpics, sortStories } from "@/lib/epic-story-utils";
 import { ProjectNotesWorkspace } from "@/components/notes/ProjectNotesWorkspace";
 import { EpicNotesModal } from "@/components/notes/EpicNotesModal";
@@ -84,6 +85,8 @@ import { TaskDetailDrawer } from "@/components/tasks/TaskDetailDrawer";
 import type { Task } from "@/lib/types/task";
 import { ProjectRemunerationTab } from "@/components/remuneration/ProjectRemunerationTab";
 import { ProjectMeetingsTab } from "@/components/meetings/ProjectMeetingsTab";
+import { ProjectFlowMap } from "@/components/overview/ProjectFlowMap";
+import { GitBranch } from "lucide-react";
 
 type ProjectWorkspaceProps = {
   projectId: string;
@@ -117,7 +120,8 @@ export function ProjectWorkspace({
   const router = useRouter();
   const [epics, setEpics] = useState<Epic[]>(initialEpics);
   const [notes, setNotes] = useState<ProjectNote[]>(initialNotes || []);
-  const [activeTab, setActiveTab] = useState<"hierarchy" | "tasks" | "notes" | "meetings" | "remuneration">("hierarchy");
+  const [activeTab, setActiveTab] = useState<"hierarchy" | "tasks" | "notes" | "meetings" | "remuneration" | "flow">("hierarchy");
+  const [taskFiltersPortal, setTaskFiltersPortal] = useState<HTMLDivElement | null>(null);
   const [feedbackCounts, setFeedbackCounts] = useState<Record<string, number>>({});
   const [projectTeamMembers, setProjectTeamMembers] = useState<
     Array<{ id: string; name: string; username: string; role?: string }>
@@ -2150,8 +2154,9 @@ export function ProjectWorkspace({
             )}
           </div>
 
-          {/* Desktop Left Sticky Navigation & Filter Sidebar */}
-          <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5 lg:max-h-full lg:overflow-y-auto overscroll-contain">
+          {/* Desktop Left Sticky Navigation & Filter Column */}
+          <div className="hidden lg:flex lg:flex-col w-64 shrink-0 gap-3.5 lg:max-h-full lg:overflow-y-auto overscroll-contain">
+          <aside className="flex flex-col w-full shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 space-y-5">
             <div>
               <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
                 Workspace
@@ -2250,6 +2255,21 @@ export function ProjectWorkspace({
                   <span className="inline-flex items-center gap-2 truncate">
                     <Receipt size={14} className="shrink-0" />
                     <span className="truncate">Remuneration</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("flow")}
+                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer ${
+                    activeTab === "flow"
+                      ? "bg-[#F97316] text-white shadow-xs"
+                      : "text-zinc-400 hover:bg-[#1A1614] hover:text-zinc-100"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 truncate">
+                    <GitBranch size={14} className="shrink-0" />
+                    <span className="truncate">Flow Map</span>
                   </span>
                 </button>
               </nav>
@@ -2382,6 +2402,13 @@ export function ProjectWorkspace({
             )}
           </aside>
 
+          {/* Portal target for To-Do Tasks filter card (distinct card stacked under Workspace) */}
+          <div
+            ref={setTaskFiltersPortal}
+            className={activeTab === "tasks" ? "w-full shrink-0" : "hidden"}
+          />
+          </div>
+
           {/* Right Main Tab Content (Independent Scroll Region on Desktop) */}
           <section className="flex-1 min-w-0 space-y-4 sm:space-y-6 lg:h-full lg:overflow-y-auto lg:pr-1.5 lg:pb-28 overscroll-contain">
 
@@ -2397,11 +2424,17 @@ export function ProjectWorkspace({
             projectName={projectName}
             projectTeamMembers={projectTeamMembers}
           />
+        ) : activeTab === "flow" ? (
+          <ProjectFlowMap
+            fixedProjectId={projectId}
+            fixedProjectName={projectName}
+          />
         ) : activeTab === "tasks" ? (
           <TasksWorkspace
             fixedProjectId={projectId}
             fixedProjectName={projectName}
             initialTasks={projectTasks}
+            sidebarPortalTarget={taskFiltersPortal}
           />
         ) : activeTab === "notes" ? (
           <ProjectNotesWorkspace
@@ -2506,11 +2539,13 @@ export function ProjectWorkspace({
                   const changesCount = epicStories.filter((s) => s.status === "changes_requested").length;
                   const epicNotes = notes.filter((n) => n.epic_id === epic.id && n.status !== "archived");
 
-                  // Derive module status automatically from its stories
+                  // Derive module status automatically from its stories (no To Do state; all done -> QA Review)
                   const derivedStatus: EpicKanbanStatus = (() => {
                     if (allEpicStories.length === 0) return "backlog";
                     const normalized = allEpicStories.map((s) => (s.status || "").toLowerCase());
-                    if (normalized.every((st) => st === "done" || st === "completed")) return "done";
+                    if (normalized.every((st) => st === "done" || st === "completed")) {
+                      return normalizeEpicStatus(epic.status) === "done" ? "done" : "qa_review";
+                    }
                     if (
                       normalized.some(
                         (st) =>
@@ -2524,7 +2559,7 @@ export function ProjectWorkspace({
                     ) {
                       return "in_progress";
                     }
-                    return "todo";
+                    return "backlog";
                   })();
 
                   return (
@@ -2972,6 +3007,17 @@ export function ProjectWorkspace({
                     <div className="flex items-center gap-2 shrink-0">
                       {!isUncat && activeEpic && (
                         <>
+                          {normalizeEpicStatus(activeEpic.status) === "qa_review" && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              leftIcon={<CheckCircle2 size={13} className="text-emerald-500" />}
+                              onClick={() => handleEpicStatusChange(activeEpic.id, "done")}
+                              title="Mark QA as done and move module to Done"
+                            >
+                              QA Done
+                            </Button>
+                          )}
                           <Button
                             variant="secondary"
                             size="sm"
@@ -3071,11 +3117,36 @@ export function ProjectWorkspace({
                                 <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-400">
                                   <Bug size={11} />
                                 </span>
-                                <span className="flex items-center gap-1.5 truncate text-xs font-medium">
+                                <span className="flex items-center gap-1.5 min-w-0 text-xs font-medium">
                                   {bug.tracking_code && (
-                                    <span className="shrink-0 font-mono text-[10px] font-semibold text-rose-300/90 bg-rose-500/10 px-1.5 py-0.2 rounded border border-rose-500/25 tabular-nums">
-                                      #{bug.tracking_code}
-                                    </span>
+                                    <Tooltip content={`Copy #${bug.tracking_code}`} side="top" align="left" className="shrink-0">
+                                      <span
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const text = `#${bug.tracking_code}`;
+                                          navigator.clipboard?.writeText(text).then(
+                                            () => toast.success(`Copied ${text}`),
+                                            () => toast.error("Failed to copy ID")
+                                          );
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter" || e.key === " ") {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            const text = `#${bug.tracking_code}`;
+                                            navigator.clipboard?.writeText(text).then(
+                                              () => toast.success(`Copied ${text}`),
+                                              () => toast.error("Failed to copy ID")
+                                            );
+                                          }
+                                        }}
+                                        className="shrink-0 font-mono text-[10px] font-semibold text-rose-300/90 bg-rose-500/10 px-1.5 py-0.2 rounded border border-rose-500/25 tabular-nums cursor-copy hover:ring-1 hover:ring-rose-500/50 transition"
+                                      >
+                                        #{bug.tracking_code}
+                                      </span>
+                                    </Tooltip>
                                   )}
                                   <span
                                     className={`truncate ${
@@ -3402,14 +3473,39 @@ export function ProjectWorkspace({
                                             className="min-w-0 flex-1 text-left cursor-pointer"
                                           >
                                             <span
-                                              className={`flex items-center gap-1.5 truncate text-xs font-medium ${
+                                              className={`flex items-center gap-1.5 min-w-0 text-xs font-medium ${
                                                 isDone ? "line-through text-zinc-500" : "text-zinc-200"
                                               }`}
                                             >
                                               {task.tracking_code && (
-                                                <span className="shrink-0 font-mono text-[10px] font-semibold text-zinc-400 bg-[#1A1614] px-1.5 py-0.2 rounded border border-[#2C2621] tabular-nums no-underline">
-                                                  #{task.tracking_code}
-                                                </span>
+                                                <Tooltip content={`Copy #${task.tracking_code}`} side="top" align="left" className="shrink-0">
+                                                  <span
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      const text = `#${task.tracking_code}`;
+                                                      navigator.clipboard?.writeText(text).then(
+                                                        () => toast.success(`Copied ${text}`),
+                                                        () => toast.error("Failed to copy ID")
+                                                      );
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                      if (e.key === "Enter" || e.key === " ") {
+                                                        e.preventDefault();
+                                                        e.stopPropagation();
+                                                        const text = `#${task.tracking_code}`;
+                                                        navigator.clipboard?.writeText(text).then(
+                                                          () => toast.success(`Copied ${text}`),
+                                                          () => toast.error("Failed to copy ID")
+                                                        );
+                                                      }
+                                                    }}
+                                                    className="shrink-0 font-mono text-[10px] font-semibold text-zinc-400 bg-[#1A1614] px-1.5 py-0.2 rounded border border-[#2C2621] tabular-nums no-underline cursor-copy hover:border-[#F97316]/60 hover:text-orange-500 transition"
+                                                  >
+                                                    #{task.tracking_code}
+                                                  </span>
+                                                </Tooltip>
                                               )}
                                               <span className="truncate">{task.title}</span>
                                             </span>

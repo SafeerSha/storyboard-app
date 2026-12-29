@@ -43,12 +43,12 @@ export function Tooltip({
       {!disabled && content && (
         <span
           role="tooltip"
-          className={`pointer-events-none invisible absolute z-50 whitespace-nowrap rounded-lg border border-[#2E2924] bg-[#161311] px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100 group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-100 ${posClass} ${alignClass}`}
+          className={`reqly-tooltip pointer-events-none invisible absolute z-50 whitespace-nowrap rounded-lg border border-[#2E2924] bg-[#161311] px-2.5 py-1 text-[11px] font-medium text-zinc-100 opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.65)] transition-all duration-150 group-hover/tooltip:visible group-hover/tooltip:opacity-100 group-focus-within/tooltip:visible group-focus-within/tooltip:opacity-100 ${posClass} ${alignClass}`}
         >
           {content}
           <span
             aria-hidden="true"
-            className={`absolute border-4 border-transparent ${arrowPosClass} ${arrowAlignClass}`}
+            className={`reqly-tooltip-arrow ${side === "bottom" ? "reqly-tooltip-arrow-bottom" : "reqly-tooltip-arrow-top"} absolute border-4 border-transparent ${arrowPosClass} ${arrowAlignClass}`}
           />
         </span>
       )}

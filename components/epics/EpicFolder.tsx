@@ -165,8 +165,6 @@ export function EpicFolder({
     switch (optimisticStatus) {
       case "backlog":
         return <Clock size={13} className="text-zinc-400" />;
-      case "todo":
-        return <CircleDot size={13} className="text-amber-400" />;
       case "in_progress":
         return <PlayCircle size={13} className="text-[#FB923C]" />;
       case "qa_review":

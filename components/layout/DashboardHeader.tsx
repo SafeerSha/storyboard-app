@@ -103,12 +103,12 @@ export function DashboardHeader({
           <button
             type="button"
             onClick={openSearch}
-            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:border-[#F97316]/50 transition-colors"
+            className="reqly-search-trigger hidden sm:inline-flex items-center gap-2 rounded-lg border border-[#26211D] bg-[#1A1614]/80 px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:border-[#F97316]/50 transition-colors cursor-pointer"
             aria-label="Open semantic search"
           >
             <Search size={13} />
             <span>Search</span>
-            <kbd className="rounded bg-[#26211D] px-1.5 py-0.5 text-[10px] text-stone-400">
+            <kbd className="reqly-search-kbd rounded bg-[#26211D] px-1.5 py-0.5 text-[10px] text-stone-400 font-mono">
               ⌘K
             </kbd>
           </button>

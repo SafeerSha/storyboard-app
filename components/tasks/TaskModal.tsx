@@ -274,6 +274,14 @@ export function TaskModal({
         throw new Error(data.error || "Failed to generate task with AI");
       }
 
+      const hasContent = Boolean(
+        (typeof data.title === "string" && data.title.trim()) ||
+          (typeof data.description === "string" && data.description.trim())
+      );
+      if (!hasContent) {
+        throw new Error("AI returned no task details. Please try again.");
+      }
+
       if (data.title) setTitle(data.title);
       if (data.description) setDescription(data.description);
       if (data.priority) setPriority(data.priority);

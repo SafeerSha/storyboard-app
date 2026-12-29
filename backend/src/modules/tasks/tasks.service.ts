@@ -1,4 +1,11 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
@@ -8,6 +15,7 @@ import {
   type ParsedCursorPagination,
 } from '../../common/utils/pagination.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import { AiService } from '../../common/services/ai.service.js';
 import {
   buildEntityText,
   EmbeddingsService,
@@ -20,6 +28,7 @@ import type {
   CreateTaskDto,
   CreateTaskNoteDto,
   StartTimerDto,
+  TaskAiSuggestDto,
   UpdateTaskDto,
 } from './tasks.dto.js';
 
@@ -30,6 +39,7 @@ export class TasksService {
     private readonly projectAccess: ProjectAccessService,
     @Optional() private readonly realtime?: RealtimeService,
     @Optional() private readonly embeddings?: EmbeddingsService,
+    @Optional() private readonly aiService?: AiService,
   ) {}
 
   private isActorAssigneeOrCreator(
@@ -336,8 +346,132 @@ export class TasksService {
         blockerReason: created.blockerReason,
       }),
     });
+    this.realtime?.emitToProject(created.projectId, 'task:updated', {
+      projectId: created.projectId,
+      taskId: created.id,
+    });
 
     return { ...normalized, task: normalized };
+  }
+
+  async aiSuggest(dto: TaskAiSuggestDto, actor: AuthActor) {
+    const project = await this.projectAccess.assertProjectAccess(dto.projectId, actor);
+
+    if (!this.aiService?.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'AI task suggestions are unavailable (GEMINI_API_KEY not configured).',
+      );
+    }
+
+    const story = dto.storyId
+      ? await this.prisma.story.findFirst({
+          where: { id: dto.storyId, projectId: dto.projectId },
+          select: { id: true, title: true, description: true },
+        })
+      : null;
+
+    const mode = dto.mode ?? 'single';
+    const rawPrompt = dto.prompt?.trim() ?? '';
+    if (mode === 'single' && !rawPrompt && !story) {
+      throw new BadRequestException('A task title or prompt is required.');
+    }
+
+    const sanitizePriority = (val: unknown): 'low' | 'medium' | 'high' | 'urgent' => {
+      const p = String(val ?? '').toLowerCase().trim();
+      return p === 'low' || p === 'high' || p === 'urgent' ? p : 'medium';
+    };
+    const sanitizeCategory = (
+      val: unknown,
+    ): 'frontend' | 'backend' | 'fullstack' | 'test' | null => {
+      const c = String(val ?? '').toLowerCase().trim();
+      return c === 'frontend' || c === 'backend' || c === 'fullstack' || c === 'test'
+        ? c
+        : null;
+    };
+
+    const aiPrompt =
+      mode === 'single'
+        ? [
+            'You are a senior software project manager. Refine and expand this draft task into a clear, actionable task.',
+            `Project: ${project.name}`,
+            story ? `Linked Story: ${story.title}` : '',
+            story?.description ? `Story Context: ${story.description.slice(0, 600)}` : '',
+            dto.category ? `Preferred Category: ${dto.category}` : '',
+            `Draft Task: ${rawPrompt || story?.title || ''}`,
+            'Return ONLY valid JSON with keys:',
+            '- title (string): clear, concise, action-oriented task title (max 120 chars)',
+            '- description (string): structured description with Goal and concise bullet checklist steps',
+            '- priority ("low" | "medium" | "high" | "urgent")',
+            '- category ("frontend" | "backend" | "fullstack" | "test")',
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : [
+            'Break down the following work into 3 to 6 concrete engineering tasks.',
+            `Project: ${project.name}`,
+            story ? `Story: ${story.title}` : '',
+            story?.description ? `Story Description: ${story.description.slice(0, 800)}` : '',
+            rawPrompt ? `Input: ${rawPrompt}` : '',
+            'Return ONLY valid JSON array of objects with keys: title (string), description (string), priority ("low" | "medium" | "high" | "urgent"), category ("frontend" | "backend" | "fullstack" | "test").',
+          ]
+            .filter(Boolean)
+            .join('\n');
+
+    const raw = await this.aiService.generateText(aiPrompt);
+    if (!raw) {
+      throw new ServiceUnavailableException('AI returned an empty response. Please try again.');
+    }
+
+    const cleaned = raw
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      throw new ServiceUnavailableException('Could not parse AI task suggestion. Please try again.');
+    }
+
+    if (mode === 'single') {
+      const rec =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : {};
+      const title = String(rec.title ?? rawPrompt).trim().slice(0, 200);
+      const description = String(rec.description ?? '').trim().slice(0, 4000);
+      if (!title && !description) {
+        throw new ServiceUnavailableException('AI could not generate task details. Please try again.');
+      }
+      return {
+        title,
+        description,
+        priority: sanitizePriority(rec.priority),
+        category: sanitizeCategory(rec.category) ?? dto.category ?? null,
+        projectId: dto.projectId,
+        storyId: story?.id ?? dto.storyId ?? null,
+      };
+    }
+
+    const items = Array.isArray(parsed) ? parsed : [];
+    const suggestions = items
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .slice(0, 10)
+      .map((item) => ({
+        title: String(item.title ?? '').trim().slice(0, 200),
+        description: String(item.description ?? '').trim().slice(0, 2000),
+        priority: sanitizePriority(item.priority),
+        category: sanitizeCategory(item.category) ?? dto.category ?? null,
+      }))
+      .filter((item) => item.title.length > 0);
+
+    return {
+      suggestions,
+      projectId: dto.projectId,
+      storyId: story?.id ?? dto.storyId ?? null,
+    };
   }
 
   async findOne(id: string, actor: AuthActor) {
@@ -581,6 +715,10 @@ export class TasksService {
         blockerReason: updated.blockerReason,
       }),
     });
+    this.realtime?.emitToProject(updated.projectId, 'task:updated', {
+      projectId: updated.projectId,
+      taskId: updated.id,
+    });
 
     return { ...normalized, task: normalized };
   }
@@ -595,6 +733,10 @@ export class TasksService {
     }
     await this.prisma.task.delete({ where: { id } });
     this.embeddings?.deleteEntitySafe('task', id);
+    this.realtime?.emitToProject(existing.projectId, 'task:updated', {
+      projectId: existing.projectId,
+      taskId: id,
+    });
     return { deleted: true };
   }
 
@@ -868,6 +1010,11 @@ export class TasksService {
       return { created: newLog, stoppedTimers: stopped };
     });
 
+    this.realtime?.emitToProject(task.projectId, 'task:updated', {
+      projectId: task.projectId,
+      taskId: task.id,
+    });
+
     return {
       stoppedTimers,
       activeTimer: {
@@ -901,6 +1048,10 @@ export class TasksService {
     const updated = await this.prisma.taskTimeLog.update({
       where: { id: active.id },
       data: { endedAt: now, durationSeconds },
+    });
+    this.realtime?.emitToProject(task.projectId, 'task:updated', {
+      projectId: task.projectId,
+      taskId: task.id,
     });
 
     return { stopped: updated };

@@ -52,11 +52,10 @@ export function EpicKanbanBoard({
     );
   }, [epics, searchFilter]);
 
-  // Group epics into the 5 Kanban columns
+  // Group epics into the 4 Kanban columns (no To Do state)
   const epicsByStatus = useMemo(() => {
     const map: Record<EpicKanbanStatus, Epic[]> = {
       backlog: [],
-      todo: [],
       in_progress: [],
       qa_review: [],
       done: [],
@@ -162,8 +161,8 @@ export function EpicKanbanBoard({
         })}
       </div>
 
-      {/* 5-Column Kanban Board Grid */}
-      <div className="flex lg:grid lg:grid-cols-5 gap-4 overflow-x-auto pb-6 lg:pb-2 snap-x snap-mandatory lg:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 items-start">
+      {/* 4-Column Kanban Board Grid */}
+      <div className="flex lg:grid lg:grid-cols-4 gap-4 overflow-x-auto pb-6 lg:pb-2 snap-x snap-mandatory lg:snap-none -mx-4 px-4 sm:mx-0 sm:px-0 items-start">
         {EPIC_KANBAN_COLUMNS.map((col) => {
           const columnEpics = epicsByStatus[col.id] || [];
           const isOver = dragOverColumn === col.id;
