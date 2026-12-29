@@ -1178,7 +1178,7 @@ export function TasksWorkspace({
   ]);
 
   return (
-    <div className="w-full pb-24 lg:pb-0 lg:h-full lg:min-h-0">
+    <div className="tasks-page w-full pb-24 lg:pb-0 lg:h-full lg:min-h-0">
       <div className="flex flex-col lg:flex-row lg:items-stretch gap-5 lg:h-full lg:overflow-hidden">
         {/* Left Sticky Filter Sidebar */}
         <aside className="w-full lg:w-64 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3.5 flex flex-col gap-3.5 lg:gap-5 lg:h-full lg:overflow-y-auto overscroll-contain lg:pb-24">
@@ -2041,34 +2041,41 @@ export function TasksWorkspace({
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                              <button
-                                type="button"
-                                disabled={task.can_edit === false}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (task.can_edit === false) return;
-                                  handleStatusChange(
-                                    task.id,
-                                    task.status === "done" ? "in_progress" : "done"
-                                  );
-                                }}
-                                title={
+                              {(() => {
+                                const markDoneLabel =
                                   task.can_edit === false
-                                    ? "Read-only: only the task assignee or creator can update this task"
+                                    ? "Read-only: only assignee or creator can update"
                                     : task.status === "done"
-                                    ? "Reopen task"
-                                    : "Mark completed"
-                                }
-                                className={`mt-0.5 h-5 w-5 rounded-full border grid place-items-center shrink-0 transition ${
-                                  task.can_edit === false
-                                    ? "border-zinc-800 text-transparent opacity-50 cursor-not-allowed"
-                                    : task.status === "done"
-                                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 cursor-pointer"
-                                    : "border-zinc-700 hover:border-[#F97316] text-transparent hover:text-[#F97316] cursor-pointer"
-                                }`}
-                              >
-                                <Check size={11} strokeWidth={2.8} />
-                              </button>
+                                    ? "Reopen as In Progress"
+                                    : "Mark as Done";
+
+                                return (
+                                  <Tooltip content={markDoneLabel} side="top" align="left">
+                                    <button
+                                      type="button"
+                                      aria-label={markDoneLabel}
+                                      disabled={task.can_edit === false}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (task.can_edit === false) return;
+                                        handleStatusChange(
+                                          task.id,
+                                          task.status === "done" ? "in_progress" : "done"
+                                        );
+                                      }}
+                                      className={`mt-0.5 h-5 w-5 rounded-full border grid place-items-center shrink-0 transition ${
+                                        task.can_edit === false
+                                          ? "border-zinc-800 text-transparent opacity-50 cursor-not-allowed"
+                                          : task.status === "done"
+                                          ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 cursor-pointer"
+                                          : "border-zinc-700 hover:border-[#F97316] text-transparent hover:text-[#F97316] cursor-pointer"
+                                      }`}
+                                    >
+                                      <Check size={11} strokeWidth={2.8} />
+                                    </button>
+                                  </Tooltip>
+                                );
+                              })()}
 
                               <div className="min-w-0 flex-1">
                                 <p

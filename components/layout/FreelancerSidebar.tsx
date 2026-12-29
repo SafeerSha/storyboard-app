@@ -529,39 +529,39 @@ export function FreelancerSidebar({
 
     const statusDotClass = (status: string) => {
       const s = status.toLowerCase();
-      if (s === "in_progress") return "bg-[#FB923C] shadow-[0_0_6px_rgba(251,146,60,0.7)]";
-      if (s === "in_review" || s === "review" || s === "pending_review") return "bg-sky-400";
-      if (s === "blocked" || s === "changes_requested") return "bg-rose-400";
+      if (s === "in_progress") return "bg-[#FB923C] shadow-[0_0_8px_rgba(251,146,60,0.65)]";
+      if (s === "in_review" || s === "review" || s === "pending_review") return "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.45)]";
+      if (s === "blocked" || s === "changes_requested") return "bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.45)]";
       return "bg-zinc-500";
     };
 
     return (
       <div className="flex flex-col">
         {dockTasksLoading ? (
-          <div className="space-y-1.5 px-2 py-2.5">
+          <div className="space-y-1.5 p-1.5">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-7 rounded-lg bg-white/5 animate-pulse" />
+              <div key={i} className="h-9 rounded-xl bg-white/5 animate-pulse" />
             ))}
           </div>
         ) : dockTasksError ? (
-          <p className="px-2.5 py-4 text-[11px] text-zinc-400 text-center">
+          <p className="px-3 py-5 text-[11px] text-zinc-400 text-center">
             Couldn&apos;t load assignments
           </p>
         ) : (
-          <div className="max-h-72 overflow-y-auto space-y-1">
+          <div className="max-h-72 overflow-y-auto space-y-2 pr-0.5 [scrollbar-width:thin]">
             {/* Assigned Stories Section */}
             <div>
-              <div className="flex items-center justify-between px-2.5 py-1 border-b border-white/8">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="flex items-center justify-between px-2 pb-1.5 mb-1 border-b border-[#26211D]">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
                   Assigned Stories
                 </span>
-                <span className="text-[10px] font-medium text-zinc-500">
+                <span className="rounded-full bg-white/5 border border-[#2C2621] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-zinc-300 tabular-nums">
                   {dockStories.length}
                 </span>
               </div>
-              <div className="py-1 space-y-0.5">
+              <div className="space-y-0.5">
                 {visibleStories.length === 0 ? (
-                  <p className="px-2.5 py-1.5 text-[11px] text-zinc-500">
+                  <p className="px-2 py-2 text-[11px] text-zinc-500">
                     No assigned stories
                   </p>
                 ) : (
@@ -570,14 +570,16 @@ export function FreelancerSidebar({
                       key={story.id}
                       href={`/tasks?tab=stories&projectId=${encodeURIComponent(story.projectId)}`}
                       role="menuitem"
-                      className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#F97316]/15 transition-colors"
+                      className="group flex items-center gap-2.5 rounded-xl border border-transparent px-2 py-1.5 text-left hover:border-[#2C2621] hover:bg-[#1E1A16] transition-all duration-150"
                     >
-                      <span
-                        className={`h-2 w-2 rounded-full shrink-0 ${statusDotClass(story.status)}`}
-                        aria-hidden="true"
-                      />
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/5 border border-[#2A2520]">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${statusDotClass(story.status)}`}
+                          aria-hidden="true"
+                        />
+                      </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium text-stone-200 group-hover:text-[#FDBA74] transition-colors leading-tight">
+                        <p className="truncate text-[12px] font-medium text-stone-200 group-hover:text-white transition-colors leading-tight">
                           {story.title}
                         </p>
                         {story.projectName && (
@@ -587,8 +589,8 @@ export function FreelancerSidebar({
                         )}
                       </div>
                       <ChevronRight
-                        size={12}
-                        className="shrink-0 opacity-0 group-hover:opacity-100 text-[#FB923C] transition-opacity"
+                        size={13}
+                        className="shrink-0 opacity-0 -translate-x-0.5 group-hover:opacity-100 group-hover:translate-x-0 text-[#FB923C] transition-all duration-150"
                       />
                     </Link>
                   ))
@@ -597,18 +599,18 @@ export function FreelancerSidebar({
             </div>
 
             {/* Assigned Tasks Section */}
-            <div className="border-t border-white/8 pt-1">
-              <div className="flex items-center justify-between px-2.5 py-1 border-b border-white/8">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            <div className="pt-1">
+              <div className="flex items-center justify-between px-2 pb-1.5 mb-1 border-b border-[#26211D]">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
                   Assigned Tasks
                 </span>
-                <span className="text-[10px] font-medium text-zinc-500">
+                <span className="rounded-full bg-[#F97316]/10 border border-[#F97316]/25 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[#FDBA74] tabular-nums">
                   {dockTasks.length}
                 </span>
               </div>
-              <div className="py-1 space-y-0.5">
+              <div className="space-y-0.5">
                 {visibleTasks.length === 0 ? (
-                  <p className="px-2.5 py-1.5 text-[11px] text-zinc-500">
+                  <p className="px-2 py-2 text-[11px] text-zinc-500">
                     No assigned tasks
                   </p>
                 ) : (
@@ -617,14 +619,16 @@ export function FreelancerSidebar({
                       key={task.id}
                       href={`/tasks?taskId=${encodeURIComponent(task.id)}`}
                       role="menuitem"
-                      className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#F97316]/15 transition-colors"
+                      className="group flex items-center gap-2.5 rounded-xl border border-transparent px-2 py-1.5 text-left hover:border-[#2C2621] hover:bg-[#1E1A16] transition-all duration-150"
                     >
-                      <span
-                        className={`h-2 w-2 rounded-full shrink-0 ${statusDotClass(task.status)}`}
-                        aria-hidden="true"
-                      />
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-white/5 border border-[#2A2520]">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${statusDotClass(task.status)}`}
+                          aria-hidden="true"
+                        />
+                      </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium text-stone-200 group-hover:text-[#FDBA74] transition-colors leading-tight">
+                        <p className="truncate text-[12px] font-medium text-stone-200 group-hover:text-white transition-colors leading-tight">
                           {task.title}
                         </p>
                         {task.projectName && (
@@ -634,8 +638,8 @@ export function FreelancerSidebar({
                         )}
                       </div>
                       <ChevronRight
-                        size={12}
-                        className="shrink-0 opacity-0 group-hover:opacity-100 text-[#FB923C] transition-opacity"
+                        size={13}
+                        className="shrink-0 opacity-0 -translate-x-0.5 group-hover:opacity-100 group-hover:translate-x-0 text-[#FB923C] transition-all duration-150"
                       />
                     </Link>
                   ))
@@ -645,22 +649,21 @@ export function FreelancerSidebar({
           </div>
         )}
 
-        <div className="border-t border-white/8 pt-1 mt-0.5 flex items-center gap-1">
+        <div className="border-t border-[#26211D] pt-2 mt-2 flex items-center gap-1.5">
           <Link
             href="/tasks?tab=stories"
             role="menuitem"
-            className="flex-1 text-center rounded-lg px-2 py-1.5 text-[11px] font-semibold text-zinc-300 hover:bg-white/8 hover:text-white transition-colors"
+            className="flex-1 text-center rounded-xl border border-[#2A2520] bg-white/5 px-2 py-1.5 text-[11px] font-semibold text-zinc-300 hover:bg-white/10 hover:text-white transition-colors"
           >
             All stories
           </Link>
-          <span className="h-3 w-px bg-white/10" aria-hidden="true" />
           <Link
             href="/tasks"
             role="menuitem"
-            className="flex-1 flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[#FDBA74] hover:bg-[#F97316]/15 transition-colors"
+            className="group flex-1 flex items-center justify-center gap-1 rounded-xl border border-[#F97316]/25 bg-[#F97316]/10 px-2 py-1.5 text-[11px] font-semibold text-[#FDBA74] hover:bg-[#F97316]/20 hover:border-[#F97316]/40 transition-colors"
           >
             <span>All tasks</span>
-            <ArrowRight size={11} />
+            <ArrowRight size={11} className="group-hover:translate-x-0.5 transition-transform" />
           </Link>
         </div>
       </div>
@@ -674,33 +677,33 @@ export function FreelancerSidebar({
 
     return (
       <div className="flex flex-col">
-        <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-white/8">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+        <div className="flex items-center justify-between px-2 pb-2 mb-1.5 border-b border-[#26211D]">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
             {isTasks ? "Tasks by Project" : "Projects"}
           </span>
           {!dockProjectsLoading && dockProjects.length > 0 && (
-            <span className="text-[10px] font-medium text-zinc-500">
+            <span className="rounded-full bg-[#F97316]/10 border border-[#F97316]/25 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[#FDBA74] tabular-nums">
               {dockProjects.length}
             </span>
           )}
         </div>
 
-        <div className="py-1 max-h-60 overflow-y-auto space-y-0.5">
+        <div className="max-h-64 overflow-y-auto space-y-1 pr-0.5 [scrollbar-width:thin]">
           {dockProjectsLoading ? (
-            <div className="space-y-1.5 px-2 py-2">
+            <div className="space-y-1.5 px-1 py-1.5">
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="h-6 rounded-lg bg-white/5 animate-pulse"
+                  className="h-9 rounded-xl bg-white/5 animate-pulse"
                 />
               ))}
             </div>
           ) : dockProjectsError ? (
-            <p className="px-2.5 py-3 text-[11px] text-zinc-400 text-center">
+            <p className="px-2.5 py-4 text-[11px] text-zinc-400 text-center">
               Couldn&apos;t load projects
             </p>
           ) : visibleProjects.length === 0 ? (
-            <p className="px-2.5 py-3 text-[11px] text-zinc-400 text-center">
+            <p className="px-2.5 py-4 text-[11px] text-zinc-400 text-center">
               No projects yet
             </p>
           ) : (
@@ -713,30 +716,32 @@ export function FreelancerSidebar({
                     : `/project/${encodeURIComponent(proj.id)}`
                 }
                 role="menuitem"
-                className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-stone-300 hover:bg-[#F97316]/15 hover:text-[#FDBA74] transition-colors"
+                className="group flex items-center gap-2.5 rounded-xl border border-transparent px-2 py-1.5 text-[13px] font-medium text-stone-200 hover:border-[#2C2621] hover:bg-[#1E1A16] hover:text-white transition-all duration-150"
               >
-                <Icon
-                  size={13}
-                  className="shrink-0 text-zinc-500 group-hover:text-[#FB923C] transition-colors"
-                />
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#2A2520] bg-[#1A1613] text-zinc-400 group-hover:border-[#F97316]/40 group-hover:bg-[#F97316]/15 group-hover:text-[#FB923C] transition-all duration-150">
+                  <Icon size={13} />
+                </span>
                 <span className="truncate flex-1">{proj.name}</span>
                 <ChevronRight
-                  size={12}
-                  className="shrink-0 opacity-0 group-hover:opacity-100 text-[#FB923C] transition-opacity"
+                  size={13}
+                  className="shrink-0 opacity-0 -translate-x-0.5 group-hover:opacity-100 group-hover:translate-x-0 text-[#FB923C] transition-all duration-150"
                 />
               </Link>
             ))
           )}
         </div>
 
-        <div className="border-t border-white/8 pt-1 mt-0.5">
+        <div className="border-t border-[#26211D] pt-2 mt-2">
           <Link
             href={isTasks ? "/tasks" : "/projects"}
             role="menuitem"
-            className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#FDBA74] hover:bg-[#F97316]/15 transition-colors"
+            className="group flex items-center justify-between rounded-xl border border-[#F97316]/25 bg-[#F97316]/10 px-2.5 py-2 text-[11.5px] font-semibold text-[#FDBA74] hover:bg-[#F97316]/20 hover:border-[#F97316]/40 transition-all duration-150"
           >
             <span>{isTasks ? "View all tasks" : "View all projects"}</span>
-            <ArrowRight size={12} />
+            <ArrowRight
+              size={12}
+              className="group-hover:translate-x-0.5 transition-transform duration-150"
+            />
           </Link>
         </div>
       </div>

@@ -26,6 +26,7 @@ import {
   getTaskStatusLabel,
   getTaskCategoryBadge,
 } from "@/lib/types/task";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 interface AssignableMember {
   id: string;
@@ -210,30 +211,46 @@ export function TaskCard({
         </div>
 
         {/* Quick status cycle button */}
-        {onStatusChange && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              const nextStatus: Record<TaskStatus, TaskStatus> = {
-                todo: "in_progress",
-                in_progress: "done",
-                blocked: "in_progress",
-                in_review: "done",
-                done: "todo",
-              };
-              onStatusChange(nextStatus[task.status]);
-            }}
-            title={`Current: ${getTaskStatusLabel(task.status)}. Click to advance.`}
-            className={`rounded-full p-1 transition-colors ${
+        {onStatusChange &&
+          (() => {
+            const nextStatusMap: Record<TaskStatus, TaskStatus> = {
+              todo: "in_progress",
+              in_progress: "done",
+              blocked: "in_progress",
+              in_review: "done",
+              done: "todo",
+            };
+            const targetStatus = nextStatusMap[task.status];
+            const tooltipLabel =
               task.status === "done"
-                ? "text-emerald-600 bg-emerald-50 hover:bg-emerald-100"
-                : "text-zinc-400 hover:text-[#F97316] hover:bg-[rgba(249,115,22,0.08)]"
-            }`}
-          >
-            <CheckCircle2 size={16} className={task.status === "done" ? "fill-emerald-100" : ""} />
-          </button>
-        )}
+                ? "Reopen as To Do"
+                : targetStatus === "done"
+                ? "Mark as Done"
+                : `Move to ${getTaskStatusLabel(targetStatus)}`;
+
+            return (
+              <Tooltip content={tooltipLabel} side="bottom" align="right">
+                <button
+                  type="button"
+                  aria-label={tooltipLabel}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onStatusChange(targetStatus);
+                  }}
+                  className={`rounded-full p-1 transition-colors cursor-pointer ${
+                    task.status === "done"
+                      ? "text-emerald-600 bg-emerald-50 hover:bg-emerald-100"
+                      : "text-zinc-400 hover:text-[#F97316] hover:bg-[rgba(249,115,22,0.08)]"
+                  }`}
+                >
+                  <CheckCircle2
+                    size={16}
+                    className={task.status === "done" ? "fill-emerald-100" : ""}
+                  />
+                </button>
+              </Tooltip>
+            );
+          })()}
       </div>
 
       {/* Task Title */}

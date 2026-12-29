@@ -347,7 +347,7 @@ export function OverviewWorkspace({
   }
 
   return (
-    <div>
+    <div className="overview-page">
       <DashboardHeader
         eyebrow="WORKSPACE"
         title="Overview"

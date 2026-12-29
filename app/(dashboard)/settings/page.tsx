@@ -212,7 +212,7 @@ export default function SettingsPage() {
       : "Your Name <your-email@reqly.in>");
 
   return (
-    <div>
+    <div className="settings-page">
       <DashboardHeader
         eyebrow="MANAGE"
         title="Settings"

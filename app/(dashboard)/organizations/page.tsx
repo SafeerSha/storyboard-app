@@ -552,7 +552,7 @@ export default function OrganizationsPage() {
   }
 
   return (
-    <div>
+    <div className="organizations-page">
       <DashboardHeader
         eyebrow="WORKSPACES"
         title="Organizations"
