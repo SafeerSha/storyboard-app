@@ -217,6 +217,8 @@ export class WorkspaceController {
           status: true,
           clientReviewStatus: true,
           teamReviewStatus: true,
+          rawRequirement: true,
+          description: true,
         },
         orderBy: { createdAt: 'asc' },
       }),
@@ -232,6 +234,7 @@ export class WorkspaceController {
           assigneeId: true,
           assigneeName: true,
           assignees: true,
+          updatedAt: true,
         },
         orderBy: { createdAt: 'asc' },
         take: 250,
@@ -259,6 +262,37 @@ export class WorkspaceController {
       }
     }
 
+    const taskIdSet = new Set(tasks.map((t) => t.id));
+    const taskIdByCode = new Map<string, string>();
+    for (const t of tasks) {
+      if (t.trackingCode) taskIdByCode.set(t.trackingCode, t.id);
+    }
+    const uuidRe =
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+    const resolveSourceTaskId = (s: {
+      storyType: string;
+      rawRequirement: string | null;
+      description: string | null;
+    }): string | null => {
+      if ((s.storyType || '').toLowerCase() !== 'bug') return null;
+      const meta = `${s.rawRequirement ?? ''}\n${s.description ?? ''}`;
+      const taskParamMatch = meta.match(/taskId=([0-9a-f-]{36})/i);
+      const raisedMatch = meta.match(/Raised from task:[^(]*\(([0-9a-f-]{36})\)/i);
+      const taskCodeMatch = meta.match(/TaskCode:\s*#(\d{6})/i);
+      const codeTarget = taskCodeMatch?.[1]
+        ? taskIdByCode.get(taskCodeMatch[1])
+        : undefined;
+      const candidate =
+        taskParamMatch?.[1] ||
+        raisedMatch?.[1] ||
+        codeTarget ||
+        (meta.toLowerCase().includes('raised from task')
+          ? meta.match(uuidRe)?.[0]
+          : undefined);
+      return candidate && taskIdSet.has(candidate) ? candidate : null;
+    };
+
     return {
       project: {
         id: project.id,
@@ -276,6 +310,7 @@ export class WorkspaceController {
         status: s.status,
         clientReviewStatus: s.clientReviewStatus,
         teamReviewStatus: s.teamReviewStatus,
+        sourceTaskId: resolveSourceTaskId(s),
       })),
       tasks: tasks.map((t) => {
         const rawAssignees = Array.isArray(t.assignees) ? t.assignees : [];
@@ -310,6 +345,7 @@ export class WorkspaceController {
           totalLoggedSeconds: loggedByTask.get(t.id) ?? 0,
           hasActiveTimer: Boolean(activeStartedAt),
           activeTimerStartedAt: activeStartedAt,
+          updatedAt: t.updatedAt ? t.updatedAt.toISOString() : null,
         };
       }),
     };

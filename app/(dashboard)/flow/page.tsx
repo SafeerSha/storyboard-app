@@ -76,7 +76,7 @@ export default function FlowMapPage() {
   }
 
   return (
-    <div className="w-full min-h-screen">
+    <div className="w-full h-screen overflow-hidden">
       <ProjectFlowMap projects={projects} />
     </div>
   );

@@ -2035,6 +2035,41 @@ html.light .reqly-copilot-drawer .reqly-meta-toggle:hover {
   z-index: -1;
 }
 
+@keyframes reqly-flow-hub-beat-ring {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.78;
+    border-width: 2.5px;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0.18;
+    border-width: 1.5px;
+  }
+  100% {
+    transform: scale(1.56);
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+
+.reqly-flow-hub-beat::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2px solid #F97316;
+  pointer-events: none;
+  animation: reqly-flow-hub-beat-ring 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reqly-flow-hub-beat::after {
+    animation: none !important;
+    opacity: 0;
+  }
+}
+
 /* Light mode polish for Live Flow Map */
 html.light .reqly-flow-canvas-bg {
   background-color: #FAF8F5 !important;
@@ -2042,28 +2077,158 @@ html.light .reqly-flow-canvas-bg {
 }
 
 html.light .reqly-flow-shell {
-  background-color: #FFFFFF !important;
+  background-color: #FAF8F5 !important;
+  border-color: #E2DCD2 !important;
+  color: #0F172A !important;
+}
+
+/* Toolbar & filter strip in light mode */
+html.light .reqly-flow-shell .bg-\[\#0F0C0A\]\/90,
+html.light .reqly-flow-shell .bg-\[\#0F0C0A\]\/75 {
+  background-color: rgba(255, 255, 255, 0.94) !important;
   border-color: #E5DFD6 !important;
 }
 
+html.light .reqly-flow-shell select,
+html.light .reqly-flow-shell .bg-\[\#0B0907\],
+html.light .reqly-flow-shell .bg-\[\#0E0C0A\] {
+  background-color: #FFFFFF !important;
+  border-color: #D8D1C6 !important;
+  color: #0F172A !important;
+}
+
+html.light .reqly-flow-shell .border-\[\#26211D\],
+html.light .reqly-flow-shell .border-\[\#2A231E\],
+html.light .reqly-flow-shell .border-\[\#2C2520\],
+html.light .reqly-flow-shell .border-\[\#2E2722\],
+html.light .reqly-flow-shell .border-\[\#322A24\] {
+  border-color: #DCD5CA !important;
+}
+
+/* Crisp high-contrast cards & typography on Flow Map in light mode */
 html.light .reqly-flow-node {
   background-color: #FFFFFF !important;
-  border-color: #E2DCD2 !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+  border-color: #D6CFC4 !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.07) !important;
+  color: #0F172A !important;
 }
 
 html.light .reqly-flow-node-project {
-  border-color: rgba(249, 115, 22, 0.65) !important;
-  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.14) !important;
+  background-color: #FFFFFF !important;
+  border-color: rgba(249, 115, 22, 0.7) !important;
+  box-shadow: 0 10px 30px rgba(249, 115, 22, 0.18) !important;
 }
 
 html.light .reqly-flow-node-bug {
   background-color: #FEF2F2 !important;
+  border-color: rgba(220, 38, 38, 0.55) !important;
+  box-shadow: 0 3px 12px rgba(220, 38, 38, 0.10) !important;
+}
+
+html.light .reqly-flow-node-bug .text-rose-400 {
+  color: #B91C1C !important;
+}
+
+html.light .reqly-flow-shell .text-stone-100,
+html.light .reqly-flow-shell .text-stone-200,
+html.light .reqly-flow-shell .text-white {
+  color: #0F172A !important;
+}
+
+html.light .reqly-flow-shell .text-stone-300,
+html.light .reqly-flow-shell .text-stone-400 {
+  color: #475569 !important;
+}
+
+html.light .reqly-flow-shell .text-stone-500,
+html.light .reqly-flow-shell .text-zinc-400 {
+  color: #64748B !important;
+}
+
+html.light .reqly-flow-shell .text-orange-400 {
+  color: #C2410C !important;
+}
+
+html.light .reqly-flow-shell .text-rose-400 {
+  color: #B91C1C !important;
+}
+
+html.light .reqly-flow-shell .bg-white\/\[0\.06\] {
+  background-color: #EDE8E0 !important;
+}
+
+html.light .reqly-flow-shell .bg-emerald-500\/15 {
+  background-color: #ECFDF5 !important;
+  color: #047857 !important;
+  border-color: rgba(16, 185, 129, 0.4) !important;
+}
+
+html.light .reqly-flow-shell .bg-purple-500\/15 {
+  background-color: #F5F3FF !important;
+  color: #6D28D9 !important;
+  border-color: rgba(139, 92, 246, 0.4) !important;
+}
+
+html.light .reqly-flow-shell .bg-rose-500\/15 {
+  background-color: #FEE2E2 !important;
+  color: #B91C1C !important;
   border-color: rgba(220, 38, 38, 0.45) !important;
+}
+
+html.light .reqly-flow-shell .bg-\[\#F97316\]\/15 {
+  background-color: #FFF7ED !important;
+  color: #C2410C !important;
+  border-color: rgba(249, 115, 22, 0.45) !important;
+}
+
+html.light .reqly-flow-shell .bg-zinc-500\/10 {
+  background-color: #F1F5F9 !important;
+  color: #475569 !important;
+  border-color: #CBD5E1 !important;
+}
+
+html.light .reqly-flow-shell .reqly-flow-node button.text-stone-300 {
+  background-color: #F5F2ED !important;
+  border-color: #D6CFC4 !important;
+  color: #334155 !important;
+}
+
+html.light .reqly-flow-shell .reqly-flow-node .rounded-full.text-white {
+  color: #FFFFFF !important;
 }
 
 html.light .reqly-flow-inspector {
   background-color: #FFFFFF !important;
   border-left-color: #E5DFD6 !important;
   box-shadow: -12px 0 36px rgba(15, 23, 42, 0.14) !important;
+}
+
+html.light .reqly-flow-inspector a.bg-\[\#F97316\] {
+  color: #FFFFFF !important;
+}
+
+html.light .reqly-flow-shell .reqly-flow-popover,
+html.light .reqly-flow-shell .reqly-flow-toast {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border-color: #D6CFC4 !important;
+  color: #0F172A !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+}
+
+html.light .reqly-flow-shell input {
+  background-color: #FFFFFF !important;
+  border-color: #D6CFC4 !important;
+  color: #0F172A !important;
+}
+
+html.light .reqly-flow-shell input::placeholder {
+  color: #64748B !important;
+}
+
+html.light .reqly-flow-shell .reqly-flow-node-pinned {
+  box-shadow: 0 0 0 2px #F97316, 0 8px 24px rgba(249, 115, 22, 0.22) !important;
+}
+
+.reqly-flow-node-pinned {
+  box-shadow: 0 0 0 2px #F97316, 0 0 24px rgba(249, 115, 22, 0.28);
 }

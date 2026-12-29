@@ -5,20 +5,33 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bug,
+  Check,
   CheckCircle2,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Clock,
+  Copy,
+  Download,
   FolderKanban,
   GitBranch,
   Layers,
   Loader2,
   Minus,
   Pause,
+  Pin,
   Play,
   Plus,
+  Search,
+  Square,
   X,
 } from "lucide-react";
 import type { OverviewProject } from "./OverviewWorkspace";
 import { getRealtimeSocket } from "@/lib/realtime";
+import {
+  buildFlowMapSvg,
+  downloadFlowPng,
+  downloadFlowSvg,
+} from "./flowMapExport";
 
 interface FlowEpic {
   id: string;
@@ -37,6 +50,7 @@ interface FlowStory {
   status: string;
   clientReviewStatus: string;
   teamReviewStatus: string;
+  sourceTaskId?: string | null;
 }
 
 interface FlowAssignee {
@@ -55,6 +69,7 @@ interface FlowTask {
   totalLoggedSeconds: number;
   hasActiveTimer: boolean;
   activeTimerStartedAt: string | null;
+  updatedAt?: string | null;
 }
 
 interface FlowPayload {
@@ -100,6 +115,14 @@ interface FlowNode {
   activeCount?: number;
   blockedCount?: number;
   assignees?: FlowAssignee[];
+  entityId?: string;
+  sourceTaskId?: string | null;
+  raisedBugIds?: string[];
+  leftCount?: number;
+  rightCount?: number;
+  laneIndex?: number;
+  isStale?: boolean;
+  isLongTimer?: boolean;
 }
 
 interface FlowEdge {
@@ -123,6 +146,127 @@ const NODE_H: Record<FlowNodeType, number> = {
 const V_GAP = 16;
 
 const PERSON_COLORS = ["#F97316", "#0EA5E9", "#10B981", "#8B5CF6", "#EC4899", "#F59E0B"];
+const STALE_TASK_MS = 3 * 24 * 60 * 60 * 1000;
+const LONG_TIMER_SECONDS = 6 * 60 * 60;
+
+interface LiveActivityEvent {
+  id: string;
+  message: string;
+  nodeId: string;
+  tone: "info" | "active" | "bug" | "done";
+}
+
+function computeEdgePath(
+  edge: FlowEdge,
+  a: FlowNode,
+  b: FlowNode,
+  bounds: { projectX: number; leftPersonX: number; rightPersonX: number },
+): string {
+  const isBugLink = edge.kind === "bug_link";
+  const isCenterAssign =
+    edge.kind === "assign" &&
+    b.x > bounds.leftPersonX &&
+    b.x < bounds.rightPersonX;
+
+  if (isBugLink) {
+    const goingRight = b.x >= a.x;
+    const x1 = goingRight ? a.x + a.w : a.x;
+    const y1 = a.y + a.h / 2;
+    const x2 = goingRight ? b.x : b.x + b.w;
+    const y2 = b.y + b.h / 2;
+    const dx = Math.max(48, Math.abs(x2 - x1) * 0.45);
+    return goingRight
+      ? `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+      : `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`;
+  }
+  if (isCenterAssign) {
+    const taskOnLeft = a.x < bounds.projectX;
+    const x1 = taskOnLeft ? a.x : a.x + a.w;
+    const y1 = a.y + a.h / 2;
+    const x2 = taskOnLeft ? b.x : b.x + b.w;
+    const y2 = b.y + b.h / 2;
+    const outDir = taskOnLeft ? -1 : 1;
+    const laneOffset = (b.laneIndex ?? 0) * 24;
+    const dropY = Math.max(y1, y2) + 26 + laneOffset;
+    return `M ${x1} ${y1} C ${x1 + outDir * 95} ${y1}, ${x1 + outDir * 60} ${dropY}, ${(x1 + x2) / 2} ${dropY} S ${x2 + outDir * 55} ${y2}, ${x2} ${y2}`;
+  }
+  const goingRight = b.x >= a.x;
+  const x1 = goingRight ? a.x + a.w : a.x;
+  const y1 = a.y + a.h / 2;
+  const x2 = goingRight ? b.x : b.x + b.w;
+  const y2 = b.y + b.h / 2;
+  const dx = Math.max(38, Math.abs(x2 - x1) * 0.5);
+  return goingRight
+    ? `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+    : `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`;
+}
+
+function diffFlowActivity(prev: FlowPayload, next: FlowPayload): LiveActivityEvent | null {
+  const prevTasks = new Map(prev.tasks.map((t) => [t.id, t]));
+  const prevStories = new Map(prev.stories.map((s) => [s.id, s]));
+
+  for (const t of next.tasks) {
+    const old = prevTasks.get(t.id);
+    const code = t.trackingCode ? `#${t.trackingCode}` : t.title.slice(0, 22);
+    if (!old) {
+      return {
+        id: `nt-${t.id}-${Date.now()}`,
+        message: `New task ${code}: ${t.title}`,
+        nodeId: `t:${t.id}`,
+        tone: "info",
+      };
+    }
+    if (!old.hasActiveTimer && t.hasActiveTimer) {
+      return {
+        id: `ts-${t.id}-${Date.now()}`,
+        message: `Timer started on ${code}`,
+        nodeId: `t:${t.id}`,
+        tone: "active",
+      };
+    }
+    if (old.hasActiveTimer && !t.hasActiveTimer) {
+      return {
+        id: `te-${t.id}-${Date.now()}`,
+        message: `Timer stopped on ${code}`,
+        nodeId: `t:${t.id}`,
+        tone: "info",
+      };
+    }
+    if (normalizeFlowStatus(old.status) !== normalizeFlowStatus(t.status)) {
+      const nextLabel = getStatusMeta(t.status).label;
+      return {
+        id: `st-${t.id}-${Date.now()}`,
+        message: `${code} → ${nextLabel}`,
+        nodeId: `t:${t.id}`,
+        tone: normalizeFlowStatus(t.status) === "done" ? "done" : "active",
+      };
+    }
+  }
+
+  for (const s of next.stories) {
+    const old = prevStories.get(s.id);
+    const code = s.trackingCode ? `#${s.trackingCode}` : s.title.slice(0, 22);
+    if (!old) {
+      const isBug = s.storyType === "bug";
+      return {
+        id: `ns-${s.id}-${Date.now()}`,
+        message: `${isBug ? "New bug" : "New story"} ${code}: ${s.title}`,
+        nodeId: `s:${s.id}`,
+        tone: isBug ? "bug" : "info",
+      };
+    }
+    if (normalizeFlowStatus(old.status) !== normalizeFlowStatus(s.status)) {
+      return {
+        id: `ss-${s.id}-${Date.now()}`,
+        message: `${code} → ${getStatusMeta(s.status, s.storyType === "bug" ? "bug" : undefined).label}`,
+        nodeId: `s:${s.id}`,
+        tone: normalizeFlowStatus(s.status) === "done" ? "done" : "active",
+      };
+    }
+  }
+
+  return null;
+}
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -225,9 +369,22 @@ export function ProjectFlowMap({
   const [zoom, setZoom] = useState(1);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<FlowNode | null>(null);
   const [flashIds, setFlashIds] = useState<Set<string>>(() => new Set());
   const [isPanning, setIsPanning] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [activityEvent, setActivityEvent] = useState<LiveActivityEvent | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const prevFlowRef = useRef<FlowPayload | null>(null);
+  const activityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
   const panStateRef = useRef<{
     startX: number;
     startY: number;
@@ -235,6 +392,8 @@ export function ProjectFlowMap({
     scrollTop: number;
   } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [beatSeq, setBeatSeq] = useState(0);
+  const [isBeating, setIsBeating] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
 
   const triggerNodeFlash = React.useCallback((nodeId: string) => {
@@ -251,6 +410,18 @@ export function ProjectFlowMap({
       });
     }, 1800);
   }, []);
+
+  const showActivityToast = React.useCallback(
+    (evt: LiveActivityEvent) => {
+      setActivityEvent(evt);
+      triggerNodeFlash(evt.nodeId);
+      if (activityTimerRef.current) clearTimeout(activityTimerRef.current);
+      activityTimerRef.current = setTimeout(() => {
+        setActivityEvent((cur) => (cur?.id === evt.id ? null : cur));
+      }, 6000);
+    },
+    [triggerNodeFlash],
+  );
 
   useEffect(() => {
     if (fixedProjectId) {
@@ -287,6 +458,12 @@ export function ProjectFlowMap({
         );
         if (!res.ok) throw new Error(`Failed to load flow (${res.status})`);
         const data = (await res.json()) as FlowPayload;
+        const prev = prevFlowRef.current;
+        if (options?.silent && prev && prev.project.id === data.project.id) {
+          const evt = diffFlowActivity(prev, data);
+          if (evt) showActivityToast(evt);
+        }
+        prevFlowRef.current = data;
         setFlowData(data);
         setNowMs(Date.now());
         setError(null);
@@ -302,20 +479,26 @@ export function ProjectFlowMap({
         }
       }
     },
-    [],
+    [showActivityToast],
   );
 
   useEffect(() => {
     if (!selectedProjectId) return;
     const controller = new AbortController();
+    prevFlowRef.current = null;
     setSelectedNode(null);
     setHoveredId(null);
+    setPinnedId(null);
+    setSearchQuery("");
+    setSearchOpen(false);
+    setActivityEvent(null);
+    setActionError(null);
     setCollapsed(new Set());
     void fetchFlowData(selectedProjectId, { signal: controller.signal });
     return () => controller.abort();
   }, [selectedProjectId, fetchFlowData]);
 
-  // Real-time Socket.IO subscription: silently refresh when stories, tasks, or timers change
+  // Real-time Socket.IO subscription with automatic fallback poll when WS is unreachable
   useEffect(() => {
     if (!selectedProjectId) return;
     const socket = getRealtimeSocket();
@@ -348,7 +531,16 @@ export function ProjectFlowMap({
     socket.on("task:updated", scheduleRefresh);
     socket.on("epic:updated", scheduleRefresh);
 
+    // Fallback poll only while the tab is visible and WebSocket isn't connected
+    // (e.g. if /socket.io isn't proxied in production yet).
+    const pollId = setInterval(() => {
+      if (document.visibilityState === "visible" && !socket.connected) {
+        void fetchFlowData(selectedProjectId, { silent: true });
+      }
+    }, 4000);
+
     return () => {
+      clearInterval(pollId);
       if (timer) clearTimeout(timer);
       socket.off("connect", joinRoom);
       socket.off("story:created", scheduleRefresh);
@@ -374,10 +566,62 @@ export function ProjectFlowMap({
     return () => vp.removeEventListener("wheel", onWheel);
   }, []);
 
+  // Keyboard shortcuts: "/" focuses search, "Escape" clears pin/inspector/menus
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable;
+      if (e.key === "/" && !inInput && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        setSearchOpen(true);
+      } else if (e.key === "Escape") {
+        if (searchOpen) {
+          setSearchOpen(false);
+          searchInputRef.current?.blur();
+        }
+        setExportOpen(false);
+        setPinnedId(null);
+        setSelectedNode(null);
+        setActionError(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [searchOpen]);
+
+  // Close export menu when clicking outside
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [exportOpen]);
+
+  // Cleanup activity toast timer on unmount
+  useEffect(() => {
+    return () => {
+      if (activityTimerRef.current) clearTimeout(activityTimerRef.current);
+    };
+  }, []);
+
   const handlePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
-    if (target.closest(".reqly-flow-node") || target.closest("button") || target.closest("select")) {
+    if (
+      target.closest(".reqly-flow-node") ||
+      target.closest("button") ||
+      target.closest("select") ||
+      target.closest("input")
+    ) {
       return;
     }
     const vp = viewportRef.current;
@@ -415,6 +659,47 @@ export function ProjectFlowMap({
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, [hasAnyLiveTimer]);
+
+  // Periodic 1-minute heartbeat pulse from the center Project Hub outward to all epic/module nodes
+  const epicIdsRef = useRef<string[]>([]);
+  useEffect(() => {
+    epicIdsRef.current =
+      flowData?.epics.map((e) => `e:${e.id}`) ?? [];
+  }, [flowData]);
+
+  useEffect(() => {
+    if (!isAnimated || !selectedProjectId) {
+      setIsBeating(false);
+      return;
+    }
+    let endTimer: ReturnType<typeof setTimeout> | null = null;
+    let arriveTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const fireBeat = () => {
+      if (document.visibilityState !== "visible") return;
+      if (epicIdsRef.current.length === 0) return;
+      setBeatSeq((n) => n + 1);
+      setIsBeating(true);
+      if (arriveTimer) clearTimeout(arriveTimer);
+      arriveTimer = setTimeout(() => {
+        for (const eid of epicIdsRef.current) triggerNodeFlash(eid);
+      }, 1150);
+      if (endTimer) clearTimeout(endTimer);
+      endTimer = setTimeout(() => {
+        setIsBeating(false);
+      }, 1900);
+    };
+
+    const initialTimer = setTimeout(fireBeat, 1400);
+    const intervalId = setInterval(fireBeat, 60_000);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(intervalId);
+      if (arriveTimer) clearTimeout(arriveTimer);
+      if (endTimer) clearTimeout(endTimer);
+    };
+  }, [isAnimated, selectedProjectId, triggerNodeFlash]);
 
   const layout = useMemo(() => {
     if (!flowData) return null;
@@ -537,23 +822,62 @@ export function ProjectFlowMap({
       return colorByPersonId.get(personId)!;
     };
 
+    // Determine each person's single canonical wing by where most of their tasks live.
+    const leftGroupIds = new Set(leftGroups.map((g) => g.id));
+    const personSideScore = new Map<string, { left: number; right: number }>();
+    const storyToGroupId = new Map<string, string>();
+    for (const g of groups) {
+      for (const s of g.stories) storyToGroupId.set(s.id, g.id);
+    }
+    for (const tk of tasks) {
+      const gid = (tk.storyId && storyToGroupId.get(tk.storyId)) || "__uncategorized__";
+      const side: "left" | "right" = leftGroupIds.has(gid) ? "left" : "right";
+      for (const a of tk.assignees) {
+        const score = personSideScore.get(a.id) ?? { left: 0, right: 0 };
+        score[side]++;
+        personSideScore.set(a.id, score);
+      }
+    }
+    const personHomeSide = new Map<string, "left" | "right" | "center">();
+    for (const [aid, score] of personSideScore.entries()) {
+      if (score.left > 0 && score.right > 0) {
+        personHomeSide.set(aid, "center");
+      } else {
+        personHomeSide.set(aid, score.left > score.right ? "left" : "right");
+      }
+    }
+
+    // Build reverse map: source task UUID -> bug story IDs raised against it
+    const bugIdsByTaskId = new Map<string, string[]>();
+    for (const st of stories) {
+      if (st.storyType === "bug" && st.sourceTaskId) {
+        const list = bugIdsByTaskId.get(st.sourceTaskId) ?? [];
+        list.push(st.id);
+        bugIdsByTaskId.set(st.sourceTaskId, list);
+      }
+    }
+
+    // Aggregate ALL people globally so every user renders as exactly ONE node.
+    const globalPeopleStats = new Map<
+      string,
+      {
+        assignee: FlowAssignee;
+        side: "left" | "right" | "center";
+        yList: number[];
+        taskCount: number;
+        leftCount: number;
+        rightCount: number;
+        doneCount: number;
+        activeCount: number;
+        blockedCount: number;
+      }
+    >();
+
     const layoutWing = (wingGroups: GroupItem[], side: "left" | "right") => {
       const xs =
         side === "left"
           ? { epic: leftEpicX, story: leftStoryX, task: leftTaskX, person: leftPersonX }
           : { epic: rightEpicX, story: rightStoryX, task: rightTaskX, person: rightPersonX };
-
-      const peopleStats = new Map<
-        string,
-        {
-          assignee: FlowAssignee;
-          yList: number[];
-          taskCount: number;
-          doneCount: number;
-          activeCount: number;
-          blockedCount: number;
-        }
-      >();
 
       let cursorY = 12;
 
@@ -561,9 +885,25 @@ export function ProjectFlowMap({
         const y = cursorY;
         cursorY += NODE_H.task + V_GAP;
         const centerY = y + NODE_H.task / 2;
+        const raisedBugIds = bugIdsByTaskId.get(task.id) ?? [];
+        const updatedMs = task.updatedAt ? Date.parse(task.updatedAt) : NaN;
+        const isStale =
+          normalizeFlowStatus(task.status) === "in_progress" &&
+          !task.hasActiveTimer &&
+          Number.isFinite(updatedMs) &&
+          Date.now() - updatedMs > STALE_TASK_MS;
+        const activeStartMs = task.activeTimerStartedAt
+          ? Date.parse(task.activeTimerStartedAt)
+          : NaN;
+        const isLongTimer =
+          task.hasActiveTimer &&
+          Number.isFinite(activeStartMs) &&
+          Math.floor((Date.now() - activeStartMs) / 1000) >= LONG_TIMER_SECONDS;
+
         nodes.push({
           id: `t:${task.id}`,
           type: "task",
+          entityId: task.id,
           x: xs.task,
           y,
           w: WING_W.task,
@@ -578,27 +918,38 @@ export function ProjectFlowMap({
           loggedSeconds: task.totalLoggedSeconds,
           activeTimerStartedAt: task.activeTimerStartedAt,
           assignees: task.assignees,
+          raisedBugIds: raisedBugIds.length > 0 ? raisedBugIds : undefined,
+          isStale,
+          isLongTimer,
         });
         edges.push({ from: parentId, to: `t:${task.id}`, status: task.status, kind });
 
         for (const a of task.assignees) {
           uniquePeople.add(a.id);
-          const pid = `p:${side}:${a.id}`;
-          const existing = peopleStats.get(pid) ?? {
+          const pid = `p:${a.id}`;
+          const homeSide = personHomeSide.get(a.id) ?? side;
+          const existing = globalPeopleStats.get(pid) ?? {
             assignee: a,
+            side: homeSide,
             yList: [],
             taskCount: 0,
+            leftCount: 0,
+            rightCount: 0,
             doneCount: 0,
             activeCount: 0,
             blockedCount: 0,
           };
-          existing.yList.push(centerY);
+          if (side === homeSide) {
+            existing.yList.push(centerY);
+          }
+          if (side === "left") existing.leftCount++;
+          else existing.rightCount++;
           existing.taskCount++;
           const stNorm = normalizeFlowStatus(task.status);
           if (stNorm === "done") existing.doneCount++;
           if (stNorm === "in_progress") existing.activeCount++;
           if (stNorm === "blocked") existing.blockedCount++;
-          peopleStats.set(pid, existing);
+          globalPeopleStats.set(pid, existing);
           edges.push({ from: `t:${task.id}`, to: pid, status: task.status, kind: "assign" });
         }
 
@@ -659,6 +1010,8 @@ export function ProjectFlowMap({
             nodes.push({
               id: sid,
               type: "story",
+              entityId: story.id,
+              sourceTaskId: story.sourceTaskId ?? null,
               x: xs.story,
               y,
               w: WING_W.story,
@@ -691,6 +1044,8 @@ export function ProjectFlowMap({
           nodes.push({
             id: sid,
             type: "story",
+            entityId: story.id,
+            sourceTaskId: story.sourceTaskId ?? null,
             x: xs.story,
             y: avgY,
             w: WING_W.story,
@@ -779,23 +1134,36 @@ export function ProjectFlowMap({
         cursorY += 14;
       }
 
-      const sortedPeople = [...peopleStats.entries()]
+      return cursorY;
+    };
+
+    const rightHeight = layoutWing(rightGroups, "right");
+    const leftHeight = hasLeft ? layoutWing(leftGroups, "left") : 0;
+
+    // Place every unique user EXACTLY ONCE in their home wing (majority of their tasks).
+    const placePeopleForSide = (side: "left" | "right"): number => {
+      const personX = side === "left" ? leftPersonX : rightPersonX;
+      const entries = [...globalPeopleStats.entries()]
+        .filter(([, info]) => info.side === side)
         .map(([pid, info]) => ({
           pid,
           info,
-          avgY: info.yList.reduce((a, b) => a + b, 0) / info.yList.length,
+          avgY:
+            info.yList.length > 0
+              ? info.yList.reduce((a, b) => a + b, 0) / info.yList.length
+              : 60,
         }))
         .sort((a, b) => a.avgY - b.avgY);
 
       let pCursor = 16;
-      for (const { pid, info, avgY } of sortedPeople) {
+      for (const { pid, info, avgY } of entries) {
         const y = Math.max(pCursor, avgY - NODE_H.person / 2);
         const status =
           info.blockedCount > 0 ? "blocked" : info.activeCount > 0 ? "in_progress" : "done";
         nodes.push({
           id: pid,
           type: "person",
-          x: xs.person,
+          x: personX,
           y,
           w: WING_W.person,
           h: NODE_H.person,
@@ -813,33 +1181,65 @@ export function ProjectFlowMap({
         });
         pCursor = y + NODE_H.person + 20;
       }
-
-      return Math.max(cursorY, pCursor);
+      return pCursor;
     };
 
-    const rightHeight = layoutWing(rightGroups, "right");
-    const leftHeight = hasLeft ? layoutWing(leftGroups, "left") : 0;
+    const finalRightH = Math.max(rightHeight, placePeopleForSide("right"));
+    const finalLeftH = hasLeft ? Math.max(leftHeight, placePeopleForSide("left")) : 0;
 
     // Vertically center the shorter wing against the taller wing for crisp symmetry
-    const maxHeight = Math.max(rightHeight, leftHeight, 260);
+    const maxHeight = Math.max(finalRightH, finalLeftH, 260);
     const shiftWing = (side: "left" | "right", delta: number) => {
       if (delta <= 0) return;
-      const wingIds = new Set<string>();
       for (const n of nodes) {
         const isLeft = n.x < projectX;
         if ((side === "left" && isLeft) || (side === "right" && !isLeft)) {
           n.y += delta;
-          wingIds.add(n.id);
-        }
-      }
-      if (wingIds.size > 0) {
-        for (let i = 0; i < epicYs.length; i++) {
-          // Recomputed cleanly below from actual placed epic nodes
         }
       }
     };
-    shiftWing("right", (maxHeight - rightHeight) / 2);
-    if (hasLeft) shiftWing("left", (maxHeight - leftHeight) / 2);
+    shiftWing("right", (maxHeight - finalRightH) / 2);
+    if (hasLeft) shiftWing("left", (maxHeight - finalLeftH) / 2);
+
+    // Place shared ("center") people parallel to the Project Hub along the center axis
+    // so lines from both left & right wings are symmetrical and equal in length.
+    const sharedPeople = [...globalPeopleStats.entries()]
+      .filter(([, info]) => info.side === "center")
+      .sort((a, b) => a[1].assignee.name.localeCompare(b[1].assignee.name));
+
+    let centerBottomY = maxHeight;
+    if (sharedPeople.length > 0) {
+      const centerPersonX = projectX + (PROJECT_SIZE - WING_W.person) / 2;
+      let sharedY = maxHeight + 24;
+      sharedPeople.forEach(([pid, info], laneIndex) => {
+        const status =
+          info.blockedCount > 0 ? "blocked" : info.activeCount > 0 ? "in_progress" : "done";
+        nodes.push({
+          id: pid,
+          type: "person",
+          x: centerPersonX,
+          y: sharedY,
+          w: WING_W.person,
+          h: NODE_H.person + 8,
+          status,
+          label: info.assignee.name,
+          sub: `${info.taskCount} task${info.taskCount === 1 ? "" : "s"}${
+            info.activeCount > 0 ? ` · ${info.activeCount} active` : ""
+          }`,
+          initials: getInitials(info.assignee.name),
+          color: getPersonColor(info.assignee.id),
+          taskCount: info.taskCount,
+          doneCount: info.doneCount,
+          activeCount: info.activeCount,
+          blockedCount: info.blockedCount,
+          leftCount: info.leftCount,
+          rightCount: info.rightCount,
+          laneIndex,
+        });
+        sharedY += NODE_H.person + 34;
+      });
+      centerBottomY = sharedY + sharedPeople.length * 16;
+    }
 
     const placedEpicYs = nodes
       .filter((n) => n.type === "epic")
@@ -878,6 +1278,24 @@ export function ProjectFlowMap({
       progress,
     });
 
+    // Connect any bug story raised from a specific task directly to that task node
+    const placedNodeIds = new Set(nodes.map((n) => n.id));
+    for (const story of stories) {
+      if (
+        story.storyType === "bug" &&
+        story.sourceTaskId &&
+        placedNodeIds.has(`t:${story.sourceTaskId}`) &&
+        placedNodeIds.has(`s:${story.id}`)
+      ) {
+        edges.push({
+          from: `t:${story.sourceTaskId}`,
+          to: `s:${story.id}`,
+          status: normalizeFlowStatus(story.status) === "done" ? "done" : "blocked",
+          kind: "bug_link",
+        });
+      }
+    }
+
     const parentsMap = new Map<string, string[]>();
     const childrenMap = new Map<string, string[]>();
     for (const e of edges) {
@@ -912,8 +1330,12 @@ export function ProjectFlowMap({
       parentsMap,
       childrenMap,
       stageHeaders,
+      allEpicIds: groups.map((g) => `e:${g.id}`),
+      projectX,
+      leftPersonX,
+      rightPersonX,
       width: totalWidth,
-      height: Math.max(maxHeight, projY + PROJECT_SIZE + 16) + 20,
+      height: Math.max(centerBottomY, projY + PROJECT_SIZE + 16) + 20,
       stats: {
         epics: epics.length,
         stories: stories.length,
@@ -954,6 +1376,7 @@ export function ProjectFlowMap({
 
   const activeHighlightSet = useMemo(() => {
     if (!layout) return null;
+    if (pinnedId) return getConnectedSet(pinnedId);
     if (hoveredId) return getConnectedSet(hoveredId);
     if (filter === "all") return null;
     const set = new Set<string>();
@@ -963,7 +1386,165 @@ export function ProjectFlowMap({
       }
     }
     return set;
-  }, [layout, hoveredId, filter]);
+  }, [layout, hoveredId, pinnedId, filter]);
+
+  const activeSelectedNode = useMemo(() => {
+    if (!selectedNode) return null;
+    return layout?.nodeMap.get(selectedNode.id) ?? selectedNode;
+  }, [layout, selectedNode]);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !layout) return [];
+    return layout.nodes
+      .filter(
+        (n) =>
+          n.label.toLowerCase().includes(q) ||
+          (n.code?.toLowerCase().includes(q) ?? false) ||
+          n.sub.toLowerCase().includes(q) ||
+          (n.assignees?.some((a) => a.name.toLowerCase().includes(q)) ?? false),
+      )
+      .slice(0, 8);
+  }, [layout, searchQuery]);
+
+  const allEpicsCollapsed = useMemo(() => {
+    if (!layout || layout.allEpicIds.length === 0) return false;
+    return layout.allEpicIds.every((id) => collapsed.has(id));
+  }, [layout, collapsed]);
+
+  const handleToggleCollapseAll = () => {
+    if (!layout) return;
+    if (allEpicsCollapsed) {
+      setCollapsed(new Set());
+    } else {
+      setCollapsed(new Set(layout.allEpicIds));
+    }
+  };
+
+  const jumpToNode = React.useCallback(
+    (nodeId: string) => {
+      if (!layout || !viewportRef.current) return;
+      const node = layout.nodeMap.get(nodeId);
+      if (!node) return;
+      const vp = viewportRef.current;
+      const cx = (node.x + node.w / 2) * zoom;
+      const cy = (node.y + node.h / 2) * zoom;
+      vp.scrollTo({
+        left: Math.max(0, cx - vp.clientWidth / 2),
+        top: Math.max(0, cy - vp.clientHeight / 2),
+        behavior: "smooth",
+      });
+      setPinnedId(node.id);
+      setSelectedNode(node);
+      setActionError(null);
+      triggerNodeFlash(node.id);
+    },
+    [layout, zoom, triggerNodeFlash],
+  );
+
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedId(code);
+      setTimeout(() => setCopiedId((cur) => (cur === code ? null : cur)), 1600);
+    } catch {
+      setActionError("Could not copy to clipboard.");
+    }
+  };
+
+  const handleQuickTimer = async (taskId: string, isRunning: boolean) => {
+    setActionBusy(isRunning ? "stop" : "start");
+    setActionError(null);
+    try {
+      const endpoint = isRunning
+        ? `/api/tasks/${encodeURIComponent(taskId)}/timer/stop`
+        : `/api/tasks/${encodeURIComponent(taskId)}/timer/start`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: isRunning
+          ? { "x-skip-loader": "1" }
+          : { "Content-Type": "application/json", "x-skip-loader": "1" },
+        body: isRunning ? undefined : JSON.stringify({}),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(body?.message || `Action failed (${res.status})`);
+      }
+      await fetchFlowData(selectedProjectId, { silent: true });
+      triggerNodeFlash(`t:${taskId}`);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Could not update timer.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleQuickStatus = async (taskId: string, nextStatus: "done" | "in_progress") => {
+    setActionBusy("status");
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-skip-loader": "1" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { message?: string } | null;
+        throw new Error(body?.message || `Update failed (${res.status})`);
+      }
+      await fetchFlowData(selectedProjectId, { silent: true });
+      triggerNodeFlash(`t:${taskId}`);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Could not update task status.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleExport = async (format: "svg" | "png") => {
+    if (!layout || !flowData) return;
+    setExportBusy(true);
+    setExportOpen(false);
+    try {
+      const isLight =
+        typeof document !== "undefined" &&
+        document.documentElement.classList.contains("light");
+      const exportEdges = layout.edges
+        .map((edge) => {
+          const a = layout.nodeMap.get(edge.from);
+          const b = layout.nodeMap.get(edge.to);
+          if (!a || !b) return null;
+          const meta = getStatusMeta(edge.status, edge.kind);
+          return {
+            from: edge.from,
+            to: edge.to,
+            status: edge.status,
+            kind: edge.kind,
+            path: computeEdgePath(edge, a, b, layout),
+            stroke: meta.stroke,
+            dashed: edge.kind === "bug_link" || normalizeFlowStatus(edge.status) === "blocked",
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+      const svg = buildFlowMapSvg({
+        title: flowData.project.name,
+        width: layout.width,
+        height: layout.height,
+        nodes: layout.nodes,
+        edges: exportEdges,
+        isLight,
+      });
+      if (format === "svg") {
+        downloadFlowSvg(svg, flowData.project.name);
+      } else {
+        await downloadFlowPng(svg, flowData.project.name, layout.width + 64, layout.height + 92);
+      }
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Export failed.");
+    } finally {
+      setExportBusy(false);
+    }
+  };
 
   const handleFit = () => {
     if (!layout || !viewportRef.current) return;
@@ -1005,11 +1586,11 @@ export function ProjectFlowMap({
   return (
     <div
       className={`reqly-flow-shell relative flex w-full flex-col overflow-hidden bg-[#0B0907] ${
-        fixedProjectId ? "min-h-[calc(100vh-140px)]" : "min-h-screen"
+        fixedProjectId ? "h-[calc(100vh-140px)] min-h-[520px]" : "h-screen"
       }`}
     >
       {/* Control Toolbar (full-bleed edge-to-edge) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#26211D] bg-[#0F0C0A]/90 px-4 sm:px-8 py-2.5 backdrop-blur-md">
+      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#26211D] bg-[#0F0C0A]/90 px-4 sm:px-8 py-2.5 backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <div className="inline-flex items-center gap-2">
             <FolderKanban size={15} className="text-orange-400 shrink-0" />
@@ -1075,39 +1656,174 @@ export function ProjectFlowMap({
           )}
         </div>
 
-        {/* Zoom Controls */}
-        <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#2E2722] bg-[#0B0907] text-xs">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
-            aria-label="Zoom out"
-            className="grid h-8 w-8 place-items-center text-stone-400 hover:bg-[#1A1614] hover:text-stone-100 cursor-pointer"
-          >
-            <Minus size={13} />
-          </button>
-          <span className="grid h-8 min-w-[46px] place-items-center border-x border-[#2E2722] font-mono text-[11px] tabular-nums text-stone-300">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
-            aria-label="Zoom in"
-            className="grid h-8 w-8 place-items-center text-stone-400 hover:bg-[#1A1614] hover:text-stone-100 cursor-pointer"
-          >
-            <Plus size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={handleFit}
-            className="h-8 border-l border-[#2E2722] px-2.5 text-stone-400 hover:bg-[#1A1614] hover:text-stone-100 cursor-pointer"
-          >
-            Fit
-          </button>
+        {/* Search, Actions & Zoom Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Quick Node Search ("/") */}
+          <div className="relative">
+            <Search
+              size={13}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400"
+            />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onFocus={() => setSearchOpen(true)}
+              onBlur={() => setTimeout(() => setSearchOpen(false), 160)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && searchResults[0]) {
+                  e.preventDefault();
+                  jumpToNode(searchResults[0].id);
+                  setSearchOpen(false);
+                }
+              }}
+              placeholder="Jump to node... (/)"
+              aria-label="Search nodes on flow map"
+              className="h-8 w-44 sm:w-52 rounded-lg border border-[#2E2722] bg-[#0B0907] pl-8 pr-7 text-xs text-stone-100 placeholder:text-stone-500 focus:border-[#F97316] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  searchInputRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-100 cursor-pointer"
+              >
+                <X size={12} />
+              </button>
+            )}
+            {searchOpen && searchQuery.trim().length > 0 && (
+              <div className="reqly-flow-popover absolute right-0 top-9 z-40 w-72 overflow-hidden rounded-xl border border-[#2E2722] bg-[#14110F] shadow-2xl">
+                {searchResults.length === 0 ? (
+                  <div className="px-3 py-2.5 text-xs text-stone-400">
+                    No matching nodes visible.
+                  </div>
+                ) : (
+                  <div className="max-h-64 overflow-y-auto py-1">
+                    {searchResults.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          jumpToNode(item.id);
+                          setSearchOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-[#F97316]/10 cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-semibold text-stone-100">
+                            {item.label}
+                          </div>
+                          <div className="truncate text-[10px] text-stone-400">
+                            {item.type === "epic"
+                              ? "Module"
+                              : item.kind === "bug"
+                                ? "Bug"
+                                : item.type}{" "}
+                            {item.code ? `· ${item.code}` : ""}
+                          </div>
+                        </div>
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            getStatusMeta(item.status, item.kind).dotClass
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Collapse / Expand All */}
+          {layout && layout.allEpicIds.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleCollapseAll}
+              title={allEpicsCollapsed ? "Expand all modules" : "Collapse all modules"}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#2E2722] bg-[#0B0907] px-2.5 text-xs font-medium text-stone-300 hover:border-[#F97316]/60 hover:text-stone-100 transition cursor-pointer"
+            >
+              {allEpicsCollapsed ? <ChevronsUpDown size={13} /> : <ChevronsDownUp size={13} />}
+              <span className="hidden md:inline">
+                {allEpicsCollapsed ? "Expand All" : "Collapse All"}
+              </span>
+            </button>
+          )}
+
+          {/* Export Snapshot (SVG / PNG) */}
+          <div ref={exportMenuRef} className="relative">
+            <button
+              type="button"
+              disabled={!layout || exportBusy}
+              onClick={() => setExportOpen((prev) => !prev)}
+              title="Export flow map snapshot"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#2E2722] bg-[#0B0907] px-2.5 text-xs font-medium text-stone-300 hover:border-[#F97316]/60 hover:text-stone-100 disabled:opacity-50 transition cursor-pointer"
+            >
+              {exportBusy ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+              <span className="hidden sm:inline">Export</span>
+            </button>
+            {exportOpen && (
+              <div className="reqly-flow-popover absolute right-0 top-9 z-40 w-40 overflow-hidden rounded-xl border border-[#2E2722] bg-[#14110F] py-1 shadow-2xl text-xs">
+                <button
+                  type="button"
+                  onClick={() => void handleExport("svg")}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-stone-200 hover:bg-[#F97316]/10 cursor-pointer"
+                >
+                  Download SVG
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("png")}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-stone-200 hover:bg-[#F97316]/10 cursor-pointer"
+                >
+                  Download PNG
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Zoom Controls */}
+          <div className="inline-flex items-center overflow-hidden rounded-lg border border-[#2E2722] bg-[#0B0907] text-xs">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
+              aria-label="Zoom out"
+              className="grid h-8 w-8 place-items-center text-stone-400 hover:bg-[#1A1614] hover:text-stone-100 cursor-pointer"
+            >
+              <Minus size={13} />
+            </button>
+            <span className="grid h-8 min-w-[46px] place-items-center border-x border-[#2E2722] font-mono text-[11px] tabular-nums text-stone-300">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
+              aria-label="Zoom in"
+              className="grid h-8 w-8 place-items-center text-stone-400 hover:bg-[#1A1614] hover:text-stone-100 cursor-pointer"
+            >
+              <Plus size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={handleFit}
+              className="h-8 border-l border-[#2E2722] px-2.5 text-stone-400 hover:bg-[#1A1614] hover:text-stone-100 cursor-pointer"
+            >
+              Fit
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Filter & Legend Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26211D] bg-[#0F0C0A]/75 px-4 sm:px-8 py-2 text-xs">
+      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b border-[#26211D] bg-[#0F0C0A]/75 px-4 sm:px-8 py-2 text-xs">
         <div className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
           {(
             [
@@ -1137,6 +1853,20 @@ export function ProjectFlowMap({
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-400">
+          {pinnedId && (
+            <button
+              type="button"
+              onClick={() => {
+                setPinnedId(null);
+                setSelectedNode(null);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-[#F97316]/50 bg-[#F97316]/15 px-2 py-0.5 text-[10px] font-semibold text-orange-400 hover:bg-[#F97316]/25 cursor-pointer"
+            >
+              <Pin size={10} />
+              <span>Thread pinned · Esc</span>
+              <X size={10} />
+            </button>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-3.5 rounded-full bg-[#F97316]" />
             Active
@@ -1156,14 +1886,60 @@ export function ProjectFlowMap({
         </div>
       </div>
 
-      {/* Canvas Viewport — full-bleed edge-to-edge with drag-to-pan & Ctrl/Cmd+wheel zoom */}
+      {/* Live activity toast pill */}
+      {activityEvent && (
+        <div className="pointer-events-none fixed left-1/2 top-[118px] z-30 -translate-x-1/2 px-3">
+          <div className="reqly-flow-toast pointer-events-auto flex items-center gap-2 rounded-full border border-[#322A24] bg-[#14110F]/95 px-3.5 py-1.5 text-xs shadow-xl backdrop-blur-md">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full reqly-flow-beacon ${
+                activityEvent.tone === "bug"
+                  ? "bg-rose-500"
+                  : activityEvent.tone === "done"
+                    ? "bg-emerald-500"
+                    : activityEvent.tone === "active"
+                      ? "bg-[#F97316]"
+                      : "bg-sky-400"
+              }`}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                jumpToNode(activityEvent.nodeId);
+                setActivityEvent(null);
+              }}
+              className="max-w-[280px] truncate font-medium text-stone-100 hover:text-orange-400 cursor-pointer"
+            >
+              {activityEvent.message}
+            </button>
+            <span className="hidden sm:inline text-[10px] text-stone-400">· Jump</span>
+            <button
+              type="button"
+              onClick={() => setActivityEvent(null)}
+              aria-label="Dismiss notification"
+              className="text-stone-400 hover:text-stone-100 cursor-pointer"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Canvas Viewport — full-bleed edge-to-edge with 2D drag-to-pan & Ctrl/Cmd+wheel zoom */}
       <div
         ref={viewportRef}
         onMouseDown={handlePanStart}
         onMouseMove={handlePanMove}
         onMouseUp={handlePanEnd}
         onMouseLeave={handlePanEnd}
-        className={`reqly-flow-canvas-bg relative flex-1 min-h-[calc(100vh-195px)] w-full overflow-auto px-4 sm:px-8 pt-5 pb-28 select-none ${
+        onClick={(e) => {
+          const target = e.target as HTMLElement;
+          if (!target.closest(".reqly-flow-node") && !target.closest("button")) {
+            setPinnedId(null);
+            setSelectedNode(null);
+            setActionError(null);
+          }
+        }}
+        className={`reqly-flow-canvas-bg relative flex-1 min-h-0 w-full overflow-auto px-4 sm:px-8 pt-5 pb-32 select-none ${
           isPanning ? "cursor-grabbing" : "cursor-grab"
         } ${isAnimated ? "" : "reqly-flow-paused"}`}
       >
@@ -1216,15 +1992,7 @@ export function ProjectFlowMap({
                   const a = layout.nodeMap.get(edge.from);
                   const b = layout.nodeMap.get(edge.to);
                   if (!a || !b) return null;
-                  const goingRight = b.x >= a.x;
-                  const x1 = goingRight ? a.x + a.w : a.x;
-                  const y1 = a.y + a.h / 2;
-                  const x2 = goingRight ? b.x : b.x + b.w;
-                  const y2 = b.y + b.h / 2;
-                  const dx = Math.max(36, Math.abs(x2 - x1) * 0.5);
-                  const d = goingRight
-                    ? `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
-                    : `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`;
+                  const d = computeEdgePath(edge, a, b, layout);
                   const meta = getStatusMeta(edge.status, edge.kind);
                   const pathId = `reqly-flow-edge-${idx}`;
                   const dimmed =
@@ -1270,6 +2038,34 @@ export function ProjectFlowMap({
                           </animateMotion>
                         </circle>
                       )}
+                      {isBeating && edge.kind === "epic" && (
+                        <g key={`beat-${beatSeq}-${pathId}`} className="reqly-flow-particle">
+                          <circle r={8.5} fill="#F97316" fillOpacity={0.28}>
+                            <animateMotion dur="1.15s" repeatCount="1" fill="freeze">
+                              <mpath href={`#${pathId}`} />
+                            </animateMotion>
+                            <animate
+                              attributeName="opacity"
+                              values="0;1;1;0"
+                              keyTimes="0;0.12;0.85;1"
+                              dur="1.15s"
+                              fill="freeze"
+                            />
+                          </circle>
+                          <circle r={4} fill="#FDBA74">
+                            <animateMotion dur="1.15s" repeatCount="1" fill="freeze">
+                              <mpath href={`#${pathId}`} />
+                            </animateMotion>
+                            <animate
+                              attributeName="opacity"
+                              values="0;1;1;0"
+                              keyTimes="0;0.1;0.88;1"
+                              dur="1.15s"
+                              fill="freeze"
+                            />
+                          </circle>
+                        </g>
+                      )}
                     </g>
                   );
                 })}
@@ -1278,10 +2074,13 @@ export function ProjectFlowMap({
               {/* Node Cards */}
               {layout.nodes.map((node, idx) => {
                 const dimmed = activeHighlightSet !== null && !activeHighlightSet.has(node.id);
-                const highlighted = hoveredId === node.id;
+                const isPinned = pinnedId === node.id;
+                const highlighted = hoveredId === node.id || isPinned;
                 const isFlashing = flashIds.has(node.id);
                 const meta = getStatusMeta(node.status, node.kind);
-                const flashClass = isFlashing ? "reqly-flow-flash" : "";
+                const flashClass = `${isFlashing ? "reqly-flow-flash" : ""} ${
+                  isPinned ? "reqly-flow-node-pinned" : ""
+                }`;
                 const priorityStripe =
                   node.priority === "high" || node.priority === "urgent"
                     ? "bg-rose-500"
@@ -1301,7 +2100,12 @@ export function ProjectFlowMap({
                 const commonEvents = {
                   onMouseEnter: () => setHoveredId(node.id),
                   onMouseLeave: () => setHoveredId(null),
-                  onClick: () => setSelectedNode(node),
+                  onClick: (e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    setSelectedNode(node);
+                    setPinnedId((cur) => (cur === node.id ? null : node.id));
+                    setActionError(null);
+                  },
                 };
 
                 if (node.type === "project") {
@@ -1316,7 +2120,9 @@ export function ProjectFlowMap({
                       {...commonEvents}
                       className={`reqly-flow-node reqly-flow-node-project absolute flex cursor-pointer flex-col items-center justify-center rounded-full bg-[#161311] p-5 text-center shadow-[0_12px_36px_rgba(249,115,22,0.22)] ${
                         dimmed ? "reqly-flow-dimmed" : ""
-                      } ${highlighted ? "reqly-flow-highlighted" : ""} ${flashClass}`}
+                      } ${highlighted ? "reqly-flow-highlighted" : ""} ${
+                        isBeating ? "reqly-flow-hub-beat" : ""
+                      } ${flashClass}`}
                     >
                       {/* Circular SVG Progress Ring */}
                       <svg
@@ -1503,26 +2309,63 @@ export function ProjectFlowMap({
                       style={posStyle}
                       {...commonEvents}
                       className={`reqly-flow-node absolute flex cursor-pointer flex-col justify-between rounded-xl border bg-[#161311] px-3 py-2 shadow-sm ${
-                        node.timerOn
-                          ? "border-[#F97316]/70 shadow-[0_0_0_1px_rgba(249,115,22,0.2)]"
-                          : "border-[#2C2520]"
+                        node.isLongTimer
+                          ? "border-rose-500/75 shadow-[0_0_0_1px_rgba(244,63,94,0.28)]"
+                          : node.timerOn
+                            ? "border-[#F97316]/70 shadow-[0_0_0_1px_rgba(249,115,22,0.2)]"
+                            : node.isStale
+                              ? "border-amber-500/55"
+                              : "border-[#2C2520]"
                       } ${dimmed ? "reqly-flow-dimmed" : ""} ${
                         highlighted ? "reqly-flow-highlighted" : ""
                       } ${flashClass}`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-mono text-[10px] text-stone-400">
-                          {node.code ?? "TASK"}
-                        </span>
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span className="font-mono text-[10px] text-stone-400">
+                            {node.code ?? "TASK"}
+                          </span>
+                          {node.raisedBugIds && node.raisedBugIds.length > 0 && (
+                            <span
+                              title={`${node.raisedBugIds.length} bug(s) raised from this task`}
+                              className="inline-flex items-center gap-0.5 rounded-full border border-rose-500/40 bg-rose-500/15 px-1.5 py-px font-mono text-[9px] font-bold text-rose-400"
+                            >
+                              <Bug size={9} />
+                              {node.raisedBugIds.length}
+                            </span>
+                          )}
+                        </div>
                         {node.timerOn ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F97316]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-orange-400">
-                            <span className="h-1.5 w-1.5 rounded-full bg-orange-400 reqly-flow-beacon" />
+                          <span
+                            title={
+                              node.isLongTimer
+                                ? "Timer running for over 6 hours — check if forgotten"
+                                : "Active timer"
+                            }
+                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                              node.isLongTimer
+                                ? "bg-rose-500/15 text-rose-400"
+                                : "bg-[#F97316]/15 text-orange-400"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full reqly-flow-beacon ${
+                                node.isLongTimer ? "bg-rose-500" : "bg-orange-400"
+                              }`}
+                            />
                             {formatHms(elapsed)}
                           </span>
                         ) : elapsed > 0 ? (
                           <span className="inline-flex items-center gap-1 font-mono text-[10px] tabular-nums text-stone-400">
                             <Clock size={10} />
                             {formatHms(elapsed)}
+                          </span>
+                        ) : node.isStale ? (
+                          <span
+                            title="In progress with no updates for 3+ days"
+                            className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-1.5 py-px text-[9px] font-semibold text-amber-400"
+                          >
+                            Stale
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-stone-400">
@@ -1617,6 +2460,14 @@ export function ProjectFlowMap({
                         {node.label}
                       </div>
                       <div className="truncate text-[11px] text-stone-400">{node.sub}</div>
+                      {typeof node.leftCount === "number" &&
+                        typeof node.rightCount === "number" &&
+                        node.leftCount > 0 &&
+                        node.rightCount > 0 && (
+                          <div className="mt-0.5 font-mono text-[9px] font-semibold text-orange-400">
+                            ← {node.leftCount} · {node.rightCount} →
+                          </div>
+                        )}
                     </div>
                   </div>
                 );
@@ -1627,79 +2478,240 @@ export function ProjectFlowMap({
       </div>
 
       {/* Node Inspector Drawer */}
-      {selectedNode && (
-        <aside className="reqly-flow-inspector absolute inset-y-0 right-0 z-20 flex w-full max-w-xs flex-col border-l border-[#2C2520] bg-[#12100E] shadow-2xl">
-          <div className="flex items-center justify-between gap-2 border-b border-[#26211D] px-4 py-3">
-            <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-orange-400">
-                {selectedNode.type === "epic"
-                  ? "Module / Epic"
-                  : selectedNode.kind === "bug"
-                    ? "Bug Story"
-                    : selectedNode.type}
-              </div>
-              <h3 className="truncate text-sm font-semibold text-stone-100">
-                {selectedNode.label}
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedNode(null)}
-              aria-label="Close inspector"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[#2E2722] text-stone-400 hover:text-stone-100 cursor-pointer"
-            >
-              <X size={14} />
-            </button>
-          </div>
+      {activeSelectedNode && (() => {
+        const sn = activeSelectedNode;
+        const sourceTaskNode =
+          sn.kind === "bug" && sn.sourceTaskId
+            ? layout?.nodeMap.get(`t:${sn.sourceTaskId}`) ?? null
+            : null;
+        const raisedBugNodes =
+          sn.type === "task" && sn.raisedBugIds
+            ? sn.raisedBugIds
+                .map((bid) => layout?.nodeMap.get(`s:${bid}`) ?? null)
+                .filter((n): n is FlowNode => n !== null)
+            : [];
+        const isTaskDone = normalizeFlowStatus(sn.status) === "done";
+        const liveExtra =
+          sn.type === "task" && sn.timerOn && sn.activeTimerStartedAt
+            ? Math.max(0, Math.floor((nowMs - Date.parse(sn.activeTimerStartedAt)) / 1000))
+            : 0;
+        const totalSeconds = (sn.loggedSeconds ?? 0) + liveExtra;
 
-          <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
-            <div className="flex items-center justify-between rounded-xl border border-[#26211D] bg-[#0B0907] px-3 py-2.5">
-              <span className="text-stone-400">Status</span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${
-                  getStatusMeta(selectedNode.status, selectedNode.kind).badgeClass
-                }`}
+        return (
+          <aside className="reqly-flow-inspector absolute inset-y-0 right-0 z-20 flex w-full max-w-xs flex-col border-l border-[#2C2520] bg-[#12100E] shadow-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-[#26211D] px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-orange-400">
+                  {sn.type === "epic"
+                    ? "Module / Epic"
+                    : sn.kind === "bug"
+                      ? "Bug Story"
+                      : sn.type}
+                </div>
+                <h3 className="truncate text-sm font-semibold text-stone-100">{sn.label}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedNode(null);
+                  setPinnedId(null);
+                  setActionError(null);
+                }}
+                aria-label="Close inspector"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[#2E2722] text-stone-400 hover:text-stone-100 cursor-pointer"
               >
-                <CheckCircle2 size={11} />
-                {getStatusMeta(selectedNode.status, selectedNode.kind).label}
-              </span>
+                <X size={14} />
+              </button>
             </div>
 
-            {selectedNode.code && (
-              <div className="flex items-center justify-between rounded-xl border border-[#26211D] px-3 py-2.5">
-                <span className="text-stone-400">Tracking Code</span>
-                <span className="font-mono font-semibold text-stone-100">{selectedNode.code}</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between rounded-xl border border-[#26211D] px-3 py-2.5">
-              <span className="text-stone-400">Summary</span>
-              <span className="font-medium text-stone-100">{selectedNode.sub}</span>
-            </div>
-
-            {selectedNode.type === "task" && (
-              <div className="flex items-center justify-between rounded-xl border border-[#26211D] px-3 py-2.5">
-                <span className="text-stone-400">Assigned To</span>
-                <span className="truncate font-medium text-stone-100">
-                  {selectedNode.assignees?.map((a) => a.name).join(", ") || "Unassigned"}
+            <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+              <div className="flex items-center justify-between rounded-xl border border-[#26211D] bg-[#0B0907] px-3 py-2.5">
+                <span className="text-stone-400">Status</span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold ${
+                    getStatusMeta(sn.status, sn.kind).badgeClass
+                  }`}
+                >
+                  <CheckCircle2 size={11} />
+                  {getStatusMeta(sn.status, sn.kind).label}
                 </span>
               </div>
-            )}
-          </div>
 
-          {selectedNode.href && (
-            <div className="border-t border-[#26211D] p-3">
-              <Link
-                href={selectedNode.href}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-3 py-2 text-xs font-semibold text-white hover:bg-[#EA580C] transition"
-              >
-                <span>Open in Workspace</span>
-                <ArrowRight size={13} />
-              </Link>
+              {sn.code && (
+                <div className="flex items-center justify-between rounded-xl border border-[#26211D] px-3 py-2.5">
+                  <span className="text-stone-400">Tracking Code</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCode(sn.code!)}
+                    title="Click to copy tracking code"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#2E2722] px-2 py-0.5 font-mono font-semibold text-stone-100 hover:border-[#F97316]/60 cursor-pointer"
+                  >
+                    <span>{sn.code}</span>
+                    {copiedId === sn.code ? (
+                      <Check size={11} className="text-emerald-500" />
+                    ) : (
+                      <Copy size={11} className="text-stone-400" />
+                    )}
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between rounded-xl border border-[#26211D] px-3 py-2.5">
+                <span className="text-stone-400">Summary</span>
+                <span className="font-medium text-stone-100">{sn.sub}</span>
+              </div>
+
+              {sn.type === "task" && (
+                <>
+                  <div className="flex items-center justify-between rounded-xl border border-[#26211D] px-3 py-2.5">
+                    <span className="text-stone-400">Logged Time</span>
+                    <span
+                      className={`font-mono font-semibold tabular-nums ${
+                        sn.timerOn ? "text-orange-400" : "text-stone-100"
+                      }`}
+                    >
+                      {formatHms(totalSeconds)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-xl border border-[#26211D] px-3 py-2.5">
+                    <span className="text-stone-400">Assigned To</span>
+                    <span className="truncate font-medium text-stone-100">
+                      {sn.assignees?.map((a) => a.name).join(", ") || "Unassigned"}
+                    </span>
+                  </div>
+
+                  {sn.isLongTimer && (
+                    <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-400">
+                      Timer has been running over 6 hours. Stop it if forgotten.
+                    </div>
+                  )}
+
+                  {sn.isStale && (
+                    <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-400">
+                      Marked in progress with no updates in 3+ days.
+                    </div>
+                  )}
+
+                  {sn.entityId && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={actionBusy !== null}
+                        onClick={() => void handleQuickTimer(sn.entityId!, Boolean(sn.timerOn))}
+                        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition disabled:opacity-50 cursor-pointer ${
+                          sn.timerOn
+                            ? "border-rose-500/50 bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
+                            : "border-[#F97316]/50 bg-[#F97316]/15 text-orange-400 hover:bg-[#F97316]/25"
+                        }`}
+                      >
+                        {actionBusy === "start" || actionBusy === "stop" ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : sn.timerOn ? (
+                          <Square size={12} />
+                        ) : (
+                          <Play size={12} />
+                        )}
+                        <span>{sn.timerOn ? "Stop Timer" : "Start Timer"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={actionBusy !== null}
+                        onClick={() =>
+                          void handleQuickStatus(
+                            sn.entityId!,
+                            isTaskDone ? "in_progress" : "done",
+                          )
+                        }
+                        className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition disabled:opacity-50 cursor-pointer ${
+                          isTaskDone
+                            ? "border-[#2E2722] text-stone-300 hover:border-orange-500/50"
+                            : "border-emerald-500/50 bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25"
+                        }`}
+                      >
+                        {actionBusy === "status" ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <CheckCircle2 size={13} />
+                        )}
+                        <span>{isTaskDone ? "Reopen" : "Mark Done"}</span>
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {sourceTaskNode && (
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-400">
+                    Raised From Task
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => jumpToNode(sourceTaskNode.id)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-left hover:bg-rose-500/15 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-stone-100">
+                        {sourceTaskNode.label}
+                      </div>
+                      <div className="font-mono text-[10px] text-rose-400">
+                        {sourceTaskNode.code ?? "Source task"}
+                      </div>
+                    </div>
+                    <ArrowRight size={13} className="shrink-0 text-rose-400" />
+                  </button>
+                </div>
+              )}
+
+              {raisedBugNodes.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-400">
+                    Raised Bugs ({raisedBugNodes.length})
+                  </div>
+                  <div className="space-y-1.5">
+                    {raisedBugNodes.map((bug) => (
+                      <button
+                        key={bug.id}
+                        type="button"
+                        onClick={() => jumpToNode(bug.id)}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-left hover:bg-rose-500/15 cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-stone-100">{bug.label}</div>
+                          <div className="font-mono text-[10px] text-rose-400">
+                            {bug.code ?? "BUG"}
+                          </div>
+                        </div>
+                        <Bug size={13} className="shrink-0 text-rose-400" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {actionError && (
+                <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] text-rose-400">
+                  {actionError}
+                </div>
+              )}
             </div>
-          )}
-        </aside>
-      )}
+
+            {sn.href && (
+              <div className="border-t border-[#26211D] p-3">
+                <Link
+                  href={sn.href}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F97316] px-3 py-2 text-xs font-semibold text-white hover:bg-[#EA580C] transition"
+                >
+                  <span>Open in Workspace</span>
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            )}
+          </aside>
+        );
+      })()}
     </div>
   );
 }

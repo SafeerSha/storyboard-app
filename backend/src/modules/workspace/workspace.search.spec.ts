@@ -218,6 +218,7 @@ describe('WorkspaceController semantic search & RAG', () => {
               assigneeId: 'u1',
               assigneeName: 'Safeer',
               assignees: [],
+              updatedAt: started,
             },
           ]),
         },
@@ -238,6 +239,8 @@ describe('WorkspaceController semantic search & RAG', () => {
       id: 't1',
       totalLoggedSeconds: 120,
       hasActiveTimer: true,
+      activeTimerStartedAt: started.toISOString(),
+      updatedAt: started.toISOString(),
       assignees: [{ id: 'u1', name: 'Safeer' }],
     });
 
@@ -249,5 +252,100 @@ describe('WorkspaceController semantic search & RAG', () => {
     await expect(denied.controller.getOverviewFlow('p-other', actor)).rejects.toThrow(
       ForbiddenException,
     );
+  });
+
+  it('links bug stories to same-project source tasks only and omits raw metadata fields', async () => {
+    const projectId = '00000000-0000-0000-0000-000000000020';
+    const localTaskId = '11111111-1111-1111-1111-111111111111';
+    const foreignTaskId = '99999999-9999-9999-9999-999999999999';
+    const assertProjectAccess = vi
+      .fn()
+      .mockResolvedValue({ id: projectId, name: 'Flow', status: 'active', description: '' });
+
+    const { controller } = createController({
+      projectAccess: { assertProjectAccess },
+      prisma: {
+        epic: { findMany: vi.fn().mockResolvedValue([]) },
+        story: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 'b-param',
+              epicId: null,
+              trackingCode: '100001',
+              title: 'Bug by param',
+              storyType: 'bug',
+              status: 'open',
+              clientReviewStatus: 'pending',
+              teamReviewStatus: 'pending',
+              rawRequirement: `taskId=${localTaskId}`,
+              description: null,
+            },
+            {
+              id: 'b-code',
+              epicId: null,
+              trackingCode: '100002',
+              title: 'Bug by code',
+              storyType: 'bug',
+              status: 'open',
+              clientReviewStatus: 'pending',
+              teamReviewStatus: 'pending',
+              rawRequirement: null,
+              description: 'Raised from task · TaskCode: #654321',
+            },
+            {
+              id: 'b-foreign',
+              epicId: null,
+              trackingCode: '100003',
+              title: 'Bug referencing foreign task',
+              storyType: 'bug',
+              status: 'open',
+              clientReviewStatus: 'pending',
+              teamReviewStatus: 'pending',
+              rawRequirement: `taskId=${foreignTaskId}`,
+              description: 'internal secret note',
+            },
+            {
+              id: 's-feature',
+              epicId: null,
+              trackingCode: '100004',
+              title: 'Normal feature',
+              storyType: 'feature',
+              status: 'active',
+              clientReviewStatus: 'pending',
+              teamReviewStatus: 'pending',
+              rawRequirement: `taskId=${localTaskId}`,
+              description: null,
+            },
+          ]),
+        },
+        task: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: localTaskId,
+              storyId: 's-feature',
+              trackingCode: '654321',
+              title: 'Local task',
+              status: 'in_progress',
+              priority: 'high',
+              assigneeId: 'u1',
+              assigneeName: 'Safeer',
+              assignees: [],
+            },
+          ]),
+        },
+        taskTimeLog: { findMany: vi.fn().mockResolvedValue([]) },
+      } as unknown as Partial<PrismaService>,
+    });
+
+    const actor: AuthActor = { id: 'u1', actorType: 'freelancer', role: 'freelancer' };
+    const flow = await controller.getOverviewFlow(projectId, actor);
+    const byId = new Map(flow.stories.map((s) => [s.id, s]));
+
+    expect(byId.get('b-param')?.sourceTaskId).toBe(localTaskId);
+    expect(byId.get('b-code')?.sourceTaskId).toBe(localTaskId);
+    expect(byId.get('b-foreign')?.sourceTaskId).toBeNull();
+    expect(byId.get('s-feature')?.sourceTaskId).toBeNull();
+    expect(byId.get('b-foreign')).not.toHaveProperty('rawRequirement');
+    expect(byId.get('b-foreign')).not.toHaveProperty('description');
   });
 });
