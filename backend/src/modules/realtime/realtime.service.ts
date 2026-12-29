@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { Server } from 'socket.io';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { PushService } from '../push/push.service.js';
 
 export interface NotifyUserInput {
   userId: string;
@@ -15,7 +16,10 @@ export class RealtimeService {
   private readonly logger = new Logger(RealtimeService.name);
   private server: Server | null = null;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly pushService?: PushService,
+  ) {}
 
   setServer(server: Server): void {
     this.server = server;
@@ -57,6 +61,20 @@ export class RealtimeService {
         notification: normalized,
         unreadCount,
       });
+      if (this.pushService) {
+        void this.pushService
+          .sendToUser(input.userId, {
+            title: input.title,
+            body: input.message,
+            url: input.link ?? '/',
+            tag: input.type,
+          })
+          .catch((err) => {
+            this.logger.warn(
+              `Web Push send failed for user ${input.userId}: ${err instanceof Error ? err.message : 'unknown'}`,
+            );
+          });
+      }
       return normalized;
     } catch (err) {
       this.logger.warn(

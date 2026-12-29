@@ -1181,6 +1181,21 @@ model Notification {
   @@map("notifications")
 }
 
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  actorType String   @default("freelancer") @map("actor_type") @db.VarChar(30)
+  endpoint  String   @unique(map: "uq_push_subscriptions_endpoint")
+  p256dh    String
+  auth      String
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([userId], map: "idx_push_subscriptions_user_id")
+  @@map("push_subscriptions")
+}
+
 // ============================================================================
 // Workspace Bot
 // ============================================================================

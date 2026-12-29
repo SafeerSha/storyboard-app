@@ -18,6 +18,7 @@ import {
   Search,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { unsubscribeFromWebPush } from "@/lib/web-push";
 import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
 import { MobileNavigationSheet, NavSheetItem, NavSheetSection } from "./MobileNavigationSheet";
 import { MobileBottomDock, MobileDockItem } from "./MobileBottomDock";
@@ -136,6 +137,7 @@ export function TeamSidebar({
   }, [fetchCount, fetchEpics, fetchInboxAccess]);
 
   async function handleSignOut() {
+    await unsubscribeFromWebPush();
     try {
       await fetch("/api/team/logout", { method: "POST" });
     } catch {

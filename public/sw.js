@@ -79,3 +79,69 @@ self.addEventListener('fetch', (event) => {
   // 3. For HTML/Navigation and Next.js App Router data requests (RSC) -> let browser handle directly
   return;
 });
+
+function sanitizeNotificationUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '/';
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  return '/';
+}
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'REQly',
+    body: 'You have a new workspace update.',
+    url: '/',
+    tag: 'reqly-update',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        payload = {
+          title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.slice(0, 120) : 'REQly',
+          body: typeof parsed.body === 'string' ? parsed.body.slice(0, 280) : payload.body,
+          url: sanitizeNotificationUrl(parsed.url),
+          tag: typeof parsed.tag === 'string' ? parsed.tag.slice(0, 64) : 'reqly-update',
+        };
+      }
+    } catch {
+      const text = event.data.text();
+      if (text) payload.body = text.slice(0, 280);
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: payload.tag,
+      data: { url: payload.url },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetPath = sanitizeNotificationUrl(event.notification.data && event.notification.data.url);
+  const targetUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          client.navigate(targetUrl).catch(() => {});
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});

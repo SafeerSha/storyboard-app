@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import { toast } from "@/lib/toast";
+import { unsubscribeFromWebPush } from "@/lib/web-push";
 import { DashboardUser, useDashboard } from "./FreelancerLayout";
 import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
 import { MobileNavigationSheet, NavSheetItem, NavSheetSection } from "./MobileNavigationSheet";
@@ -85,6 +86,7 @@ export function FreelancerSidebar({
   }, [showUserMenu]);
 
   async function handleSignOut() {
+    await unsubscribeFromWebPush();
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
     toast.flash("success", "Signed out successfully");
     window.location.href = "/login";

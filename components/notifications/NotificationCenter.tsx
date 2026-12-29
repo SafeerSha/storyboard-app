@@ -3,10 +3,16 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Bell, Check, ExternalLink, X } from "lucide-react";
+import { Bell, BellRing, Check, ExternalLink, X } from "lucide-react";
 import { InAppNotification } from "@/lib/types/remuneration";
 import { getRealtimeSocket } from "@/lib/realtime";
 import { toast } from "@/lib/toast";
+import {
+  getCurrentPushSubscription,
+  isWebPushSupported,
+  subscribeToWebPush,
+  unsubscribeFromWebPush,
+} from "@/lib/web-push";
 
 export function NotificationCenter() {
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
@@ -15,6 +21,77 @@ export function NotificationCenter() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [drawerFilter, setDrawerFilter] = useState<"all" | "unread">("all");
   const [loading, setLoading] = useState(false);
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [showPushPrompt, setShowPushPrompt] = useState(false);
+  const [pushPromptClosing, setPushPromptClosing] = useState(false);
+  const promptDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const promptUnmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const promptReappearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const PUSH_PROMPT_VISIBLE_MS = 5 * 60 * 1000;
+  const PUSH_PROMPT_REMIND_MS = 30 * 60 * 1000;
+  const PUSH_PROMPT_STORAGE_KEY = "reqly:push-prompt-next-at";
+
+  const showPromptWithAutoHide = useCallback(
+    (hideFn: (scheduleReminder: boolean) => void) => {
+      if (promptDismissTimerRef.current) clearTimeout(promptDismissTimerRef.current);
+      if (promptUnmountTimerRef.current) clearTimeout(promptUnmountTimerRef.current);
+      setPushPromptClosing(false);
+      setShowPushPrompt(true);
+      promptDismissTimerRef.current = setTimeout(() => {
+        hideFn(true);
+      }, PUSH_PROMPT_VISIBLE_MS);
+    },
+    []
+  );
+
+  const dismissPushPrompt = useCallback(
+    (scheduleReminder = true) => {
+      if (promptDismissTimerRef.current) {
+        clearTimeout(promptDismissTimerRef.current);
+        promptDismissTimerRef.current = null;
+      }
+      if (promptReappearTimerRef.current) {
+        clearTimeout(promptReappearTimerRef.current);
+        promptReappearTimerRef.current = null;
+      }
+      if (scheduleReminder) {
+        const nextAt = Date.now() + PUSH_PROMPT_REMIND_MS;
+        try {
+          window.sessionStorage.setItem(PUSH_PROMPT_STORAGE_KEY, String(nextAt));
+        } catch {
+          // Ignore storage errors
+        }
+        // Re-appear in 30 minutes if still not enabled
+        promptReappearTimerRef.current = setTimeout(() => {
+          getCurrentPushSubscription()
+            .then((sub) => {
+              if (!sub && Notification.permission !== "denied") {
+                showPromptWithAutoHide(dismissPushPrompt);
+              }
+            })
+            .catch(() => {});
+        }, PUSH_PROMPT_REMIND_MS);
+      } else {
+        try {
+          window.sessionStorage.removeItem(PUSH_PROMPT_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      setPushPromptClosing(true);
+      if (promptUnmountTimerRef.current) {
+        clearTimeout(promptUnmountTimerRef.current);
+      }
+      promptUnmountTimerRef.current = setTimeout(() => {
+        setShowPushPrompt(false);
+        setPushPromptClosing(false);
+      }, 280);
+    },
+    [showPromptWithAutoHide]
+  );
   const [panelPos, setPanelPos] = useState<{
     top: number;
     right: number;
@@ -57,6 +134,46 @@ export function NotificationCenter() {
 
   useEffect(() => {
     fetchNotifications();
+    if (isWebPushSupported()) {
+      setPushSupported(true);
+      getCurrentPushSubscription()
+        .then((sub) => {
+          const hasSub = Boolean(sub);
+          setPushSubscribed(hasSub);
+          if (hasSub || Notification.permission === "denied") return;
+
+          let nextAt = 0;
+          try {
+            const raw = window.sessionStorage.getItem(PUSH_PROMPT_STORAGE_KEY);
+            nextAt = raw ? Number(raw) : 0;
+          } catch {
+            nextAt = 0;
+          }
+
+          const remainingMs = nextAt - Date.now();
+          if (Number.isFinite(remainingMs) && remainingMs > 0) {
+            // Still inside the 30-min cooldown window; schedule next reminder
+            if (promptReappearTimerRef.current) {
+              clearTimeout(promptReappearTimerRef.current);
+            }
+            promptReappearTimerRef.current = setTimeout(() => {
+              getCurrentPushSubscription()
+                .then((latestSub) => {
+                  if (!latestSub && Notification.permission !== "denied") {
+                    showPromptWithAutoHide(dismissPushPrompt);
+                  }
+                })
+                .catch(() => {});
+            }, remainingMs);
+            return;
+          }
+
+          // Pop out immediately on login / after 30-min interval
+          updatePanelPosition();
+          showPromptWithAutoHide(dismissPushPrompt);
+        })
+        .catch(() => {});
+    }
 
     const socket = getRealtimeSocket();
     const handleNewNotification = (payload: {
@@ -93,8 +210,11 @@ export function NotificationCenter() {
       socket.off("notification:new", handleNewNotification);
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
+      if (promptDismissTimerRef.current) clearTimeout(promptDismissTimerRef.current);
+      if (promptUnmountTimerRef.current) clearTimeout(promptUnmountTimerRef.current);
+      if (promptReappearTimerRef.current) clearTimeout(promptReappearTimerRef.current);
     };
-  }, []);
+  }, [dismissPushPrompt, showPromptWithAutoHide]);
 
   // Handle outside click, Escape key, and viewport resize/scroll while open
   useEffect(() => {
@@ -172,6 +292,17 @@ export function NotificationCenter() {
     return `${Math.floor(diff / 86400)}d ago`;
   };
 
+  useEffect(() => {
+    if (!showPushPrompt) return;
+    updatePanelPosition();
+    window.addEventListener("resize", updatePanelPosition);
+    window.addEventListener("scroll", updatePanelPosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePanelPosition);
+      window.removeEventListener("scroll", updatePanelPosition, true);
+    };
+  }, [showPushPrompt, updatePanelPosition]);
+
   // Close drawer on Escape key
   useEffect(() => {
     if (!isDrawerOpen) return;
@@ -189,12 +320,86 @@ export function NotificationCenter() {
 
   return (
     <div className="relative">
+      {/* Pop-out push enable card rendered in portal to the LEFT of the bell icon */}
+      {showPushPrompt &&
+        !isOpen &&
+        !pushSubscribed &&
+        typeof document !== "undefined" &&
+        panelPos &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-label="Enable browser push notifications"
+            style={{
+              position: "fixed",
+              top: `${panelPos.btnTop + panelPos.btnHeight / 2}px`,
+              right: `${Math.max(16, window.innerWidth - panelPos.btnLeft + 10)}px`,
+              transformOrigin: "right center",
+              zIndex: 55,
+            }}
+            className={`hidden sm:flex items-center gap-2.5 -translate-y-1/2 w-[285px] rounded-xl border border-[#F97316]/45 bg-[#12100E] px-3 py-2.5 shadow-[0_18px_44px_rgba(0,0,0,0.85)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              pushPromptClosing
+                ? "opacity-0 scale-50 translate-x-6 pointer-events-none"
+                : "opacity-100 scale-100 translate-x-0"
+            }`}
+          >
+            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F97316]/15 border border-[#F97316]/30 text-[#FB923C]">
+              <BellRing size={14} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold text-zinc-100 leading-tight">
+                Enable push alerts
+              </p>
+              <p className="text-[10px] text-zinc-400 leading-tight truncate mt-0.5">
+                Get task &amp; review updates instantly
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={pushBusy}
+              onClick={async () => {
+                setPushBusy(true);
+                try {
+                  const res = await subscribeToWebPush();
+                  if (res.ok) {
+                    setPushSubscribed(true);
+                    setShowPushPrompt(false);
+                    dismissPushPrompt(false);
+                    toast.success("Browser push alerts enabled");
+                  } else {
+                    toast.error(res.reason);
+                  }
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error ? err.message : "Failed to enable push alerts"
+                  );
+                } finally {
+                  setPushBusy(false);
+                }
+              }}
+              className="shrink-0 rounded-lg bg-[#F97316] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#EA580C] transition cursor-pointer disabled:opacity-60"
+            >
+              {pushBusy ? "..." : "Enable"}
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss notification prompt"
+              onClick={() => dismissPushPrompt(true)}
+              className="shrink-0 rounded-md p-1 text-zinc-400 hover:bg-white/10 hover:text-zinc-100 transition cursor-pointer"
+            >
+              <X size={13} />
+            </button>
+          </div>,
+          document.body
+        )}
+
       <button
         ref={buttonRef}
         type="button"
         onClick={() => {
           const nextOpen = !isOpen;
           if (nextOpen) {
+            if (showPushPrompt) dismissPushPrompt(true);
             updatePanelPosition();
             fetchNotifications();
           }
@@ -282,6 +487,51 @@ export function NotificationCenter() {
                   </button>
                 </div>
               </div>
+
+              {pushSupported && (
+                <div className="flex items-center justify-between gap-2 border-b border-[rgba(15,23,42,0.08)] px-4 py-2 bg-[#F8F9FB]/40 text-xs">
+                  <div className="flex items-center gap-2 min-w-0 text-[#334155]">
+                    <BellRing
+                      size={13}
+                      className={pushSubscribed ? "text-[#F97316] shrink-0" : "text-[#64748B] shrink-0"}
+                    />
+                    <span className="truncate">
+                      {pushSubscribed ? "Browser push alerts on" : "Enable browser push alerts"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={pushBusy}
+                    onClick={async () => {
+                      setPushBusy(true);
+                      try {
+                        if (pushSubscribed) {
+                          await unsubscribeFromWebPush();
+                          setPushSubscribed(false);
+                          toast.info("Push alerts disabled on this browser");
+                        } else {
+                          const res = await subscribeToWebPush();
+                          if (res.ok) {
+                            setPushSubscribed(true);
+                            toast.success("Browser push alerts enabled");
+                          } else {
+                            toast.error(res.reason);
+                          }
+                        }
+                      } finally {
+                        setPushBusy(false);
+                      }
+                    }}
+                    className={`shrink-0 rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60 ${
+                      pushSubscribed
+                        ? "border border-[rgba(15,23,42,0.14)] text-[#334155] hover:bg-black/5"
+                        : "bg-[#F97316] text-white hover:bg-[#EA580C]"
+                    }`}
+                  >
+                    {pushBusy ? "..." : pushSubscribed ? "Disable" : "Enable"}
+                  </button>
+                </div>
+              )}
 
               <div className="max-h-80 overflow-y-auto divide-y divide-[rgba(15,23,42,0.06)]">
                 {notifications.length === 0 ? (

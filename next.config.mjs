@@ -37,6 +37,7 @@ const nextConfig = {
       "/api/users/:path*",
       "/api/team-users/:path*",
       "/api/notifications/:path*",
+      "/api/push/:path*",
       "/api/settings/:path*",
       "/api/bot/:path*",
       "/api/generate-stories",

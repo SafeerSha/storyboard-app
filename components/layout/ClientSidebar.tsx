@@ -19,6 +19,7 @@ import {
   FileText,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { unsubscribeFromWebPush } from "@/lib/web-push";
 import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
 import { MobileNavigationSheet, NavSheetItem, NavSheetSection } from "./MobileNavigationSheet";
 import { MobileBottomDock, MobileDockItem } from "./MobileBottomDock";
@@ -96,6 +97,7 @@ export function ClientSidebar({
   }, [fetchCounts]);
 
   async function handleSignOut() {
+    await unsubscribeFromWebPush();
     try {
       await fetch("/api/client/logout", { method: "POST" });
     } catch {

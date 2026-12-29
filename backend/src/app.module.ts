@@ -21,6 +21,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module.js';
 import { OrganizationsModule } from './modules/organizations/organizations.module.js';
 import { McpTokensModule } from './modules/mcp-tokens/mcp-tokens.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
+import { PushModule } from './modules/push/push.module.js';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { RealtimeModule } from './modules/realtime/realtime.module.js';
     OrganizationsModule,
     McpTokensModule,
     RealtimeModule,
+    PushModule,
   ],
   controllers: [AppController],
   providers: [
