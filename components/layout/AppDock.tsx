@@ -15,6 +15,10 @@ export interface DockItemConfig {
   isActive: boolean;
   badge?: number | string | null;
   onClick?: () => void;
+  /** Optional interactive shortcut popover shown on hover above the dock item */
+  popover?: React.ReactNode;
+  /** Optional callback triggered when the item's hover popover opens (e.g. lazy fetch) */
+  onPopoverOpen?: () => void;
 }
 
 export interface DockSectionConfig {
@@ -53,13 +57,99 @@ export function AppDock({
   layoutMode = "dock",
   className = "hidden md:flex",
 }: AppDockProps) {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<{
+    id: string;
+    content: React.ReactNode;
+    x: number;
+    bottom: number;
+  } | null>(null);
+  const [openPopover, setOpenPopover] = useState<{
+    id: string;
+    x: number;
+    bottom: number;
+  } | null>(null);
   const { theme, toggleTheme } = useTheme();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [menuCoords, setMenuCoords] = useState<{ bottom: number; right: number } | null>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const menuPortalRef = useRef<HTMLDivElement>(null);
+  const popoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelPopoverClose = useCallback(() => {
+    if (popoverCloseTimerRef.current) {
+      clearTimeout(popoverCloseTimerRef.current);
+      popoverCloseTimerRef.current = null;
+    }
+  }, []);
+
+  const schedulePopoverClose = useCallback((id?: string) => {
+    cancelPopoverClose();
+    popoverCloseTimerRef.current = setTimeout(() => {
+      setOpenPopover((prev) => (!id || prev?.id === id ? null : prev));
+    }, 150);
+  }, [cancelPopoverClose]);
+
+  const showItemPopover = useCallback(
+    (item: DockItemConfig, el: HTMLElement) => {
+      cancelPopoverClose();
+      setTooltip(null);
+      const rect = el.getBoundingClientRect();
+      setOpenPopover({
+        id: item.id,
+        x: Math.min(Math.max(rect.left + rect.width / 2, 130), window.innerWidth - 130),
+        bottom: Math.max(0, window.innerHeight - rect.top),
+      });
+      item.onPopoverOpen?.();
+    },
+    [cancelPopoverClose]
+  );
+
+  const showTooltip = useCallback((id: string, el: HTMLElement, content: React.ReactNode) => {
+    cancelPopoverClose();
+    setOpenPopover(null);
+    const rect = el.getBoundingClientRect();
+    setTooltip({
+      id,
+      content,
+      x: rect.left + rect.width / 2,
+      bottom: Math.max(12, window.innerHeight - rect.top + 14),
+    });
+  }, [cancelPopoverClose]);
+
+  const hideTooltip = useCallback((id: string) => {
+    setTooltip((prev) => (prev?.id === id ? null : prev));
+  }, []);
+
+  useEffect(() => {
+    if (!openPopover) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        cancelPopoverClose();
+        setOpenPopover(null);
+      }
+    };
+    const handleResize = () => {
+      cancelPopoverClose();
+      setOpenPopover(null);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [openPopover, cancelPopoverClose]);
+
+  useEffect(() => {
+    return () => cancelPopoverClose();
+  }, [cancelPopoverClose]);
+
+  const activePopoverItem = openPopover
+    ? sections
+        .flatMap((s) => s.items)
+        .find((i) => i.id === openPopover.id && i.popover)
+    : undefined;
 
   useEffect(() => {
     setMounted(true);
@@ -130,7 +220,11 @@ export function AppDock({
     >
       <nav
         aria-label="macOS Desktop Dock Navigation"
-        className="pointer-events-auto flex items-center h-[60px] sm:h-[66px] rounded-2xl sm:rounded-full border border-zinc-800 bg-[#12100E]/95 backdrop-blur-3xl px-2 sm:px-3.5 xl:px-5 py-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] gap-0.5 xl:gap-1.5 transition-all duration-200 max-w-[calc(100vw-1.5rem)] overflow-x-auto [&::-webkit-scrollbar]:hidden"
+        onScroll={() => {
+          setTooltip(null);
+          setOpenPopover(null);
+        }}
+        className="pointer-events-auto flex items-center h-[60px] sm:h-[66px] rounded-2xl sm:rounded-full border border-zinc-800 bg-[#12100E]/95 backdrop-blur-3xl px-2 sm:px-3.5 xl:px-5 py-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)] gap-0.5 xl:gap-1.5 transition-all duration-200 max-w-[calc(100vw-1.5rem)] overflow-x-auto lg:overflow-visible [&::-webkit-scrollbar]:hidden"
         style={{
           WebkitBackdropFilter: "blur(32px) saturate(190%)",
           backdropFilter: "blur(32px) saturate(190%)",
@@ -140,11 +234,7 @@ export function AppDock({
       >
         {/* Brand Icon */}
         {brand && (
-          <div
-            className="relative flex items-center justify-center shrink-0 ml-0.5 mr-1 sm:mr-1.5"
-            onMouseEnter={() => setHoveredId("brand")}
-            onMouseLeave={() => setHoveredId((prev) => (prev === "brand" ? null : prev))}
-          >
+          <div className="relative flex items-center justify-center shrink-0 ml-0.5 mr-1 sm:mr-1.5">
             <Link
               href={brand.href}
               className="flex shrink-0 aspect-square items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none"
@@ -166,14 +256,21 @@ export function AppDock({
 
               {section.items.map((item) => {
                 const Icon = item.icon;
-                const isHovered = hoveredId === item.id;
 
                 return (
                   <div
                     key={item.id}
                     className="relative flex items-center justify-center shrink-0"
-                    onMouseEnter={() => setHoveredId(item.id)}
-                    onMouseLeave={() => setHoveredId((prev) => (prev === item.id ? null : prev))}
+                    onMouseEnter={(e) => {
+                      if (item.popover) {
+                        showItemPopover(item, e.currentTarget);
+                      }
+                    }}
+                    onMouseLeave={() => {
+                      if (item.popover) {
+                        schedulePopoverClose(item.id);
+                      }
+                    }}
                   >
                     <Link
                       href={item.href}
@@ -181,6 +278,8 @@ export function AppDock({
                         if (item.href === "#" || item.href.startsWith("#")) {
                           e.preventDefault();
                         }
+                        cancelPopoverClose();
+                        setOpenPopover(null);
                         item.onClick?.();
                       }}
                       aria-label={item.label}
@@ -224,19 +323,6 @@ export function AppDock({
                         </span>
                       )}
                     </Link>
-
-                    {/* Tooltip Above */}
-                    {isHovered && (
-                      <div
-                        role="tooltip"
-                        className="absolute bottom-full mb-3.5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center"
-                      >
-                        <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-2xl whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
-                          {item.label}
-                        </div>
-                        <div className="w-2 h-1 border-x-4 border-x-transparent border-t-4 border-t-zinc-900" />
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -248,8 +334,14 @@ export function AppDock({
         <div className="w-[1px] h-6 bg-zinc-400/20 shadow-[1px_0_0_0_rgba(255,255,255,0.5)] mx-1 sm:mx-1.5 shrink-0" />
         <div
           className="relative flex items-center justify-center shrink-0"
-          onMouseEnter={() => setHoveredId("theme-switcher")}
-          onMouseLeave={() => setHoveredId((prev) => (prev === "theme-switcher" ? null : prev))}
+          onMouseEnter={(e) =>
+            showTooltip(
+              "theme-switcher",
+              e.currentTarget,
+              theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
+            )
+          }
+          onMouseLeave={() => hideTooltip("theme-switcher")}
         >
           <button
             type="button"
@@ -262,18 +354,6 @@ export function AppDock({
               {theme === "dark" ? "Light" : "Dark"}
             </span>
           </button>
-
-          {hoveredId === "theme-switcher" && (
-            <div
-              role="tooltip"
-              className="absolute bottom-full mb-3.5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center"
-            >
-              <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-2xl whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
-                {theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              </div>
-              <div className="w-2 h-1 border-x-4 border-x-transparent border-t-4 border-t-zinc-900" />
-            </div>
-          )}
         </div>
 
         {/* Layout Variety Switcher (Sidebar ⇄ Dock) */}
@@ -282,8 +362,10 @@ export function AppDock({
             <div className="w-[1px] h-6 bg-zinc-400/20 shadow-[1px_0_0_0_rgba(255,255,255,0.5)] mx-1 sm:mx-1.5 shrink-0" />
             <div
               className="relative flex items-center justify-center shrink-0"
-              onMouseEnter={() => setHoveredId("layout-switcher")}
-              onMouseLeave={() => setHoveredId((prev) => (prev === "layout-switcher" ? null : prev))}
+              onMouseEnter={(e) =>
+                showTooltip("layout-switcher", e.currentTarget, "Switch to Sidebar Layout")
+              }
+              onMouseLeave={() => hideTooltip("layout-switcher")}
             >
               <button
                 type="button"
@@ -296,19 +378,6 @@ export function AppDock({
                   Sidebar
                 </span>
               </button>
-
-              {/* Tooltip Above */}
-              {hoveredId === "layout-switcher" && (
-                <div
-                  role="tooltip"
-                  className="absolute bottom-full mb-3.5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center"
-                >
-                  <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-2xl whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
-                    Switch to Sidebar Layout
-                  </div>
-                  <div className="w-2 h-1 border-x-4 border-x-transparent border-t-4 border-t-zinc-900" />
-                </div>
-              )}
             </div>
           </>
         )}
@@ -321,8 +390,20 @@ export function AppDock({
             <div
               ref={accountRef}
               className="relative flex items-center justify-center shrink-0"
-              onMouseEnter={() => setHoveredId("user")}
-              onMouseLeave={() => setHoveredId((prev) => (prev === "user" ? null : prev))}
+              onMouseEnter={(e) =>
+                showTooltip(
+                  "user",
+                  e.currentTarget,
+                  <>
+                    <span>{user.name}</span>
+                    <span className="text-zinc-400 mx-1.5">•</span>
+                    <span className="text-[#FEF3C7]">
+                      {user.roleDisplay || user.role || "User"}
+                    </span>
+                  </>
+                )
+              }
+              onMouseLeave={() => hideTooltip("user")}
             >
               <button
                 type="button"
@@ -334,21 +415,6 @@ export function AppDock({
               >
                 {user.initials}
               </button>
-
-              {/* User Hover Tooltip Above */}
-              {hoveredId === "user" && !showAccountMenu && (
-                <div
-                  role="tooltip"
-                  className="absolute bottom-full mb-3.5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center"
-                >
-                  <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-2xl whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
-                    <span>{user.name}</span>
-                    <span className="text-zinc-400 mx-1.5">•</span>
-                    <span className="text-[#FEF3C7]">{user.roleDisplay || user.role || "User"}</span>
-                  </div>
-                  <div className="w-2 h-1 border-x-4 border-x-transparent border-t-4 border-t-zinc-900" />
-                </div>
-              )}
 
               {/* Account Popover Menu Rendered in Body Portal */}
               {mounted && showAccountMenu && menuCoords && typeof document !== "undefined" && createPortal(
@@ -411,6 +477,64 @@ export function AppDock({
           </>
         )}
       </nav>
+
+      {/* Interactive Shortcut Popover Rendered in Body Portal (Projects / Tasks) */}
+      {mounted &&
+        openPopover &&
+        activePopoverItem &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="menu"
+            aria-label={`${activePopoverItem.label} shortcuts`}
+            style={{
+              position: "fixed",
+              left: `${openPopover.x}px`,
+              bottom: `${openPopover.bottom}px`,
+              zIndex: 99998,
+            }}
+            onMouseEnter={cancelPopoverClose}
+            onMouseLeave={() => schedulePopoverClose(openPopover.id)}
+            onClick={(e) => {
+              const target = e.target as HTMLElement;
+              if (target.closest("a, button")) {
+                cancelPopoverClose();
+                setOpenPopover(null);
+              }
+            }}
+            className="-translate-x-1/2 pb-3.5 pointer-events-auto flex flex-col items-center animate-in fade-in slide-in-from-bottom-1 duration-150"
+          >
+            <div className="w-60 rounded-2xl border border-zinc-800 bg-[#12100E]/98 backdrop-blur-2xl p-1.5 shadow-[0_24px_50px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.06)]">
+              {activePopoverItem.popover}
+            </div>
+            <div className="w-2 h-1 border-x-4 border-x-transparent border-t-4 border-t-zinc-800" />
+          </div>,
+          document.body
+        )}
+
+      {/* Active Dock Hover Tooltip Rendered in Body Portal (for action/avatar icons) */}
+      {mounted &&
+        tooltip &&
+        !(tooltip.id === "user" && showAccountMenu) &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="tooltip"
+            style={{
+              position: "fixed",
+              left: `${tooltip.x}px`,
+              bottom: `${tooltip.bottom}px`,
+              zIndex: 99998,
+            }}
+            className="-translate-x-1/2 pointer-events-none flex flex-col items-center"
+          >
+            <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white shadow-2xl whitespace-nowrap animate-in fade-in zoom-in-95 duration-150">
+              {tooltip.content}
+            </div>
+            <div className="w-2 h-1 border-x-4 border-x-transparent border-t-4 border-t-zinc-900" />
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -4,9 +4,11 @@ import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  ArrowRight,
   Building2,
   Calendar,
   ChevronDown,
+  ChevronRight,
   FolderKanban,
   CheckSquare,
   LayoutDashboard,
@@ -44,6 +46,8 @@ export function FreelancerSidebar({
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const { desktopNavMode, toggleDesktopNavMode } = useDashboard();
+  const [userId, setUserId] = useState<string | null>(initialUser?.id || null);
+  const [userReqlyId, setUserReqlyId] = useState<string>("");
   const [userEmail, setUserEmail] = useState<string | null>(initialUser?.email || null);
   const [userRole, setUserRole] = useState<string>(initialUser?.role || "freelancer");
   const [userNameState, setUserNameState] = useState<string>(initialUser?.name || "");
@@ -58,6 +62,9 @@ export function FreelancerSidebar({
         .then((data) => {
           const resolvedUser = data?.user;
           if ((data?.authenticated || data?.actorType) && resolvedUser) {
+            if (typeof resolvedUser.id === "string") setUserId(resolvedUser.id);
+            if (typeof resolvedUser.reqlyId === "string") setUserReqlyId(resolvedUser.reqlyId);
+            else if (typeof resolvedUser.username === "string") setUserReqlyId(resolvedUser.username);
             setUserEmail(resolvedUser.email || resolvedUser.username || "");
             setUserRole(
               data?.actorType === "team_user"
@@ -283,6 +290,459 @@ export function FreelancerSidebar({
     },
   ];
 
+  const [dockProjects, setDockProjects] = useState<{ id: string; name: string }[]>([]);
+  const [dockProjectsLoading, setDockProjectsLoading] = useState(false);
+  const [dockProjectsError, setDockProjectsError] = useState(false);
+  const dockProjectsFetchedAtRef = useRef<number>(0);
+  const dockProjectsInFlightRef = useRef<boolean>(false);
+
+  const loadDockProjects = () => {
+    const now = Date.now();
+    if (dockProjectsInFlightRef.current) return;
+    if (dockProjectsFetchedAtRef.current && now - dockProjectsFetchedAtRef.current < 60_000) {
+      return;
+    }
+    dockProjectsInFlightRef.current = true;
+    setDockProjectsLoading(dockProjects.length === 0);
+    setDockProjectsError(false);
+
+    fetch("/api/projects", { headers: { "x-skip-loader": "1" } })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load projects");
+        return res.json();
+      })
+      .then((data) => {
+        const list = Array.isArray(data?.projects) ? data.projects : [];
+        const normalized = list
+          .filter(
+            (p: unknown): p is { id: string; name: string } =>
+              Boolean(
+                p &&
+                  typeof p === "object" &&
+                  typeof (p as { id?: unknown }).id === "string" &&
+                  (p as { id: string }).id.length > 0 &&
+                  typeof (p as { name?: unknown }).name === "string"
+              )
+          )
+          .map((p: { id: string; name: string }) => ({ id: p.id, name: p.name }));
+        setDockProjects(normalized);
+        dockProjectsFetchedAtRef.current = Date.now();
+      })
+      .catch(() => {
+        setDockProjectsError(true);
+      })
+      .finally(() => {
+        dockProjectsInFlightRef.current = false;
+        setDockProjectsLoading(false);
+      });
+  };
+
+  const [dockTasks, setDockTasks] = useState<
+    { id: string; title: string; status: string; projectName?: string }[]
+  >([]);
+  const [dockStories, setDockStories] = useState<
+    { id: string; title: string; status: string; projectId: string; projectName?: string }[]
+  >([]);
+  const [dockTasksLoading, setDockTasksLoading] = useState(false);
+  const [dockTasksError, setDockTasksError] = useState(false);
+  const dockTasksFetchedAtRef = useRef<number>(0);
+  const dockTasksInFlightRef = useRef<boolean>(false);
+
+  const loadDockTasks = () => {
+    const now = Date.now();
+    if (dockTasksInFlightRef.current) return;
+    if (dockTasksFetchedAtRef.current && now - dockTasksFetchedAtRef.current < 60_000) {
+      return;
+    }
+    dockTasksInFlightRef.current = true;
+    setDockTasksLoading(dockTasks.length === 0 && dockStories.length === 0);
+    setDockTasksError(false);
+
+    const headers = { "x-skip-loader": "1" };
+
+    const tasksPromise = fetch("/api/tasks", { headers })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load tasks");
+        return res.json();
+      })
+      .then((data) => {
+        const list = Array.isArray(data?.tasks) ? data.tasks : [];
+        return list
+          .filter((t: unknown) => {
+            if (!t || typeof t !== "object") return false;
+            const task = t as {
+              id?: unknown;
+              title?: unknown;
+              status?: unknown;
+              assignee_id?: unknown;
+              assignees?: unknown;
+            };
+            if (typeof task.id !== "string" || !task.id) return false;
+            if (typeof task.title !== "string") return false;
+            const st = typeof task.status === "string" ? task.status.toLowerCase() : "";
+            if (st === "done" || st === "completed") return false;
+            if (!userId) return false;
+            if (task.assignee_id === userId) return true;
+            if (Array.isArray(task.assignees)) {
+              return task.assignees.some(
+                (a: unknown) =>
+                  a &&
+                  typeof a === "object" &&
+                  (a as { id?: unknown }).id === userId
+              );
+            }
+            return false;
+          })
+          .map(
+            (t: {
+              id: string;
+              title: string;
+              status?: string;
+              project?: { name?: string } | null;
+              project_name?: string;
+            }) => ({
+              id: t.id,
+              title: t.title,
+              status: typeof t.status === "string" ? t.status : "todo",
+              projectName: t.project?.name || t.project_name || undefined,
+            })
+          );
+      });
+
+    const projectsPromise =
+      dockProjects.length > 0
+        ? Promise.resolve(dockProjects)
+        : fetch("/api/projects", { headers })
+            .then((res) => (res.ok ? res.json() : { projects: [] }))
+            .then((data) => {
+              const list = Array.isArray(data?.projects) ? data.projects : [];
+              const normalized = list
+                .filter(
+                  (p: unknown): p is { id: string; name: string } =>
+                    Boolean(
+                      p &&
+                        typeof p === "object" &&
+                        typeof (p as { id?: unknown }).id === "string" &&
+                        (p as { id: string }).id.length > 0 &&
+                        typeof (p as { name?: unknown }).name === "string"
+                    )
+                )
+                .map((p: { id: string; name: string }) => ({ id: p.id, name: p.name }));
+              if (normalized.length > 0) {
+                setDockProjects(normalized);
+                dockProjectsFetchedAtRef.current = Date.now();
+              }
+              return normalized;
+            })
+            .catch(() => [] as { id: string; name: string }[]);
+
+    const storiesPromise = projectsPromise.then((projs: { id: string; name: string }[]) => {
+      if (!projs.length || !userId) return [];
+      const projectNameById = new Map<string, string>(projs.map((p) => [p.id, p.name]));
+      const myReqly = userReqlyId.toLowerCase().trim();
+
+      return Promise.all(
+        projs.slice(0, 10).map((p) =>
+          fetch(`/api/stories?projectId=${encodeURIComponent(p.id)}`, { headers })
+            .then((r) => (r.ok ? r.json() : { stories: [] }))
+            .then((d) => (Array.isArray(d?.stories) ? d.stories : []))
+            .catch(() => [])
+        )
+      ).then((groups) => {
+        const flat = groups.flat();
+        return flat
+          .filter((s: unknown) => {
+            if (!s || typeof s !== "object") return false;
+            const story = s as {
+              id?: unknown;
+              title?: unknown;
+              project_id?: unknown;
+              status?: unknown;
+              reviewers?: unknown;
+              reviewer_ids?: unknown;
+            };
+            if (typeof story.id !== "string" || !story.id) return false;
+            if (typeof story.title !== "string") return false;
+            if (typeof story.project_id !== "string" || !story.project_id) return false;
+            const st = typeof story.status === "string" ? story.status.toLowerCase() : "";
+            if (st === "approved" || st === "completed" || st === "done") return false;
+
+            if (Array.isArray(story.reviewers) && story.reviewers.length > 0) {
+              return story.reviewers.some((r: unknown) => {
+                if (!r || typeof r !== "object") return false;
+                const rev = r as {
+                  team_user_id?: unknown;
+                  id?: unknown;
+                  username?: unknown;
+                };
+                if (rev.team_user_id === userId || rev.id === userId) return true;
+                if (
+                  myReqly &&
+                  typeof rev.username === "string" &&
+                  rev.username.toLowerCase().trim() === myReqly
+                ) {
+                  return true;
+                }
+                return false;
+              });
+            }
+            if (Array.isArray(story.reviewer_ids)) {
+              return story.reviewer_ids.includes(userId);
+            }
+            return false;
+          })
+          .map(
+            (s: {
+              id: string;
+              title: string;
+              project_id: string;
+              status?: string;
+            }) => ({
+              id: s.id,
+              title: s.title,
+              projectId: s.project_id,
+              status: typeof s.status === "string" ? s.status : "draft",
+              projectName: projectNameById.get(s.project_id),
+            })
+          );
+      });
+    });
+
+    Promise.all([tasksPromise, storiesPromise])
+      .then(([assignedTasks, assignedStories]) => {
+        setDockTasks(assignedTasks);
+        setDockStories(assignedStories);
+        dockTasksFetchedAtRef.current = Date.now();
+      })
+      .catch(() => {
+        setDockTasksError(true);
+      })
+      .finally(() => {
+        dockTasksInFlightRef.current = false;
+        setDockTasksLoading(false);
+      });
+  };
+
+  const renderDockTasksPopover = () => {
+    const visibleStories = dockStories.slice(0, 5);
+    const visibleTasks = dockTasks.slice(0, 5);
+
+    const statusDotClass = (status: string) => {
+      const s = status.toLowerCase();
+      if (s === "in_progress") return "bg-[#FB923C] shadow-[0_0_6px_rgba(251,146,60,0.7)]";
+      if (s === "in_review" || s === "review" || s === "pending_review") return "bg-sky-400";
+      if (s === "blocked" || s === "changes_requested") return "bg-rose-400";
+      return "bg-zinc-500";
+    };
+
+    return (
+      <div className="flex flex-col">
+        {dockTasksLoading ? (
+          <div className="space-y-1.5 px-2 py-2.5">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-7 rounded-lg bg-white/5 animate-pulse" />
+            ))}
+          </div>
+        ) : dockTasksError ? (
+          <p className="px-2.5 py-4 text-[11px] text-zinc-400 text-center">
+            Couldn&apos;t load assignments
+          </p>
+        ) : (
+          <div className="max-h-72 overflow-y-auto space-y-1">
+            {/* Assigned Stories Section */}
+            <div>
+              <div className="flex items-center justify-between px-2.5 py-1 border-b border-white/8">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Assigned Stories
+                </span>
+                <span className="text-[10px] font-medium text-zinc-500">
+                  {dockStories.length}
+                </span>
+              </div>
+              <div className="py-1 space-y-0.5">
+                {visibleStories.length === 0 ? (
+                  <p className="px-2.5 py-1.5 text-[11px] text-zinc-500">
+                    No assigned stories
+                  </p>
+                ) : (
+                  visibleStories.map((story) => (
+                    <Link
+                      key={story.id}
+                      href={`/tasks?tab=stories&projectId=${encodeURIComponent(story.projectId)}`}
+                      role="menuitem"
+                      className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#F97316]/15 transition-colors"
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full shrink-0 ${statusDotClass(story.status)}`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-stone-200 group-hover:text-[#FDBA74] transition-colors leading-tight">
+                          {story.title}
+                        </p>
+                        {story.projectName && (
+                          <p className="truncate text-[10px] text-zinc-500 leading-tight mt-0.5">
+                            {story.projectName}
+                          </p>
+                        )}
+                      </div>
+                      <ChevronRight
+                        size={12}
+                        className="shrink-0 opacity-0 group-hover:opacity-100 text-[#FB923C] transition-opacity"
+                      />
+                    </Link>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Assigned Tasks Section */}
+            <div className="border-t border-white/8 pt-1">
+              <div className="flex items-center justify-between px-2.5 py-1 border-b border-white/8">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Assigned Tasks
+                </span>
+                <span className="text-[10px] font-medium text-zinc-500">
+                  {dockTasks.length}
+                </span>
+              </div>
+              <div className="py-1 space-y-0.5">
+                {visibleTasks.length === 0 ? (
+                  <p className="px-2.5 py-1.5 text-[11px] text-zinc-500">
+                    No assigned tasks
+                  </p>
+                ) : (
+                  visibleTasks.map((task) => (
+                    <Link
+                      key={task.id}
+                      href={`/tasks?taskId=${encodeURIComponent(task.id)}`}
+                      role="menuitem"
+                      className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#F97316]/15 transition-colors"
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full shrink-0 ${statusDotClass(task.status)}`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium text-stone-200 group-hover:text-[#FDBA74] transition-colors leading-tight">
+                          {task.title}
+                        </p>
+                        {task.projectName && (
+                          <p className="truncate text-[10px] text-zinc-500 leading-tight mt-0.5">
+                            {task.projectName}
+                          </p>
+                        )}
+                      </div>
+                      <ChevronRight
+                        size={12}
+                        className="shrink-0 opacity-0 group-hover:opacity-100 text-[#FB923C] transition-opacity"
+                      />
+                    </Link>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="border-t border-white/8 pt-1 mt-0.5 flex items-center gap-1">
+          <Link
+            href="/tasks?tab=stories"
+            role="menuitem"
+            className="flex-1 text-center rounded-lg px-2 py-1.5 text-[11px] font-semibold text-zinc-300 hover:bg-white/8 hover:text-white transition-colors"
+          >
+            All stories
+          </Link>
+          <span className="h-3 w-px bg-white/10" aria-hidden="true" />
+          <Link
+            href="/tasks"
+            role="menuitem"
+            className="flex-1 flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-[#FDBA74] hover:bg-[#F97316]/15 transition-colors"
+          >
+            <span>All tasks</span>
+            <ArrowRight size={11} />
+          </Link>
+        </div>
+      </div>
+    );
+  };
+
+  const renderDockProjectPopover = (mode: "projects" | "tasks") => {
+    const isTasks = mode === "tasks";
+    const visibleProjects = dockProjects.slice(0, 8);
+    const Icon = isTasks ? CheckSquare : FolderKanban;
+
+    return (
+      <div className="flex flex-col">
+        <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-white/8">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            {isTasks ? "Tasks by Project" : "Projects"}
+          </span>
+          {!dockProjectsLoading && dockProjects.length > 0 && (
+            <span className="text-[10px] font-medium text-zinc-500">
+              {dockProjects.length}
+            </span>
+          )}
+        </div>
+
+        <div className="py-1 max-h-60 overflow-y-auto space-y-0.5">
+          {dockProjectsLoading ? (
+            <div className="space-y-1.5 px-2 py-2">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="h-6 rounded-lg bg-white/5 animate-pulse"
+                />
+              ))}
+            </div>
+          ) : dockProjectsError ? (
+            <p className="px-2.5 py-3 text-[11px] text-zinc-400 text-center">
+              Couldn&apos;t load projects
+            </p>
+          ) : visibleProjects.length === 0 ? (
+            <p className="px-2.5 py-3 text-[11px] text-zinc-400 text-center">
+              No projects yet
+            </p>
+          ) : (
+            visibleProjects.map((proj) => (
+              <Link
+                key={proj.id}
+                href={
+                  isTasks
+                    ? `/tasks?projectId=${encodeURIComponent(proj.id)}`
+                    : `/project/${encodeURIComponent(proj.id)}`
+                }
+                role="menuitem"
+                className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-stone-300 hover:bg-[#F97316]/15 hover:text-[#FDBA74] transition-colors"
+              >
+                <Icon
+                  size={13}
+                  className="shrink-0 text-zinc-500 group-hover:text-[#FB923C] transition-colors"
+                />
+                <span className="truncate flex-1">{proj.name}</span>
+                <ChevronRight
+                  size={12}
+                  className="shrink-0 opacity-0 group-hover:opacity-100 text-[#FB923C] transition-opacity"
+                />
+              </Link>
+            ))
+          )}
+        </div>
+
+        <div className="border-t border-white/8 pt-1 mt-0.5">
+          <Link
+            href={isTasks ? "/tasks" : "/projects"}
+            role="menuitem"
+            className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-[#FDBA74] hover:bg-[#F97316]/15 transition-colors"
+          >
+            <span>{isTasks ? "View all tasks" : "View all projects"}</span>
+            <ArrowRight size={12} />
+          </Link>
+        </div>
+      </div>
+    );
+  };
+
   const desktopDockSections: DockSectionConfig[] = [
     {
       id: "dock-workspace",
@@ -300,6 +760,8 @@ export function FreelancerSidebar({
           href: "/projects",
           icon: FolderKanban,
           isActive: isProjectsActive,
+          popover: renderDockProjectPopover("projects"),
+          onPopoverOpen: loadDockProjects,
         },
         {
           id: "dock-tasks",
@@ -307,6 +769,8 @@ export function FreelancerSidebar({
           href: "/tasks",
           icon: CheckSquare,
           isActive: isTasksActive,
+          popover: renderDockTasksPopover(),
+          onPopoverOpen: loadDockTasks,
         },
         {
           id: "dock-meetings",

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { createPortal } from "react-dom";
 import { PRODUCT_NAME } from "@/lib/brand";
 
 export interface ReqlyLogoProps {
@@ -32,11 +33,11 @@ const SIZE_MAP = {
 };
 
 const EASTER_EGG_MESSAGES = [
-  "Zero bugs… probably.",
-  "Requirements → Delivery → Coffee.",
-  "Ship it.",
-  "Built for builders.",
-  "Plot twist: the spec changed.",
+  "Zero bugs… probably. 🐛🤞",
+  "Requirements → Delivery → Coffee. ☕",
+  "Ship it. 🚀",
+  "Built for builders. 🛠️",
+  "Plot twist: the spec changed. 🫠",
 ];
 
 const HOURLY_PEEK_MS = 60 * 60 * 1000;
@@ -63,7 +64,12 @@ export function ReqlyLogoMark({
   const [hovered, setHovered] = React.useState(false);
   const [autoPeek, setAutoPeek] = React.useState(false);
   const [eggMessage, setEggMessage] = React.useState<string | null>(null);
-  const [placeBelow, setPlaceBelow] = React.useState(false);
+  const [tooltipCoords, setTooltipCoords] = React.useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+    placeBelow: boolean;
+  } | null>(null);
   const holdTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoHideTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const msgIndexRef = React.useRef(0);
@@ -73,7 +79,7 @@ export function ReqlyLogoMark({
   const pickMessage = React.useCallback(() => {
     const hour = new Date().getHours();
     if (hour >= 0 && hour < 5) {
-      return "Still shipping? Respect. ✦";
+      return "Still shipping? Respect. 🌙✦";
     }
     const msg = EASTER_EGG_MESSAGES[msgIndexRef.current % EASTER_EGG_MESSAGES.length];
     msgIndexRef.current += 1;
@@ -81,11 +87,31 @@ export function ReqlyLogoMark({
   }, []);
 
   const updateTooltipPlacement = React.useCallback(() => {
-    if (containerRef.current) {
+    if (containerRef.current && typeof window !== "undefined") {
       const rect = containerRef.current.getBoundingClientRect();
-      setPlaceBelow(rect.top < 80);
+      const below = rect.top < 80;
+      setTooltipCoords(
+        below
+          ? { left: rect.left, top: rect.bottom + 12, placeBelow: true }
+          : {
+              left: rect.left + rect.width / 2,
+              bottom: window.innerHeight - rect.top + 12,
+              placeBelow: false,
+            }
+      );
     }
   }, []);
+
+  React.useEffect(() => {
+    if (!eggMessage) return;
+    updateTooltipPlacement();
+    window.addEventListener("resize", updateTooltipPlacement);
+    window.addEventListener("scroll", updateTooltipPlacement, true);
+    return () => {
+      window.removeEventListener("resize", updateTooltipPlacement);
+      window.removeEventListener("scroll", updateTooltipPlacement, true);
+    };
+  }, [eggMessage, updateTooltipPlacement]);
 
   const handleMouseEnter = () => {
     setHovered(true);
@@ -157,26 +183,38 @@ export function ReqlyLogoMark({
         }`}
       />
 
-      {/* Hidden hover / hourly Easter egg tooltip */}
-      {eggMessage && (
-        <div
-          role="tooltip"
-          className={`pointer-events-none absolute z-50 whitespace-nowrap rounded-lg border border-[#F97316]/50 bg-[#12100E]/95 px-2.5 py-1 text-[10px] font-semibold text-[#FDBA74] shadow-[0_8px_24px_rgba(249,115,22,0.28)] backdrop-blur-md animate-in fade-in duration-150 ${
-            placeBelow
-              ? "left-0 top-full mt-3 slide-in-from-top-1"
-              : "left-1/2 bottom-full mb-3 -translate-x-1/2 slide-in-from-bottom-1"
-          }`}
-        >
-          {eggMessage}
-          <span
-            className={`absolute border-4 border-transparent ${
-              placeBelow
-                ? "left-3 bottom-full border-b-[#F97316]/50"
-                : "left-1/2 top-full -translate-x-1/2 border-t-[#F97316]/50"
+      {/* Hidden hover / hourly Easter egg tooltip rendered in portal to avoid dock overflow clipping */}
+      {eggMessage &&
+        tooltipCoords &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="tooltip"
+            style={{
+              position: "fixed",
+              left: `${tooltipCoords.left}px`,
+              ...(tooltipCoords.placeBelow
+                ? { top: `${tooltipCoords.top}px` }
+                : { bottom: `${tooltipCoords.bottom}px` }),
+              zIndex: 99998,
+            }}
+            className={`pointer-events-none whitespace-nowrap rounded-xl border border-[#F97316]/50 bg-[#12100E]/95 px-3.5 py-1.5 text-xs font-semibold text-[#FDBA74] shadow-[0_8px_24px_rgba(249,115,22,0.28)] backdrop-blur-md animate-in fade-in duration-150 ${
+              tooltipCoords.placeBelow
+                ? "slide-in-from-top-1"
+                : "-translate-x-1/2 slide-in-from-bottom-1"
             }`}
-          />
-        </div>
-      )}
+          >
+            {eggMessage}
+            <span
+              className={`absolute border-4 border-transparent ${
+                tooltipCoords.placeBelow
+                  ? "left-3 bottom-full border-b-[#F97316]/50"
+                  : "left-1/2 top-full -translate-x-1/2 border-t-[#F97316]/50"
+              }`}
+            />
+          </div>,
+          document.body
+        )}
 
       <svg
         viewBox="0 0 32 32"
