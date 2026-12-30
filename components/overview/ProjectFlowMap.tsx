@@ -1913,10 +1913,7 @@ export function ProjectFlowMap({
         )}
 
         {!loading && !error && layout && (
-          <div
-            className="origin-top-left transition-transform duration-200"
-            style={{ transform: `scale(${zoom})`, width: layout.width }}
-          >
+          <div style={{ zoom, width: layout.width }}>
             {/* Stage Headers (mirrored around center Project Hub) */}
             <div className="relative mb-3 h-6" style={{ width: layout.width }}>
               {layout.stageHeaders.map((st, idx) => (
