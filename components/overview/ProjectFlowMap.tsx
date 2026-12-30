@@ -365,7 +365,8 @@ export function ProjectFlowMap({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FlowFilter>("all");
-  const [isAnimated, setIsAnimated] = useState(true);
+  const [isLive, setIsLive] = useState(true);
+  const wasLiveRef = useRef(true);
   const [zoom, setZoom] = useState(1);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -433,15 +434,6 @@ export function ProjectFlowMap({
     }
   }, [fixedProjectId, projects, selectedProjectId]);
 
-  useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setIsAnimated(false);
-    }
-  }, []);
-
   const fetchFlowData = React.useCallback(
     async (projectId: string, options?: { silent?: boolean; signal?: AbortSignal }) => {
       if (!options?.silent) {
@@ -458,6 +450,7 @@ export function ProjectFlowMap({
         );
         if (!res.ok) throw new Error(`Failed to load flow (${res.status})`);
         const data = (await res.json()) as FlowPayload;
+        if (options?.signal?.aborted) return;
         const prev = prevFlowRef.current;
         if (options?.silent && prev && prev.project.id === data.project.id) {
           const evt = diffFlowActivity(prev, data);
@@ -501,8 +494,22 @@ export function ProjectFlowMap({
   // Real-time Socket.IO subscription with automatic fallback poll when WS is unreachable
   useEffect(() => {
     if (!selectedProjectId) return;
+    if (!isLive) {
+      wasLiveRef.current = false;
+      setActivityEvent(null);
+      return;
+    }
+
+    const resumingFromPause = !wasLiveRef.current;
+    wasLiveRef.current = true;
+    const controller = new AbortController();
     const socket = getRealtimeSocket();
     let timer: ReturnType<typeof setTimeout> | null = null;
+
+    if (resumingFromPause) {
+      setNowMs(Date.now());
+      void fetchFlowData(selectedProjectId, { silent: true, signal: controller.signal });
+    }
 
     const joinRoom = () => {
       socket.emit("project:join", { projectId: selectedProjectId });
@@ -519,7 +526,7 @@ export function ProjectFlowMap({
       if (payload?.epicId) triggerNodeFlash(`e:${payload.epicId}`);
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        void fetchFlowData(selectedProjectId, { silent: true });
+        void fetchFlowData(selectedProjectId, { silent: true, signal: controller.signal });
       }, 300);
     };
 
@@ -535,11 +542,12 @@ export function ProjectFlowMap({
     // (e.g. if /socket.io isn't proxied in production yet).
     const pollId = setInterval(() => {
       if (document.visibilityState === "visible" && !socket.connected) {
-        void fetchFlowData(selectedProjectId, { silent: true });
+        void fetchFlowData(selectedProjectId, { silent: true, signal: controller.signal });
       }
     }, 4000);
 
     return () => {
+      controller.abort();
       clearInterval(pollId);
       if (timer) clearTimeout(timer);
       socket.off("connect", joinRoom);
@@ -550,7 +558,7 @@ export function ProjectFlowMap({
       socket.off("epic:updated", scheduleRefresh);
       socket.emit("project:leave", { projectId: selectedProjectId });
     };
-  }, [selectedProjectId, fetchFlowData, triggerNodeFlash]);
+  }, [selectedProjectId, isLive, fetchFlowData, triggerNodeFlash]);
 
   // Ctrl/Cmd + mouse wheel zoom on canvas
   useEffect(() => {
@@ -649,16 +657,17 @@ export function ProjectFlowMap({
     setIsPanning(false);
   };
 
-  // Tick every second only when there is at least one active timer
+  // Tick every second only when Live is on and there is at least one active timer
   const hasAnyLiveTimer = useMemo(
     () => Boolean(flowData?.tasks.some((t) => t.hasActiveTimer)),
     [flowData],
   );
   useEffect(() => {
-    if (!hasAnyLiveTimer) return;
+    if (!isLive || !hasAnyLiveTimer) return;
+    setNowMs(Date.now());
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [hasAnyLiveTimer]);
+  }, [isLive, hasAnyLiveTimer]);
 
   // Periodic 1-minute heartbeat pulse from the center Project Hub outward to all epic/module nodes
   const epicIdsRef = useRef<string[]>([]);
@@ -668,7 +677,7 @@ export function ProjectFlowMap({
   }, [flowData]);
 
   useEffect(() => {
-    if (!isAnimated || !selectedProjectId) {
+    if (!isLive || !selectedProjectId) {
       setIsBeating(false);
       return;
     }
@@ -699,7 +708,7 @@ export function ProjectFlowMap({
       if (arriveTimer) clearTimeout(arriveTimer);
       if (endTimer) clearTimeout(endTimer);
     };
-  }, [isAnimated, selectedProjectId, triggerNodeFlash]);
+  }, [isLive, selectedProjectId, triggerNodeFlash]);
 
   const layout = useMemo(() => {
     if (!flowData) return null;
@@ -1616,10 +1625,16 @@ export function ProjectFlowMap({
 
           <button
             type="button"
-            onClick={() => setIsAnimated((prev) => !prev)}
+            onClick={() => setIsLive((prev) => !prev)}
+            aria-pressed={isLive}
+            title={
+              isLive
+                ? "Live updates, timers & animations active — click to pause"
+                : "Paused — live updates, timers & animations frozen. Click to resume & sync"
+            }
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#2E2722] bg-[#0B0907] px-2.5 text-xs font-medium text-stone-200 hover:border-[#F97316]/60 transition cursor-pointer"
           >
-            {isAnimated ? (
+            {isLive ? (
               <>
                 <span className="h-2 w-2 rounded-full bg-emerald-500 reqly-flow-beacon" />
                 <span>Live</span>
@@ -1941,7 +1956,7 @@ export function ProjectFlowMap({
         }}
         className={`reqly-flow-canvas-bg relative flex-1 min-h-0 w-full overflow-auto px-4 sm:px-8 pt-5 pb-32 select-none ${
           isPanning ? "cursor-grabbing" : "cursor-grab"
-        } ${isAnimated ? "" : "reqly-flow-paused"}`}
+        } ${isLive ? "" : "reqly-flow-paused"}`}
       >
         {loading && (
           <div className="flex min-h-[380px] flex-col items-center justify-center gap-2 text-xs text-stone-400">
