@@ -2061,6 +2061,103 @@ html.light .reqly-thought-dot-sm {
   border-color: rgba(249, 115, 22, 0.38);
 }
 
+@keyframes reqly-voice-ring {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.78;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes reqly-voice-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.reqly-word {
+  display: inline-block;
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, filter, transform;
+}
+
+.reqly-word-hidden {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(3px);
+}
+
+.reqly-word-visible {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+@keyframes reqly-firefly-float {
+  0%, 100% {
+    transform: translateY(2px) scale(0.84);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translateY(-9px) scale(1.18);
+    opacity: 1;
+  }
+}
+
+@keyframes reqly-firefly-orbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.reqly-firefly-orbit {
+  animation: reqly-firefly-orbit 3.6s linear infinite;
+  will-change: transform;
+}
+
+.reqly-firefly-orbit-slow {
+  animation: reqly-firefly-orbit 5.2s linear infinite reverse;
+  will-change: transform;
+}
+
+.reqly-firefly-spark {
+  transform-origin: center;
+  animation: reqly-firefly-float 2.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.reqly-firefly-drift {
+  animation: reqly-firefly-float 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.reqly-voice-ring {
+  animation: reqly-voice-ring 1.9s ease-out infinite;
+}
+
+.reqly-voice-ring-delay {
+  animation-delay: 0.95s;
+}
+
+.reqly-voice-bar {
+  transform-origin: center;
+  animation: reqly-voice-bar 0.95s ease-in-out infinite;
+}
+
 .reqly-morph-left {
   animation: reqly-morph-left 1.8s ease-in-out infinite;
 }
@@ -2286,15 +2383,22 @@ html.light .reqly-halo-stage .reqly-halo-user-chip .text-amber-100\/90 {
 }
 
 html.obsidian .reqly-halo-stage textarea,
-html.light .reqly-halo-stage textarea {
+html.light .reqly-halo-stage textarea,
+html.obsidian .reqly-halo-stage input,
+html.light .reqly-halo-stage input {
   background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
   outline: none !important;
 }
 
-html.light .reqly-halo-stage textarea {
+html.light .reqly-halo-stage textarea,
+html.light .reqly-halo-stage input {
   color: #0F172A !important;
+}
+
+html.light .reqly-halo-stage input::placeholder {
+  color: #94A3B8 !important;
 }
 
 html.light .reqly-halo-composer {
@@ -2342,12 +2446,23 @@ html.light .reqly-halo-stage .bg-\[\#1A1614\]:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .reqly-word {
+    transition: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
   .reqly-halo-ring,
   .reqly-halo-ring::before,
   .reqly-visor-eye,
   .reqly-visor-look,
   .reqly-morph-left,
   .reqly-morph-right,
+  .reqly-voice-ring,
+  .reqly-voice-bar,
+  .reqly-firefly-spark,
+  .reqly-firefly-drift,
+  .reqly-firefly-orbit,
+  .reqly-firefly-orbit-slow,
   .reqly-thought-bubble,
   .reqly-thought-dot-lg,
   .reqly-thought-dot-sm,

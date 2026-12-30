@@ -83,6 +83,10 @@ export class BotChatDto {
   @IsOptional()
   @IsBoolean()
   allowWrites?: boolean;
+
+  @IsOptional()
+  @IsIn(['en-IN', 'en-US', 'ml-IN'])
+  lang?: 'en-IN' | 'en-US' | 'ml-IN';
 }
 
 export class UpdateAvatarStickerDto {

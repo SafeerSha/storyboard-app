@@ -114,4 +114,25 @@ describe('AiService runAgentWithTools', () => {
       expect(okRes.data.equals(fakePng)).toBe(true);
     }
   });
+
+  it('validates transcribeAudio input and returns plain transcribed text', async () => {
+    delete process.env.GEMINI_API_KEY;
+    const service = new AiService();
+
+    const unconfigured = await service.transcribeAudio(Buffer.from([1, 2, 3]), 'audio/webm');
+    expect(unconfigured.ok).toBe(false);
+
+    process.env.GEMINI_API_KEY = 'test-key-placeholder';
+    const empty = await service.transcribeAudio(Buffer.alloc(0), 'audio/webm');
+    expect(empty.ok).toBe(false);
+
+    const generateContent = vi.fn().mockResolvedValue({ text: 'Open flow map' });
+    vi.spyOn(
+      service as unknown as { getClient: () => unknown },
+      'getClient',
+    ).mockReturnValue({ models: { generateContent } });
+
+    const res = await service.transcribeAudio(Buffer.from([10, 20, 30]), 'audio/webm', 'en-IN');
+    expect(res).toEqual({ ok: true, text: 'Open flow map' });
+  });
 });

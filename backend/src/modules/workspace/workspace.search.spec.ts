@@ -548,4 +548,32 @@ describe('WorkspaceController semantic search & RAG', () => {
       { id: userB, name: 'Vivek', avatarSticker: null },
     ]);
   });
+
+  it('validates MIME type and calls transcribeAudio in transcribeBotAudio', async () => {
+    const transcribeAudio = vi.fn().mockResolvedValue({ ok: true, text: 'List active tasks' });
+    const { controller } = createController({
+      ai: { isConfigured: vi.fn().mockReturnValue(true), transcribeAudio },
+    });
+    const actor: AuthActor = { id: 'u1', actorType: 'freelancer', role: 'freelancer' };
+
+    await expect(
+      controller.transcribeBotAudio(undefined, {}, actor),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      controller.transcribeBotAudio(
+        { mimetype: 'text/html', size: 12, buffer: Buffer.from('<script>') },
+        {},
+        actor,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    const res = await controller.transcribeBotAudio(
+      { mimetype: 'audio/webm;codecs=opus', size: 100, buffer: Buffer.from([1, 2, 3, 4]) },
+      { lang: 'en-IN' },
+      actor,
+    );
+    expect(res).toEqual({ text: 'List active tasks' });
+    expect(transcribeAudio).toHaveBeenCalledWith(expect.any(Buffer), 'audio/webm', 'en-IN');
+  });
 });

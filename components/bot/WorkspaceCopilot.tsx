@@ -32,8 +32,10 @@ import {
   ShieldAlert,
   Wrench,
   Download,
+  Mic,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { VoiceControlOverlay } from "./VoiceControlOverlay";
 
 function CopilotVisorIcon({
   size = 22,
@@ -1480,6 +1482,7 @@ interface WorkspaceCopilotProps {
 export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const [isVoiceOpen, setIsVoiceOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   // Launcher pill state: idle shows robot icon only; hover/focus/click reveals the full labelled button
   const [isLauncherExpanded, setLauncherExpanded] = useState(false);
@@ -1509,7 +1512,7 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
 
   // Ambient "thinking" nudge bubble every 2 minutes while launcher is closed
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen || isVoiceOpen) {
       setThoughtPrompt(null);
       return;
     }
@@ -1559,17 +1562,25 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
     };
   }, [isOpen]);
 
-  // Global Keyboard Shortcut: Ctrl + J or Cmd + J and custom event trigger
+  // Global Keyboard Shortcuts: Ctrl/Cmd+J (Chat), Alt+V (Voice), and custom event trigger
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
+        setIsVoiceOpen(false);
         setIsOpen((prev) => !prev);
+      } else if (e.altKey && e.key.toLowerCase() === "v") {
+        e.preventDefault();
+        setIsOpen(false);
+        setIsVoiceOpen((prev) => !prev);
       } else if (e.key === "Escape" && isOpen) {
         setIsOpen(false);
       }
     };
-    const handleCustomTrigger = () => setIsOpen(true);
+    const handleCustomTrigger = () => {
+      setIsVoiceOpen(false);
+      setIsOpen(true);
+    };
 
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("storyboard:open-copilot", handleCustomTrigger);
@@ -1855,93 +1866,142 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
 
   return (
     <>
-      {/* 1. Ambient Halo Launcher Pill — hidden when the Living Halo stage is open */}
-      {!isOpen && (
-        <div
-          className="fixed bottom-20 right-2.5 sm:bottom-6 sm:right-5 z-40 transition-all duration-200"
-          onMouseEnter={() => {
-            setLauncherExpanded(true);
-            setThoughtPrompt(null);
-          }}
-          onMouseLeave={() => setLauncherExpanded(false)}
-        >
-          {/* Ambient Thinking Bubble Nudge (pops every 2 minutes) */}
-          {thoughtPrompt && !isLauncherExpanded && (
-            <div className="absolute bottom-full right-0 mb-3.5 flex flex-col items-end pointer-events-none">
-              <div className="reqly-thought-bubble pointer-events-auto relative flex items-center gap-2 rounded-2xl px-3 py-2 text-xs text-stone-100 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setInputValue(thoughtPrompt.prompt);
-                    setThoughtPrompt(null);
-                    setShowHistory(false);
-                    setIsOpen(true);
-                  }}
-                  className="flex items-center gap-2 text-left cursor-pointer"
-                  title="Ask REQly Copilot"
-                >
-                  <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
-                    <span className="h-1 w-1 rounded-full bg-orange-400 animate-bounce [animation-delay:-0.25s]" />
-                    <span className="h-1 w-1 rounded-full bg-orange-300 animate-bounce [animation-delay:-0.12s]" />
-                    <span className="h-1 w-1 rounded-full bg-orange-400 animate-bounce" />
-                  </span>
-                  <span className="reqly-shimmer-text font-medium">
-                    {thoughtPrompt.label}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setThoughtPrompt(null);
-                  }}
-                  className="rounded-full p-0.5 text-stone-500 hover:text-stone-200 transition cursor-pointer"
-                  aria-label="Dismiss suggestion"
-                >
-                  <X size={11} />
-                </button>
-              </div>
-              {/* Trailing thinking dots leading down to the visor button */}
-              <div className="flex flex-col items-end pr-6 pt-1 gap-1" aria-hidden="true">
-                <span className="reqly-thought-dot-lg h-2 w-2 rounded-full" />
-                <span className="reqly-thought-dot-sm mr-2 h-1.5 w-1.5 rounded-full" />
-              </div>
-            </div>
-          )}
+      {/* 1. Ambient Voice + Halo Launcher Cluster — hidden when Chat or Voice stage is open */}
+      {!isOpen && !isVoiceOpen && (
+        <div className="fixed bottom-20 right-2.5 sm:bottom-6 sm:right-5 z-40 flex items-center gap-2.5 transition-all duration-200">
+          {/* Dedicated Voice Control Trigger Button (Left of Chatbot) */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setThoughtPrompt(null);
+              setIsOpen(false);
+              setIsVoiceOpen(true);
+            }}
+            className="reqly-copilot-trigger group relative grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 place-items-center rounded-full bg-[#120D0A]/95 border border-[#F97316]/40 hover:border-[#F97316]/85 text-[#FB923C] shadow-[0_12px_30px_rgba(0,0,0,0.48),inset_0_0_16px_rgba(249,115,22,0.14)] transition-all duration-300 hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-[#F97316]/60 cursor-pointer"
+            aria-label="Open REQly Voice Control"
+            title="REQly Voice Control (Alt + V)"
+          >
+            <Mic size={17} className="reqly-copilot-trigger-icon transition-transform group-hover:scale-110" />
+          </button>
 
-          <div className="reqly-halo-ring rounded-full p-[1.5px] transition-transform duration-300 hover:scale-105 active:scale-95">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setLauncherExpanded(false);
-                setIsOpen(true);
-              }}
-              onFocus={() => setLauncherExpanded(true)}
-              onBlur={() => setLauncherExpanded(false)}
-              className={`reqly-copilot-trigger group relative z-10 flex items-center justify-center rounded-full bg-[#120D0A]/95 shadow-[inset_0_0_18px_rgba(249,115,22,0.16)] text-white focus:outline-none focus:ring-2 focus:ring-[#F97316]/60 cursor-pointer transition-all duration-300 ${
-                isLauncherExpanded ? "gap-2.5 px-4 h-10 sm:h-11" : "h-10 w-[68px] sm:h-11 sm:w-[76px]"
-              }`}
-              aria-label="Open REQly AI Copilot"
-              aria-expanded={isLauncherExpanded}
-              title="Open REQly AI Copilot (Ctrl + J)"
-            >
-              <div className="relative flex items-center justify-center" aria-hidden="true">
-                <div className="reqly-visor-look flex items-center gap-3">
-                  <span className="reqly-visor-eye reqly-trigger-eye block h-3 w-2.5 rounded-full bg-gradient-to-b from-[#FEF3C7] to-[#FB923C] shadow-[0_0_12px_#F97316]" />
-                  <span className="reqly-visor-eye reqly-trigger-eye block h-3 w-2.5 rounded-full bg-gradient-to-b from-[#FEF3C7] to-[#FB923C] shadow-[0_0_12px_#F97316]" />
+          {/* Chatbot Visor Launcher Pill */}
+          <div
+            className="relative"
+            onMouseEnter={() => {
+              setLauncherExpanded(true);
+              setThoughtPrompt(null);
+            }}
+            onMouseLeave={() => setLauncherExpanded(false)}
+          >
+            {/* Ambient Thinking Bubble Nudge (pops every 2 minutes) */}
+            {thoughtPrompt && !isLauncherExpanded && (
+              <div className="absolute bottom-full right-0 mb-3.5 flex flex-col items-end pointer-events-none">
+                <div className="reqly-thought-bubble pointer-events-auto relative flex items-center gap-2 rounded-2xl px-3 py-2 text-xs text-stone-100 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setInputValue(thoughtPrompt.prompt);
+                      setThoughtPrompt(null);
+                      setShowHistory(false);
+                      setIsOpen(true);
+                    }}
+                    className="flex items-center gap-2 text-left cursor-pointer"
+                    title="Ask REQly Copilot"
+                  >
+                    <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                      <span className="h-1 w-1 rounded-full bg-orange-400 animate-bounce [animation-delay:-0.25s]" />
+                      <span className="h-1 w-1 rounded-full bg-orange-300 animate-bounce [animation-delay:-0.12s]" />
+                      <span className="h-1 w-1 rounded-full bg-orange-400 animate-bounce" />
+                    </span>
+                    <span className="reqly-shimmer-text font-medium">
+                      {thoughtPrompt.label}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setThoughtPrompt(null);
+                    }}
+                    className="rounded-full p-0.5 text-stone-500 hover:text-stone-200 transition cursor-pointer"
+                    aria-label="Dismiss suggestion"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+                {/* Trailing thinking dots leading down to the visor button */}
+                <div className="flex flex-col items-end pr-6 pt-1 gap-1" aria-hidden="true">
+                  <span className="reqly-thought-dot-lg h-2 w-2 rounded-full" />
+                  <span className="reqly-thought-dot-sm mr-2 h-1.5 w-1.5 rounded-full" />
                 </div>
               </div>
-              {isLauncherExpanded && (
-                <span className="text-xs font-semibold tracking-wide text-white whitespace-nowrap">
-                  Copilot
-                </span>
-              )}
-            </button>
+            )}
+
+            <div className="reqly-halo-ring rounded-full p-[1.5px] transition-transform duration-300 hover:scale-105 active:scale-95">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLauncherExpanded(false);
+                  setIsVoiceOpen(false);
+                  setIsOpen(true);
+                }}
+                onFocus={() => setLauncherExpanded(true)}
+                onBlur={() => setLauncherExpanded(false)}
+                className={`reqly-copilot-trigger group relative z-10 flex items-center justify-center rounded-full bg-[#120D0A]/95 shadow-[inset_0_0_18px_rgba(249,115,22,0.16)] text-white focus:outline-none focus:ring-2 focus:ring-[#F97316]/60 cursor-pointer transition-all duration-300 ${
+                  isLauncherExpanded ? "gap-2.5 px-4 h-10 sm:h-11" : "h-10 w-[68px] sm:h-11 sm:w-[76px]"
+                }`}
+                aria-label="Open REQly AI Copilot"
+                aria-expanded={isLauncherExpanded}
+                title="Open REQly AI Copilot (Ctrl + J)"
+              >
+                <div className="relative flex items-center justify-center" aria-hidden="true">
+                  <div className="reqly-visor-look flex items-center gap-3">
+                    <span className="reqly-visor-eye reqly-trigger-eye block h-3 w-2.5 rounded-full bg-gradient-to-b from-[#FEF3C7] to-[#FB923C] shadow-[0_0_12px_#F97316]" />
+                    <span className="reqly-visor-eye reqly-trigger-eye block h-3 w-2.5 rounded-full bg-gradient-to-b from-[#FEF3C7] to-[#FB923C] shadow-[0_0_12px_#F97316]" />
+                  </div>
+                </div>
+                {isLauncherExpanded && (
+                  <span className="text-xs font-semibold tracking-wide text-white whitespace-nowrap">
+                    Copilot
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
+
+      {/* 1b. Dedicated Centralized Voice Control Overlay (Living Halo + RAG) */}
+      <VoiceControlOverlay
+        isOpen={isVoiceOpen}
+        onClose={() => setIsVoiceOpen(false)}
+        onSwitchToChat={() => {
+          setIsVoiceOpen(false);
+          setShowHistory(false);
+          setIsOpen(true);
+        }}
+        onNewChat={handleStartNewChat}
+        onOpenHistory={() => {
+          setIsVoiceOpen(false);
+          setShowHistory(true);
+          setIsOpen(true);
+          void fetchConversations();
+        }}
+        conversationId={conversationId}
+        setConversationId={setConversationId}
+        activeProjectId={activeProjectId}
+        onAppendExchange={(uMsg, aMsg) => {
+          setMessages((prev) => [...prev, uMsg, aMsg]);
+        }}
+        onConfirmAction={handleConfirmPendingAction}
+        onDismissAction={handleDismissPendingAction}
+        onRefreshHistory={() => {
+          void fetchConversations();
+        }}
+      />
 
       {/* 2. Living Halo Frameless Stage (No enclosing drawer or sidebar box!) */}
       {isOpen && (
