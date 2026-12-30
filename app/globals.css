@@ -1467,6 +1467,11 @@ html.light .reqly-copilot-trigger-icon {
   color: #FFFFFF !important;
 }
 
+html.light .reqly-trigger-eye {
+  background: #FFFFFF !important;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.7) !important;
+}
+
 /* Header semantic search trigger in light mode */
 html.light .reqly-search-trigger {
   background-color: #FFFFFF !important;
@@ -1904,6 +1909,452 @@ html.light .reqly-copilot-drawer .reqly-meta-toggle:hover {
   background-color: #FFF7ED !important;
   border-color: rgba(249, 115, 22, 0.4) !important;
   color: #C2410C !important;
+}
+
+/* =========================================================================
+   REQly Copilot — Living Halo (Frameless Floating Chips + Ember Rim Pill)
+   ========================================================================= */
+@keyframes reqly-halo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes reqly-visor-blink {
+  0%, 91%, 100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes reqly-halo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes reqly-halo-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes reqly-halo-aura {
+  0%, 100% {
+    box-shadow: 0 18px 54px rgba(0, 0, 0, 0.58), 0 0 28px rgba(249, 115, 22, 0.22);
+  }
+  50% {
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.62), 0 0 44px rgba(249, 115, 22, 0.38);
+  }
+}
+
+@keyframes reqly-visor-look {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  28% {
+    transform: translateX(-4px);
+  }
+  62% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes reqly-morph-left {
+  0%, 100% {
+    transform: translateX(0px) scale(1);
+  }
+  50% {
+    transform: translateX(-7px) scale(0.72);
+  }
+}
+
+@keyframes reqly-morph-right {
+  0%, 100% {
+    transform: translateX(0px) scale(1);
+  }
+  50% {
+    transform: translateX(7px) scale(0.72);
+  }
+}
+
+@keyframes reqly-thought-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes reqly-thought-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes reqly-thought-dot {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.reqly-thought-bubble {
+  background: rgba(18, 13, 10, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(249, 115, 22, 0.36);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 20px rgba(249, 115, 22, 0.14);
+  transform-origin: bottom right;
+  animation: reqly-thought-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both, reqly-thought-bob 3.6s ease-in-out 0.35s infinite;
+}
+
+.reqly-thought-bubble:hover {
+  border-color: rgba(249, 115, 22, 0.68);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.60), 0 0 26px rgba(249, 115, 22, 0.24);
+}
+
+.reqly-thought-dot-lg {
+  background: rgba(18, 13, 10, 0.94);
+  border: 1px solid rgba(249, 115, 22, 0.36);
+  animation: reqly-thought-dot 2s ease-in-out infinite;
+}
+
+.reqly-thought-dot-sm {
+  background: rgba(18, 13, 10, 0.92);
+  border: 1px solid rgba(249, 115, 22, 0.32);
+  animation: reqly-thought-dot 2s ease-in-out 0.28s infinite;
+}
+
+html.light .reqly-thought-bubble {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(249, 115, 22, 0.38);
+  color: #1E293B;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14), 0 0 18px rgba(249, 115, 22, 0.12);
+}
+
+html.light .reqly-thought-dot-lg,
+html.light .reqly-thought-dot-sm {
+  background: #FFFFFF;
+  border-color: rgba(249, 115, 22, 0.38);
+}
+
+.reqly-morph-left {
+  animation: reqly-morph-left 1.8s ease-in-out infinite;
+}
+
+.reqly-morph-right {
+  animation: reqly-morph-right 1.8s ease-in-out infinite;
+}
+
+.reqly-visor-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: reqly-visor-blink 4.6s ease-in-out infinite;
+}
+
+.reqly-visor-look {
+  animation: reqly-visor-look 5.5s ease-in-out infinite;
+}
+
+.reqly-hero-visor {
+  background: rgba(18, 13, 10, 0.90);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  box-shadow: inset 0 0 22px rgba(249, 115, 22, 0.16), 0 16px 38px rgba(0, 0, 0, 0.55);
+}
+
+html.light .reqly-hero-visor {
+  background: rgba(20, 16, 13, 0.92);
+  border-color: rgba(249, 115, 22, 0.45);
+  box-shadow: inset 0 0 20px rgba(249, 115, 22, 0.20), 0 14px 32px rgba(15, 23, 42, 0.16);
+}
+
+.reqly-halo-ring {
+  position: relative;
+  overflow: hidden;
+  animation: reqly-halo-aura 4s ease-in-out infinite;
+}
+
+.reqly-halo-ring::before {
+  content: "";
+  position: absolute;
+  inset: -160%;
+  z-index: 0;
+  background: conic-gradient(
+    from 0deg,
+    rgba(249, 115, 22, 0.14) 0deg,
+    #F97316 65deg,
+    #FDE68A 105deg,
+    rgba(249, 115, 22, 0.12) 165deg,
+    rgba(234, 88, 12, 0.55) 260deg,
+    rgba(249, 115, 22, 0.14) 360deg
+  );
+  animation: reqly-halo-spin 5.5s linear infinite;
+  pointer-events: none;
+}
+
+.reqly-halo-ring-active::before {
+  animation-duration: 1.35s;
+}
+
+.reqly-halo-ring-active {
+  box-shadow: 0 20px 64px rgba(0, 0, 0, 0.65), 0 0 52px rgba(249, 115, 22, 0.48) !important;
+}
+
+.reqly-halo-backdrop {
+  background: radial-gradient(
+    ellipse 85% 75% at 50% 92%,
+    rgba(8, 7, 6, 0.90) 0%,
+    rgba(8, 7, 6, 0.66) 52%,
+    rgba(8, 7, 6, 0.30) 100%
+  );
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.reqly-halo-stream-mask {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 30px, #000 calc(100% - 16px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 30px, #000 calc(100% - 16px), transparent 100%);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.reqly-halo-stream-mask::-webkit-scrollbar,
+.reqly-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.reqly-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.reqly-halo-rise {
+  animation: reqly-halo-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reqly-halo-pill-in {
+  animation: reqly-halo-pill-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reqly-halo-chip {
+  background: rgba(18, 15, 12, 0.84);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.reqly-halo-action-pill {
+  background: rgba(20, 16, 13, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+}
+
+.reqly-halo-action-pill:hover {
+  background: rgba(28, 22, 17, 0.94);
+  border-color: rgba(249, 115, 22, 0.48);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48), 0 0 20px rgba(249, 115, 22, 0.18);
+}
+
+.reqly-halo-history {
+  background: rgba(14, 11, 9, 0.90);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+}
+
+.reqly-halo-pill-inner {
+  background: rgba(12, 10, 8, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Living Halo — Light Mode */
+html.light .reqly-halo-backdrop {
+  background: radial-gradient(
+    ellipse 85% 75% at 50% 92%,
+    rgba(248, 245, 239, 0.90) 0%,
+    rgba(248, 245, 239, 0.70) 52%,
+    rgba(248, 245, 239, 0.34) 100%
+  );
+}
+
+html.light .reqly-halo-ring {
+  animation: none;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.14), 0 0 26px rgba(249, 115, 22, 0.22);
+}
+
+html.light .reqly-halo-ring-active {
+  box-shadow: 0 20px 54px rgba(15, 23, 42, 0.18), 0 0 38px rgba(249, 115, 22, 0.38) !important;
+}
+
+html.light .reqly-halo-pill-inner {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+html.light .reqly-halo-chip {
+  background: rgba(255, 255, 255, 0.90);
+  border-color: rgba(15, 23, 42, 0.09);
+  color: #1E293B;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html.light .reqly-halo-action-pill {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.10);
+  color: #1E293B;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+html.light .reqly-halo-action-pill:hover {
+  background: #FFF7ED;
+  border-color: rgba(249, 115, 22, 0.45);
+  box-shadow: 0 10px 28px rgba(249, 115, 22, 0.14);
+}
+
+html.light .reqly-halo-history {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.10);
+  color: #0F172A;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14);
+}
+
+html.light .reqly-halo-stage .reqly-agent-response {
+  color: #1E293B !important;
+}
+
+html.light .reqly-halo-stage .text-white,
+html.light .reqly-halo-stage .text-stone-100,
+html.light .reqly-halo-stage .text-zinc-100 {
+  color: #0F172A !important;
+}
+
+html.light .reqly-halo-stage .text-stone-200,
+html.light .reqly-halo-stage .text-stone-300,
+html.light .reqly-halo-stage .text-zinc-300 {
+  color: #334155 !important;
+}
+
+html.light .reqly-halo-stage .text-stone-400,
+html.light .reqly-halo-stage .text-stone-500,
+html.light .reqly-halo-stage .text-zinc-400,
+html.light .reqly-halo-stage .text-zinc-500 {
+  color: #64748B !important;
+}
+
+html.light .reqly-halo-stage .text-\[\#FB923C\],
+html.light .reqly-halo-stage .text-orange-300,
+html.light .reqly-halo-stage .text-orange-400 {
+  color: #EA580C !important;
+}
+
+html.light .reqly-halo-stage .bg-\[\#F97316\],
+html.light .reqly-halo-stage .bg-\[\#F97316\] *,
+html.light .reqly-halo-stage .reqly-halo-user-chip,
+html.light .reqly-halo-stage .reqly-halo-user-chip * {
+  color: #FFFFFF !important;
+}
+
+html.light .reqly-halo-stage .reqly-halo-user-chip .text-amber-100\/90 {
+  color: rgba(255, 247, 237, 0.9) !important;
+}
+
+html.obsidian .reqly-halo-stage textarea,
+html.light .reqly-halo-stage textarea {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+html.light .reqly-halo-stage textarea {
+  color: #0F172A !important;
+}
+
+html.light .reqly-halo-composer {
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light .reqly-halo-composer:focus-within {
+  border-color: rgba(249, 115, 22, 0.55) !important;
+}
+
+html.light .reqly-halo-stage textarea::placeholder {
+  color: #94A3B8 !important;
+}
+
+html.light .reqly-halo-stage .reqly-meta-toggle {
+  background-color: #FAF8F5 !important;
+  border-color: #E5DFD6 !important;
+  color: #475569 !important;
+}
+
+html.light .reqly-halo-stage .reqly-meta-toggle:hover {
+  background-color: #FFF7ED !important;
+  border-color: rgba(249, 115, 22, 0.4) !important;
+  color: #C2410C !important;
+}
+
+html.light .reqly-halo-stage .border-\[\#26211D\],
+html.light .reqly-halo-stage .border-\[\#26211D\]\/80,
+html.light .reqly-halo-stage .border-\[\#26201B\],
+html.light .reqly-halo-stage .border-\[\#2B231D\] {
+  border-color: #E5DFD6 !important;
+}
+
+html.light .reqly-halo-stage .bg-\[\#12100E\],
+html.light .reqly-halo-stage .bg-\[\#14100D\],
+html.light .reqly-halo-stage .bg-\[\#1A1614\],
+html.light .reqly-halo-stage .bg-\[\#1E1916\] {
+  background-color: #FAF8F5 !important;
+}
+
+html.light .reqly-halo-stage .bg-\[\#12100E\]:hover,
+html.light .reqly-halo-stage .bg-\[\#1A1614\]:hover {
+  background-color: #FFF7ED !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reqly-halo-ring,
+  .reqly-halo-ring::before,
+  .reqly-visor-eye,
+  .reqly-visor-look,
+  .reqly-morph-left,
+  .reqly-morph-right,
+  .reqly-thought-bubble,
+  .reqly-thought-dot-lg,
+  .reqly-thought-dot-sm,
+  .reqly-halo-rise,
+  .reqly-halo-pill-in {
+    animation: none !important;
+  }
 }
 
 /* =========================================================================

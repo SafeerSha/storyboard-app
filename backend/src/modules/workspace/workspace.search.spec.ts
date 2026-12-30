@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { WorkspaceController } from './workspace.controller.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -183,7 +183,7 @@ describe('WorkspaceController semantic search & RAG', () => {
     );
 
     expect(runAgentWithTools).toHaveBeenCalledWith(
-      expect.objectContaining({ allowWrites: false, maxSteps: 8, temperature: 0.2 }),
+      expect.objectContaining({ allowWrites: false, maxSteps: 10, temperature: 0.3 }),
     );
     expect(res.status).toBe('confirmation_required');
     expect(res.pendingActions).toEqual([
@@ -431,5 +431,44 @@ describe('WorkspaceController semantic search & RAG', () => {
     expect(flow.stories[0]?.assignees).toEqual([{ id: 'prof-vivek', name: 'Vivek Babu' }]);
     expect(flow.stories[0]?.assignees[0]).not.toHaveProperty('email');
     expect(flow.stories[0]?.assignees[0]).not.toHaveProperty('username');
+  });
+
+  it('enforces ownership and filename validation on getBotImage', async () => {
+    const ownerId = '00000000-0000-0000-0000-000000000001';
+    const otherId = '00000000-0000-0000-0000-000000000002';
+    const filename = '00000000-0000-0000-0000-0000000000aa.png';
+    const storage = {
+      isConfigured: vi.fn().mockReturnValue(true),
+      getObject: vi.fn().mockResolvedValue({
+        body: new Uint8Array([1, 2, 3]),
+        contentType: 'image/png',
+      }),
+    } as unknown as StorageService;
+
+    const controller = new WorkspaceController(
+      {} as PrismaService,
+      {} as ProjectAccessService,
+      {} as AiService,
+      {} as EmbeddingsService,
+      storage,
+    );
+
+    const res = {
+      setHeader: vi.fn(),
+      send: vi.fn(),
+    } as unknown as import('express').Response;
+
+    await expect(
+      controller.getBotImage(ownerId, filename, { id: otherId, actorType: 'freelancer', role: 'freelancer' }, res),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      controller.getBotImage(ownerId, '../secret.png', { id: ownerId, actorType: 'freelancer', role: 'freelancer' }, res),
+    ).rejects.toThrow(BadRequestException);
+
+    await controller.getBotImage(ownerId, filename, { id: ownerId, actorType: 'freelancer', role: 'freelancer' }, res);
+    expect(res.setHeader).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff');
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, max-age=86400');
+    expect(res.send).toHaveBeenCalledTimes(1);
   });
 });

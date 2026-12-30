@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
-  BotMessageSquare,
   X,
   Send,
   Loader2,
   RotateCcw,
-  Bot,
   User,
   CheckCircle2,
   ExternalLink,
@@ -21,7 +19,6 @@ import {
   Trash2,
   Clock,
   MessageSquare,
-  Sparkles,
   Copy,
   Check,
   FolderGit2,
@@ -34,8 +31,84 @@ import {
   Search,
   ShieldAlert,
   Wrench,
+  Download,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+
+function CopilotVisorIcon({
+  size = 22,
+  variant = "solid",
+  blink = true,
+  className,
+}: {
+  size?: number;
+  variant?: "solid" | "mono";
+  blink?: boolean;
+  className?: string;
+}) {
+  const rawId = useId();
+  const gradId = `copilot-visor-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const eyeClass = blink ? "reqly-visor-eye" : undefined;
+
+  if (variant === "mono") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 48 48"
+        fill="none"
+        className={className}
+        aria-hidden="true"
+      >
+        <rect x="7" y="12" width="34" height="24" rx="10" fill="#FFFFFF" />
+        <rect x="12" y="18" width="24" height="11" rx="5.5" fill="#EA580C" />
+        <rect className={eyeClass} x="16" y="21" width="5" height="5" rx="2.5" fill="#FFFFFF" />
+        <rect className={eyeClass} x="27" y="21" width="5" height="5" rx="2.5" fill="#FFFFFF" />
+        <path d="M18 36l-4 6 8-6" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient
+          id={gradId}
+          x1="8"
+          y1="10"
+          x2="40"
+          y2="40"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop stopColor="#FB923C" />
+          <stop offset="1" stopColor="#EA580C" />
+        </linearGradient>
+      </defs>
+      <line
+        x1="24"
+        y1="7"
+        x2="24"
+        y2="12"
+        stroke="#FB923C"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <circle cx="24" cy="6" r="2.8" fill="#FDE68A" />
+      <rect x="7" y="12" width="34" height="24" rx="10" fill={`url(#${gradId})`} />
+      <rect x="12" y="18" width="24" height="11" rx="5.5" fill="#0E0C0A" />
+      <rect className={eyeClass} x="16" y="21" width="5" height="5" rx="2.5" fill="#FFF7ED" />
+      <rect className={eyeClass} x="27" y="21" width="5" height="5" rx="2.5" fill="#FFF7ED" />
+      <path d="M18 36l-4 6 8-6" fill={`url(#${gradId})`} />
+    </svg>
+  );
+}
 
 export interface AgentSource {
   entityType: string;
@@ -84,6 +157,280 @@ export interface RecordedConversation {
   updated_at: string;
 }
 
+const SAFE_BOT_IMAGE_RE =
+  /^\/api\/bot\/images\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$/i;
+
+const CHART_COLORS = ["#F97316", "#FB923C", "#F59E0B", "#10B981", "#38BDF8", "#A78BFA", "#F43F5E"];
+
+interface CopilotChartSpec {
+  type: "bar" | "hbar" | "donut" | "sparkline";
+  title?: string;
+  unit?: string;
+  items: Array<{ label: string; value: number }>;
+}
+
+function parseChartSpec(raw: string): CopilotChartSpec | null {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.items)) return null;
+    const rawType = typeof parsed.type === "string" ? parsed.type.toLowerCase() : "hbar";
+    const type: CopilotChartSpec["type"] =
+      rawType === "bar" || rawType === "hbar" || rawType === "donut" || rawType === "sparkline"
+        ? rawType
+        : "hbar";
+    const items = parsed.items
+      .slice(0, 20)
+      .map((item) => {
+        if (!item || typeof item !== "object") return null;
+        const rec = item as Record<string, unknown>;
+        const label = typeof rec.label === "string" ? rec.label.trim().slice(0, 48) : "";
+        const value = Number(rec.value);
+        if (!label || !Number.isFinite(value) || value < 0) return null;
+        return { label, value };
+      })
+      .filter((x): x is { label: string; value: number } => x !== null);
+    if (items.length === 0) return null;
+    return {
+      type,
+      title: typeof parsed.title === "string" ? parsed.title.trim().slice(0, 80) : undefined,
+      unit: typeof parsed.unit === "string" ? parsed.unit.trim().slice(0, 16) : undefined,
+      items,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function CopilotChartCard({ spec }: { spec: CopilotChartSpec }) {
+  const total = spec.items.reduce((sum, item) => sum + item.value, 0);
+  const maxVal = Math.max(...spec.items.map((item) => item.value), 1);
+  const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+  return (
+    <div className="my-2.5 rounded-2xl border border-[#2B231D] bg-[#0D0A08]/90 p-3.5 sm:p-4 space-y-3">
+      {(spec.title || spec.unit) && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-white">{spec.title || "Chart"}</p>
+          {spec.unit && (
+            <span className="rounded-full bg-orange-500/12 border border-orange-500/25 px-2 py-0.5 text-[10px] font-mono text-[#FB923C]">
+              {spec.unit}
+            </span>
+          )}
+        </div>
+      )}
+
+      {spec.type === "donut" ? (
+        <div className="flex flex-col sm:flex-row items-center gap-4">
+          <div className="relative h-28 w-28 shrink-0">
+            <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-label={spec.title || "Donut chart"}>
+              <circle cx="50" cy="50" r="38" fill="none" stroke="#26211D" strokeWidth="14" />
+              {(() => {
+                const circumference = 2 * Math.PI * 38;
+                let offset = 0;
+                const safeTotal = total > 0 ? total : 1;
+                return spec.items.map((item, idx) => {
+                  const len = (item.value / safeTotal) * circumference;
+                  const seg = (
+                    <circle
+                      key={`${item.label}-${idx}`}
+                      cx="50"
+                      cy="50"
+                      r="38"
+                      fill="none"
+                      stroke={CHART_COLORS[idx % CHART_COLORS.length]}
+                      strokeWidth="14"
+                      strokeDasharray={`${len} ${circumference - len}`}
+                      strokeDashoffset={-offset}
+                    />
+                  );
+                  offset += len;
+                  return seg;
+                });
+              })()}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-sm font-bold text-white tabular-nums">{fmt(total)}</span>
+              {spec.unit && <span className="text-[9px] text-zinc-400 uppercase">{spec.unit}</span>}
+            </div>
+          </div>
+          <div className="flex-1 w-full space-y-1.5 min-w-0">
+            {spec.items.map((item, idx) => {
+              const pct = total > 0 ? Math.round((item.value / total) * 100) : 0;
+              return (
+                <div key={`${item.label}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                    />
+                    <span className="text-zinc-300 truncate">{item.label}</span>
+                  </div>
+                  <span className="font-mono text-[11px] text-white tabular-nums shrink-0">
+                    {fmt(item.value)} <span className="text-zinc-500">({pct}%)</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : spec.type === "sparkline" && spec.items.length >= 2 ? (
+        <div className="space-y-2">
+          <svg viewBox="0 0 320 96" className="w-full h-24 overflow-visible" aria-label={spec.title || "Trend chart"}>
+            <defs>
+              <linearGradient id="copilotSparkFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#F97316" stopOpacity="0.38" />
+                <stop offset="100%" stopColor="#F97316" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+            {(() => {
+              const w = 300;
+              const h = 72;
+              const padX = 10;
+              const padY = 12;
+              const pts = spec.items.map((item, idx) => {
+                const x = padX + (idx / (spec.items.length - 1)) * w;
+                const y = padY + h - (item.value / maxVal) * h;
+                return { x, y, ...item };
+              });
+              const linePath = pts.map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+              const areaPath = `${linePath} L${pts[pts.length - 1].x},${padY + h} L${pts[0].x},${padY + h} Z`;
+              return (
+                <>
+                  <path d={areaPath} fill="url(#copilotSparkFill)" />
+                  <path d={linePath} fill="none" stroke="#FB923C" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  {pts.map((p, idx) => (
+                    <circle key={`${p.label}-${idx}`} cx={p.x} cy={p.y} r="3.5" fill="#FDE68A" stroke="#0D0A08" strokeWidth="1.5" />
+                  ))}
+                </>
+              );
+            })()}
+          </svg>
+          <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-zinc-400">
+            <span className="truncate">{spec.items[0].label}: {fmt(spec.items[0].value)}</span>
+            <span className="truncate">{spec.items[spec.items.length - 1].label}: {fmt(spec.items[spec.items.length - 1].value)}</span>
+          </div>
+        </div>
+      ) : spec.type === "bar" ? (
+        <div className="flex items-end gap-2 h-36 pt-4 overflow-x-auto">
+          {spec.items.map((item, idx) => {
+            const pct = Math.max(4, Math.round((item.value / maxVal) * 100));
+            return (
+              <div key={`${item.label}-${idx}`} className="flex-1 min-w-[44px] h-full flex flex-col items-center justify-end gap-1.5">
+                <span className="text-[10px] font-mono text-zinc-200 tabular-nums">{fmt(item.value)}</span>
+                <div className="w-full max-w-[38px] rounded-t-lg transition-all" style={{ height: `${pct}%`, backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }} />
+                <span className="text-[10px] text-zinc-400 truncate max-w-[68px] text-center">{item.label}</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {spec.items.map((item, idx) => {
+            const pct = Math.max(3, Math.round((item.value / maxVal) * 100));
+            return (
+              <div key={`${item.label}-${idx}`} className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-zinc-300 truncate">{item.label}</span>
+                  <span className="font-mono text-[11px] text-white tabular-nums shrink-0">{fmt(item.value)}</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-[#26211D] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${pct}%`, backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CopilotFlowCard({ raw }: { raw: string }) {
+  const steps = raw
+    .split(/\s*(?:->|→|\n)\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  if (steps.length === 0) return null;
+
+  return (
+    <div className="my-2.5 rounded-2xl border border-[#2B231D] bg-[#0D0A08]/90 p-3.5 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-2">
+        {steps.map((step, idx) => (
+          <React.Fragment key={`${step}-${idx}`}>
+            <div className="rounded-xl border border-[#F97316]/35 bg-[#161210] px-3 py-1.5 text-xs font-medium text-stone-100 shadow-sm">
+              {step}
+            </div>
+            {idx < steps.length - 1 && (
+              <span className="text-[#FB923C] font-mono text-xs select-none" aria-hidden="true">
+                →
+              </span>
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CopilotImageCard({ src, alt }: { src: string; alt: string }) {
+  const [zoomed, setZoomed] = useState(false);
+
+  if (!SAFE_BOT_IMAGE_RE.test(src)) {
+    return null;
+  }
+
+  return (
+    <>
+      <div className="my-2.5 overflow-hidden rounded-2xl border border-[#2B231D] bg-[#0D0A08]/90 shadow-lg max-w-sm">
+        <button
+          type="button"
+          onClick={() => setZoomed(true)}
+          className="block w-full cursor-zoom-in focus:outline-none"
+          title="Click to enlarge"
+        >
+          <img
+            src={src}
+            alt={alt || "Generated image"}
+            loading="lazy"
+            className="w-full h-auto max-h-80 object-cover"
+          />
+        </button>
+        <div className="flex items-center justify-between gap-2 border-t border-[#26211D] px-3 py-2 text-[11px]">
+          <span className="truncate text-zinc-300">{alt || "Generated image"}</span>
+          <a
+            href={src}
+            download
+            className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 border border-orange-500/30 px-2 py-0.5 text-[10px] font-medium text-[#FB923C] hover:bg-orange-500/25 shrink-0 transition"
+          >
+            <Download size={11} />
+            <span>Save</span>
+          </a>
+        </div>
+      </div>
+
+      {zoomed && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 cursor-zoom-out"
+          onClick={() => setZoomed(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={alt || "Image preview"}
+        >
+          <img
+            src={src}
+            alt={alt || "Generated image"}
+            className="max-h-[88vh] max-w-[92vw] rounded-2xl border border-white/15 shadow-2xl object-contain"
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 function renderInlineMarkdown(text: string, onLinkClick?: () => void): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
   const regex = /(\[.*?\]\(.*?\)|\*\*.*?\*\*|\*[^*\n]+\*|`.*?`)/g;
@@ -99,17 +446,22 @@ function renderInlineMarkdown(text: string, onLinkClick?: () => void): React.Rea
       const linkMatch = token.match(/^\[(.*?)\]\((.*?)\)$/);
       if (linkMatch) {
         const linkText = linkMatch[1];
-        const linkUrl = linkMatch[2];
-        tokens.push(
-          <Link
-            key={match.index}
-            href={linkUrl}
-            onClick={onLinkClick}
-            className="text-[#FB923C] hover:text-[#F3E5C8] underline font-medium inline-flex items-center gap-0.5"
-          >
-            {linkText}
-          </Link>
-        );
+        const linkUrl = linkMatch[2].trim();
+        const isSafeUrl = /^(\/(?!\/)|https?:\/\/)/i.test(linkUrl);
+        if (isSafeUrl) {
+          tokens.push(
+            <Link
+              key={match.index}
+              href={linkUrl}
+              onClick={onLinkClick}
+              className="text-[#FB923C] hover:text-[#F3E5C8] underline font-medium inline-flex items-center gap-0.5"
+            >
+              {linkText}
+            </Link>
+          );
+        } else {
+          tokens.push(linkText);
+        }
       } else {
         tokens.push(token);
       }
@@ -121,7 +473,7 @@ function renderInlineMarkdown(text: string, onLinkClick?: () => void): React.Rea
       );
     } else if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
       tokens.push(
-        <em key={match.index} className="italic text-slate-300">
+        <em key={match.index} className="italic text-zinc-300">
           {token.slice(1, -1)}
         </em>
       );
@@ -129,7 +481,7 @@ function renderInlineMarkdown(text: string, onLinkClick?: () => void): React.Rea
       tokens.push(
         <code
           key={match.index}
-          className="rounded bg-slate-900/90 px-1.5 py-0.5 font-mono text-[11px] text-[#FB923C] border border-slate-700/60"
+          className="rounded bg-[#0E0C0A]/90 px-1.5 py-0.5 font-mono text-[11px] text-[#FB923C] border border-[#332B25]/60"
         >
           {token.slice(1, -1)}
         </code>
@@ -156,20 +508,20 @@ function CodeBlockSnippet({ code, language }: { code: string; language?: string 
   };
 
   return (
-    <div className="my-2.5 overflow-hidden rounded-xl border border-slate-800 bg-[#0E0C17] shadow-inner text-xs">
-      <div className="flex items-center justify-between border-b border-slate-800/80 bg-[#161424] px-3 py-1.5 text-[11px] text-slate-400 font-mono">
+    <div className="my-2.5 overflow-hidden rounded-xl border border-[#26211D] bg-[#080706] shadow-inner text-xs">
+      <div className="flex items-center justify-between border-b border-[#26211D]/80 bg-[#14110F] px-3 py-1.5 text-[11px] text-zinc-400 font-mono">
         <span>{language || "code"}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-slate-800 hover:text-white transition"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-[#1A1614] hover:text-white transition"
           title="Copy code"
         >
           {copied ? <Check size={11} className="text-emerald-400" /> : <Copy size={11} />}
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 text-slate-200 font-mono leading-relaxed">
+      <pre className="overflow-x-auto p-3 text-zinc-200 font-mono leading-relaxed">
         <code>{code}</code>
       </pre>
     </div>
@@ -241,7 +593,7 @@ function SmartVisualTable({
       <div className="my-3 space-y-2.5">
         {/* Header Bar with View Switcher */}
         <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
             <FolderGit2 size={15} className="text-[#FB923C]" />
             <span>Workspace Projects</span>
             <span className="rounded-full bg-[#F97316]/20 text-[#FB923C] px-1.5 py-0.2 text-[10px] font-bold border border-[#F97316]/30">
@@ -249,13 +601,13 @@ function SmartVisualTable({
             </span>
           </div>
 
-          <div className="flex items-center rounded-lg bg-slate-900 border border-slate-800 p-0.5 text-[10px]">
+          <div className="flex items-center rounded-lg bg-[#0E0C0A] border border-[#26211D] p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setViewMode("cards")}
               className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${viewMode === "cards"
                   ? "bg-[#F97316] text-white font-semibold shadow-xs"
-                  : "text-slate-400 hover:text-white"
+                  : "text-zinc-400 hover:text-white"
                 }`}
               title="Cards View"
             >
@@ -267,7 +619,7 @@ function SmartVisualTable({
               onClick={() => setViewMode("table")}
               className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${viewMode === "table"
                   ? "bg-[#F97316] text-white font-semibold shadow-xs"
-                  : "text-slate-400 hover:text-white"
+                  : "text-zinc-400 hover:text-white"
                 }`}
               title="Table View"
             >
@@ -287,7 +639,7 @@ function SmartVisualTable({
               return (
                 <div
                   key={pIdx}
-                  className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-slate-800/90 bg-gradient-to-br from-[#161423] to-[#110F1B] hover:border-[#F97316]/50 hover:bg-[#1A1729] transition-all duration-200 shadow-sm"
+                  className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-[#26211D]/90 bg-gradient-to-br from-[#14110F] to-[#0B0907] hover:border-[#F97316]/50 hover:bg-[#1C1714] transition-all duration-200 shadow-sm"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
                     <div className="h-8 w-8 rounded-lg bg-[#F97316]/15 border border-[#F97316]/30 flex items-center justify-center text-[#FB923C] shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
@@ -303,7 +655,7 @@ function SmartVisualTable({
                           <button
                             type="button"
                             onClick={(e) => handleCopyId(e, proj.id)}
-                            className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-400 bg-slate-900/90 hover:text-[#FB923C] px-1.5 py-0.5 rounded border border-slate-800 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-400 bg-[#0E0C0A]/90 hover:text-[#FB923C] px-1.5 py-0.5 rounded border border-[#26211D] transition cursor-pointer"
                             title={`Click to copy full ID: ${proj.id}`}
                           >
                             <span>#{shortId}</span>
@@ -317,17 +669,17 @@ function SmartVisualTable({
                       </div>
 
                       {proj.description ? (
-                        <p className="text-[11px] text-slate-400 line-clamp-2 mt-0.5 leading-relaxed">
+                        <p className="text-[11px] text-zinc-400 line-clamp-2 mt-0.5 leading-relaxed">
                           {proj.description}
                         </p>
                       ) : (
-                        <p className="text-[11px] text-slate-500 italic mt-0.5">
+                        <p className="text-[11px] text-zinc-500 italic mt-0.5">
                           No description provided
                         </p>
                       )}
 
                       {proj.lastUpdated && (
-                        <span className="text-[10px] text-slate-500 font-mono mt-1 block">
+                        <span className="text-[10px] text-zinc-500 font-mono mt-1 block">
                           Updated {proj.lastUpdated}
                         </span>
                       )}
@@ -350,26 +702,26 @@ function SmartVisualTable({
           </div>
         ) : (
           /* View Mode: Modern Glassmorphic Table */
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#12101B]/90 shadow-inner">
+          <div className="overflow-x-auto rounded-xl border border-[#26211D] bg-[#0E0C0A]/90 shadow-inner">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#F97316]/20 bg-[#181525]">
+                <tr className="border-b border-[#F97316]/20 bg-[#1A1614]">
                   <th className="px-3 py-2 font-semibold text-[#FB923C]">Project</th>
-                  <th className="px-3 py-2 font-semibold text-slate-300">Description</th>
-                  <th className="px-3 py-2 font-semibold text-slate-300">ID</th>
-                  <th className="px-3 py-2 font-semibold text-slate-300 text-right">Action</th>
+                  <th className="px-3 py-2 font-semibold text-zinc-300">Description</th>
+                  <th className="px-3 py-2 font-semibold text-zinc-300">ID</th>
+                  <th className="px-3 py-2 font-semibold text-zinc-300 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-[#26211D]/60">
                 {projects.map((proj, pIdx) => (
-                  <tr key={pIdx} className="hover:bg-slate-800/30 transition-colors">
+                  <tr key={pIdx} className="hover:bg-[#1A1614]/30 transition-colors">
                     <td className="px-3 py-2 font-semibold text-white truncate max-w-[140px]">
                       {proj.name}
                     </td>
-                    <td className="px-3 py-2 text-slate-400 truncate max-w-[160px]">
+                    <td className="px-3 py-2 text-zinc-400 truncate max-w-[160px]">
                       {proj.description || "—"}
                     </td>
-                    <td className="px-3 py-2 font-mono text-[10px] text-slate-400">
+                    <td className="px-3 py-2 font-mono text-[10px] text-zinc-400">
                       {proj.id ? (
                         <button
                           type="button"
@@ -439,7 +791,7 @@ function SmartVisualTable({
     }
     if (lower === "low" || lower === "todo" || lower === "draft" || lower === "new") {
       return (
-        <span className="rounded-full bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 text-[10px] font-medium">
+        <span className="rounded-full bg-[#1A1614] text-zinc-300 border border-[#332B25] px-2 py-0.5 text-[10px] font-medium">
           {clean}
         </span>
       );
@@ -457,7 +809,7 @@ function SmartVisualTable({
         <button
           type="button"
           onClick={(e) => handleCopyId(e, uuid)}
-          className="font-mono text-[10px] text-slate-400 hover:text-[#FB923C] bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 inline-flex items-center gap-1 cursor-pointer"
+          className="font-mono text-[10px] text-zinc-400 hover:text-[#FB923C] bg-[#0E0C0A] px-1.5 py-0.5 rounded border border-[#26211D] inline-flex items-center gap-1 cursor-pointer"
           title={`Click to copy: ${uuid}`}
         >
           <span>#{uuid.slice(0, 8)}</span>
@@ -468,10 +820,13 @@ function SmartVisualTable({
     return renderCellBadge(cell) || renderInlineMarkdown(cell, onLinkClick);
   };
 
-  // Detect semantic columns for clean card layout
+  // Detect semantic columns for clean card layout (avoid matching metric headers like "Story Completion")
   const codeIdx = headers.findIndex((h) => /\b(code|id)\b/i.test(h));
   const titleIdx = headers.findIndex(
-    (h, idx) => idx !== codeIdx && /(title|name|task|story|bug|expense|item|subject|meeting)/i.test(h)
+    (h, idx) =>
+      idx !== codeIdx &&
+      !/(completion|%|percent|count|total|hours|time|logged|status|priority|bugs?|stale)/i.test(h) &&
+      /\b(project|title|name|task|story|bug|expense|item|subject|meeting)\b/i.test(h)
   );
   const effectiveTitleIdx =
     titleIdx >= 0 ? titleIdx : headers.findIndex((_, idx) => idx !== codeIdx);
@@ -479,7 +834,7 @@ function SmartVisualTable({
     (h, idx) =>
       idx !== codeIdx &&
       idx !== effectiveTitleIdx &&
-      /(logged|elapsed|duration|time|amount|total|spend|cost|hours)/i.test(h)
+      /(completion|%|logged|elapsed|duration|time|amount|total|spend|cost|hours)/i.test(h)
   );
   const effectiveViewMode = isWideTable ? viewMode : "table";
 
@@ -487,17 +842,17 @@ function SmartVisualTable({
     <div className="my-3 space-y-2">
       {isWideTable && (
         <div className="flex items-center justify-between gap-2 text-[11px] px-0.5">
-          <span className="font-medium text-slate-400 tabular-nums">
+          <span className="font-medium text-zinc-400 tabular-nums">
             {rows.length} {rows.length === 1 ? "item" : "items"}
           </span>
-          <div className="flex items-center gap-1 bg-slate-900/80 border border-slate-800 rounded-lg p-0.5 text-[10px]">
+          <div className="flex items-center gap-1 bg-[#0E0C0A]/80 border border-[#26211D] rounded-lg p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setViewMode("cards")}
               className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${
                 viewMode === "cards"
                   ? "bg-[#F97316] text-white font-semibold"
-                  : "text-slate-400 hover:text-white"
+                  : "text-zinc-400 hover:text-white"
               }`}
               title="Card View"
             >
@@ -510,7 +865,7 @@ function SmartVisualTable({
               className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${
                 viewMode === "table"
                   ? "bg-[#F97316] text-white font-semibold"
-                  : "text-slate-400 hover:text-white"
+                  : "text-zinc-400 hover:text-white"
               }`}
               title="Table View"
             >
@@ -540,12 +895,12 @@ function SmartVisualTable({
             return (
               <div
                 key={rIdx}
-                className="rounded-xl border border-slate-800/90 bg-gradient-to-br from-[#161423] to-[#110F1B] hover:border-[#F97316]/45 px-3 py-2.5 space-y-2 transition-colors"
+                className="rounded-xl border border-[#26211D]/90 bg-gradient-to-br from-[#14110F] to-[#0B0907] hover:border-[#F97316]/45 px-3 py-2.5 space-y-2 transition-colors"
               >
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="min-w-0 flex-1 space-y-0.5">
                     {codeVal && (
-                      <div className="inline-flex items-center rounded border border-slate-700/70 bg-slate-900/90 px-1.5 py-0 font-mono text-[10px] font-semibold text-[#FB923C]">
+                      <div className="inline-flex items-center rounded border border-[#332B25]/70 bg-[#0E0C0A]/90 px-1.5 py-0 font-mono text-[10px] font-semibold text-[#FB923C]">
                         {renderRichCell(codeVal)}
                       </div>
                     )}
@@ -554,20 +909,20 @@ function SmartVisualTable({
                     </div>
                   </div>
                   {metricVal && (
-                    <div className="shrink-0 rounded-lg border border-slate-700/70 bg-slate-900/80 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-slate-100 whitespace-nowrap">
+                    <div className="shrink-0 rounded-lg border border-[#332B25]/70 bg-[#0E0C0A]/80 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-zinc-100 whitespace-nowrap">
                       {renderInlineMarkdown(metricVal, onLinkClick)}
                     </div>
                   )}
                 </div>
 
                 {metaEntries.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-slate-800/70 pt-2 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[#26211D]/70 pt-2 text-[11px]">
                     {metaEntries.map((entry) => (
                       <div key={entry.idx} className="inline-flex items-center gap-1 min-w-0">
-                        <span className="text-[10px] text-slate-500 uppercase tracking-wide shrink-0">
+                        <span className="text-[10px] text-zinc-500 uppercase tracking-wide shrink-0">
                           {entry.label.replace(/\(s\)/i, "")}:
                         </span>
-                        <span className="text-slate-200 truncate max-w-[180px]">
+                        <span className="text-zinc-200 truncate max-w-[180px]">
                           {renderRichCell(entry.value)}
                         </span>
                       </div>
@@ -579,10 +934,10 @@ function SmartVisualTable({
           })}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#12101B]/90 shadow-inner">
+        <div className="overflow-x-auto rounded-xl border border-[#26211D] bg-[#0E0C0A]/90 shadow-inner">
           <table className="w-full text-xs text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#F97316]/20 bg-[#181525]">
+              <tr className="border-b border-[#F97316]/20 bg-[#1A1614]">
                 {headers.map((h, hIdx) => (
                   <th key={hIdx} className="px-3 py-2 font-semibold text-[#FB923C] whitespace-nowrap">
                     {renderInlineMarkdown(h, onLinkClick)}
@@ -590,11 +945,11 @@ function SmartVisualTable({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-[#26211D]/60">
               {rows.map((row, rIdx) => (
-                <tr key={rIdx} className="hover:bg-slate-800/30 transition-colors">
+                <tr key={rIdx} className="hover:bg-[#1A1614]/30 transition-colors">
                   {row.map((cell, cIdx) => (
-                    <td key={cIdx} className="px-3 py-2 text-slate-300">
+                    <td key={cIdx} className="px-3 py-2 text-zinc-300">
                       {renderRichCell(cell)}
                     </td>
                   ))}
@@ -625,6 +980,7 @@ function FormattedMessageContent({
     // 1. Detect Fenced Code Blocks: ```lang ... ```
     if (line.trim().startsWith("```")) {
       const lang = line.trim().slice(3).trim();
+      const lowerLang = lang.toLowerCase();
       const codeLines: string[] = [];
       i++;
       while (i < lines.length && !lines[i].trim().startsWith("```")) {
@@ -632,13 +988,39 @@ function FormattedMessageContent({
         i++;
       }
       i++; // skip closing ```
+      const rawBlock = codeLines.join("\n");
+      if (lowerLang === "chart") {
+        const spec = parseChartSpec(rawBlock);
+        if (spec) {
+          elements.push(<CopilotChartCard key={`chart-${i}`} spec={spec} />);
+          continue;
+        }
+      }
+      if (lowerLang === "flow") {
+        elements.push(<CopilotFlowCard key={`flow-${i}`} raw={rawBlock} />);
+        continue;
+      }
       elements.push(
         <CodeBlockSnippet
           key={`code-${i}`}
-          code={codeLines.join("\n")}
+          code={rawBlock}
           language={lang}
         />
       );
+      continue;
+    }
+
+    // 1b. Detect Standalone Safe Markdown Images: ![alt](/api/bot/images/...)
+    const imgMatch = line.trim().match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (imgMatch && SAFE_BOT_IMAGE_RE.test(imgMatch[2].trim())) {
+      elements.push(
+        <CopilotImageCard
+          key={`img-${i}`}
+          alt={imgMatch[1]}
+          src={imgMatch[2].trim()}
+        />
+      );
+      i++;
       continue;
     }
 
@@ -684,34 +1066,34 @@ function FormattedMessageContent({
       const [_, pCount, sCount, tCount] = kpiMatch;
       elements.push(
         <div key={`kpi-${i}`} className="grid grid-cols-1 sm:grid-cols-3 gap-2 my-2.5">
-          <div className="p-2.5 rounded-xl bg-gradient-to-br from-[#1C182B] to-[#13111F] border border-[#F97316]/30 flex items-center gap-2.5 shadow-sm">
+          <div className="p-2.5 rounded-xl bg-gradient-to-br from-[#1E1916] to-[#12100E] border border-[#F97316]/30 flex items-center gap-2.5 shadow-sm">
             <div className="h-8 w-8 rounded-lg bg-[#F97316]/20 text-[#FB923C] flex items-center justify-center shrink-0">
               <FolderGit2 size={16} />
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
+              <p className="text-[10px] text-zinc-400 font-semibold uppercase tracking-wider">
                 Projects
               </p>
               <p className="text-sm font-bold text-white font-mono">{pCount}</p>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-gradient-to-br from-[#1C182B] to-[#13111F] border border-[#F97316]/30 flex items-center gap-2.5 shadow-sm">
+          <div className="p-2.5 rounded-xl bg-gradient-to-br from-[#1E1916] to-[#12100E] border border-[#F97316]/30 flex items-center gap-2.5 shadow-sm">
             <div className="h-8 w-8 rounded-lg bg-[#F97316]/20 text-[#FB923C] flex items-center justify-center shrink-0">
               <Layers size={16} />
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
+              <p className="text-[10px] text-zinc-400 font-semibold uppercase tracking-wider">
                 Stories
               </p>
               <p className="text-sm font-bold text-white font-mono">{sCount}</p>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-gradient-to-br from-[#1C182B] to-[#13111F] border border-[#F97316]/30 flex items-center gap-2.5 shadow-sm">
+          <div className="p-2.5 rounded-xl bg-gradient-to-br from-[#1E1916] to-[#12100E] border border-[#F97316]/30 flex items-center gap-2.5 shadow-sm">
             <div className="h-8 w-8 rounded-lg bg-[#F97316]/20 text-[#FB923C] flex items-center justify-center shrink-0">
               <CheckCircle2 size={16} />
             </div>
             <div>
-              <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
+              <p className="text-[10px] text-zinc-400 font-semibold uppercase tracking-wider">
                 Open Tasks
               </p>
               <p className="text-sm font-bold text-white font-mono">{tCount}</p>
@@ -770,10 +1152,10 @@ function FormattedMessageContent({
           {isChecked ? (
             <CheckSquare size={14} className="text-emerald-400 mt-0.5 shrink-0" />
           ) : (
-            <Square size={14} className="text-slate-500 mt-0.5 shrink-0" />
+            <Square size={14} className="text-zinc-500 mt-0.5 shrink-0" />
           )}
           <div
-            className={`text-xs sm:text-sm leading-relaxed ${isChecked ? "text-slate-400 line-through" : "text-slate-200"
+            className={`text-xs sm:text-sm leading-relaxed ${isChecked ? "text-zinc-400 line-through" : "text-zinc-200"
               }`}
           >
             {renderInlineMarkdown(text, onLinkClick)}
@@ -790,7 +1172,7 @@ function FormattedMessageContent({
       elements.push(
         <div key={`li-${i}`} className="flex items-start gap-2 my-1 pl-1">
           <span className="text-[#FB923C] text-xs leading-5 shrink-0">•</span>
-          <div className="leading-relaxed text-slate-300 text-xs sm:text-sm">
+          <div className="leading-relaxed text-zinc-300 text-xs sm:text-sm">
             {renderInlineMarkdown(bulletText, onLinkClick)}
           </div>
         </div>
@@ -805,7 +1187,7 @@ function FormattedMessageContent({
       elements.push(
         <div
           key={`quote-${i}`}
-          className="my-2 rounded-r-xl border-l-2 border-[#F97316] bg-[#F97316]/5 p-2.5 text-xs text-slate-300 italic"
+          className="my-2 rounded-r-xl border-l-2 border-[#F97316] bg-[#F97316]/5 p-2.5 text-xs text-zinc-300 italic"
         >
           {renderInlineMarkdown(quoteText, onLinkClick)}
         </div>
@@ -825,7 +1207,7 @@ function FormattedMessageContent({
     elements.push(
       <p
         key={`p-${i}`}
-        className="leading-relaxed text-slate-300 text-xs sm:text-sm my-0.5"
+        className="leading-relaxed text-zinc-300 text-xs sm:text-sm my-0.5"
       >
         {renderInlineMarkdown(line, onLinkClick)}
       </p>
@@ -949,15 +1331,24 @@ function AssistantMessageBubble({
             <ShieldAlert size={15} className="shrink-0 mt-0.5 text-amber-400" />
             <div className="min-w-0">
               <p className="text-xs font-semibold text-amber-100">
-                Approval required before modifying workspace
+                Quick check before I update your workspace
               </p>
-              <ul className="mt-1 space-y-1 text-[11px] font-mono text-amber-200/80">
-                {message.pendingActions.map((act, idx) => (
-                  <li key={`${act.tool}-${idx}`} className="truncate">
-                    • {act.tool}
-                    {typeof act.args?.title === "string" ? `: "${act.args.title}"` : ""}
-                  </li>
-                ))}
+              <ul className="mt-1 space-y-1 text-[11px] text-amber-200/85">
+                {message.pendingActions.map((act, idx) => {
+                  const labels: Record<string, string> = {
+                    create_epic: "Create module",
+                    create_story: "Create story",
+                    update_story: "Update story",
+                    add_acceptance_criteria: "Add acceptance criteria",
+                  };
+                  const label = labels[act.tool] ?? act.tool.replace(/_/g, " ");
+                  return (
+                    <li key={`${act.tool}-${idx}`} className="truncate">
+                      • {label}
+                      {typeof act.args?.title === "string" ? `: “${act.args.title}”` : ""}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>
@@ -1062,36 +1453,21 @@ function AgentThinkingBubble() {
   }, [phases.length]);
 
   return (
-    <div className="flex gap-2.5 sm:gap-3 items-start">
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-sm shadow-orange-500/30 mt-0.5">
-        <Sparkles size={13} />
+    <div className="flex items-center gap-3 py-2 pl-1" role="status" aria-live="polite">
+      <div className="relative flex h-8 w-10 shrink-0 items-center justify-center" aria-hidden="true">
+        <span className="reqly-morph-left absolute h-3.5 w-3.5 rounded-full bg-gradient-to-br from-[#FDE68A] to-[#EA580C] shadow-[0_0_12px_rgba(249,115,22,0.72)]" />
+        <span className="reqly-morph-right absolute h-3.5 w-3.5 rounded-full bg-gradient-to-br from-[#FB923C] to-[#C2410C] shadow-[0_0_12px_rgba(249,115,22,0.52)]" />
       </div>
 
-      <div className="reqly-thinking-card flex-1 max-w-[85%] rounded-2xl rounded-tl-sm border border-[#2B231D] bg-[#14100D] px-4 py-3 space-y-2.5 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="flex items-center gap-1 shrink-0" aria-hidden="true">
-              <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-bounce [animation-delay:-0.3s]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-bounce [animation-delay:-0.15s]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-orange-400 animate-bounce" />
-            </span>
-            <span className="reqly-shimmer-text text-xs font-medium truncate">
-              {phases[phaseIdx]}
-            </span>
-          </div>
-          {seconds > 0 && (
-            <span className="text-[10px] font-mono text-stone-500 tabular-nums shrink-0">
-              {seconds}s
-            </span>
-          )}
-        </div>
-
-        {/* Soft GPT/Gemini-style skeleton lines */}
-        <div className="space-y-1.5 pt-0.5" aria-hidden="true">
-          <div className="reqly-shimmer-bar h-2 w-[92%] rounded-full" />
-          <div className="reqly-shimmer-bar h-2 w-[74%] rounded-full" />
-          <div className="reqly-shimmer-bar h-2 w-[52%] rounded-full" />
-        </div>
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="reqly-shimmer-text text-xs sm:text-sm font-medium truncate">
+          {phases[phaseIdx]}
+        </span>
+        {seconds > 0 && (
+          <span className="text-[11px] font-mono text-stone-500 tabular-nums shrink-0">
+            {seconds}s
+          </span>
+        )}
       </div>
     </div>
   );
@@ -1117,6 +1493,10 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
   const [conversations, setConversations] = useState<RecordedConversation[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
+  // Periodic ambient thought bubble nudge (every 2 minutes while closed)
+  const [thoughtPrompt, setThoughtPrompt] = useState<{ label: string; prompt: string } | null>(null);
+  const thoughtIndexRef = useRef(0);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -1126,6 +1506,48 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
     const match = pathname.match(/\/project\/([a-zA-Z0-9-]+)/);
     return match ? match[1] : null;
   }, [pathname]);
+
+  // Ambient "thinking" nudge bubble every 2 minutes while launcher is closed
+  useEffect(() => {
+    if (isOpen) {
+      setThoughtPrompt(null);
+      return;
+    }
+
+    const prompts = activeProjectId
+      ? [
+          { label: "Summarize this project?", prompt: "Summarize this project's epics and pending stories" },
+          { label: "Any blockers here?", prompt: "Check open tasks and priority bottlenecks" },
+          { label: "Want to draft a story?", prompt: "Break down a new feature into user stories" },
+          { label: "Check open bugs here?", prompt: "List open bugs in this project" },
+        ]
+      : [
+          { label: "Need a project pulse?", prompt: "Show high-level overview of all workspace projects" },
+          { label: "Check active tasks?", prompt: "List all active tasks currently running or in progress" },
+          { label: "Spot any open bugs?", prompt: "List open bugs across the workspace" },
+          { label: "Plan something new?", prompt: "Help me break down a new feature requirement" },
+        ];
+
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const triggerThought = () => {
+      if (document.hidden) return;
+      const next = prompts[thoughtIndexRef.current % prompts.length];
+      thoughtIndexRef.current += 1;
+      setThoughtPrompt(next);
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => setThoughtPrompt(null), 8500);
+    };
+
+    const initialTimer = setTimeout(triggerThought, 18000);
+    const intervalTimer = setInterval(triggerThought, 120000);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(intervalTimer);
+      if (hideTimer) clearTimeout(hideTimer);
+    };
+  }, [isOpen, activeProjectId]);
 
   // Lock body scroll on mobile when drawer is open
   useEffect(() => {
@@ -1296,10 +1718,26 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
         }),
       });
 
-      const data = await res.json();
+      const rawBody = await res.text();
+      let data: any = null;
+      try {
+        data = rawBody ? JSON.parse(rawBody) : null;
+      } catch {
+        data = null;
+      }
 
       if (!res.ok) {
-        throw new Error(data?.error || "Failed to communicate with Copilot.");
+        const friendly =
+          data?.error ||
+          data?.message ||
+          (res.status >= 500
+            ? "Sorry, I couldn't reach the assistant right now. Please try again in a moment."
+            : "Something went wrong sending that message. Please try again.");
+        throw new Error(friendly);
+      }
+
+      if (!data) {
+        throw new Error("I received an empty response. Please try again.");
       }
 
       if (data.conversationId) {
@@ -1417,444 +1855,456 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
 
   return (
     <>
-      {/* 1. Ambient Floating Trigger Button — idle state shows the robot icon only, peeking from the screen edge */}
-      <div
-        className="fixed bottom-20 right-2.5 sm:bottom-6 sm:right-4 z-40 transition-all duration-200"
-        onMouseEnter={() => setLauncherExpanded(true)}
-        onMouseLeave={() => setLauncherExpanded(false)}
-      >
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setLauncherExpanded(true);
-            setIsOpen((prev) => !prev);
-          }}
-          onFocus={() => setLauncherExpanded(true)}
-          onBlur={() => setLauncherExpanded(false)}
-          className={`reqly-copilot-trigger group relative flex items-center justify-center rounded-full bg-[#121118] border border-[#F97316]/40 hover:border-[#F97316]/85 text-white shadow-[0_12px_32px_rgba(0,0,0,0.40),0_0_20px_rgba(249,115,22,0.16)] transition-all duration-300 hover:scale-105 hover:shadow-[0_16px_40px_rgba(0,0,0,0.50),0_0_25px_rgba(249,115,22,0.28)] focus:outline-none focus:ring-2 focus:ring-[#F97316]/60 focus:ring-offset-2 focus:ring-offset-[#121118] active:scale-95 cursor-pointer ${
-            isLauncherExpanded ? "gap-2.5 px-4 py-2.5 sm:px-4 sm:py-2.5" : "p-3 sm:p-3.5"
-          }`}
-          aria-label="Open REQly AI Copilot"
-          aria-expanded={isLauncherExpanded}
-          title="Open REQly AI Copilot"
-        >
-          <div className="relative flex items-center justify-center">
-            <BotMessageSquare size={19} className="reqly-copilot-trigger-icon text-[#FB923C] transition-transform group-hover:scale-110" />
-            <span className="absolute -top-1 -right-1 flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-            </span>
-          </div>
-
-          {isLauncherExpanded && (
-            <span className="text-xs font-semibold tracking-wide text-white whitespace-nowrap">Copilot</span>
-          )}
-        </button>
-      </div>
-
-      {/* 2. Slide-Over Drawer Backdrop */}
-      {isOpen && (
+      {/* 1. Ambient Halo Launcher Pill — hidden when the Living Halo stage is open */}
+      {!isOpen && (
         <div
-          className="fixed inset-0 z-[90] bg-slate-950/65 backdrop-blur-sm transition-opacity duration-300"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
-
-      {/* 3. Copilot Slide-Over Drawer Container (Full viewport height 100dvh on mobile) */}
-      <aside
-        className={`reqly-copilot-drawer fixed inset-y-0 right-0 z-[95] flex flex-col h-[100dvh] max-h-[100dvh] bg-[#100E17] border-l border-[#F97316]/20 text-slate-100 shadow-2xl transition-all duration-300 ease-out ${isOpen
-            ? "translate-x-0 opacity-100 visible pointer-events-auto"
-            : "translate-x-full opacity-0 invisible pointer-events-none"
-          } ${isExpanded ? "w-full md:w-[760px]" : "w-full sm:w-[480px] md:w-[520px]"
-          }`}
-        aria-hidden={!isOpen}
-      >
-        {/* Mobile Pull Indicator */}
-        <div className="sm:hidden pt-2 pb-0.5 flex justify-center bg-[#161420]">
-          <div className="h-1 w-10 rounded-full bg-[#F97316]/40" />
-        </div>
-
-        {/* Top Header */}
-        <div className="flex items-center justify-between border-b border-[#F97316]/15 px-3 sm:px-4 py-2.5 sm:py-3 bg-[#161420]/80 backdrop-blur-md">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#C2410C] to-[#F97316] text-white shadow-md shadow-[#F97316]/25">
-              <BotMessageSquare size={17} />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center">
-                <h3 className="text-xs sm:text-sm font-semibold text-white tracking-tight truncate">REQly Copilot</h3>
+          className="fixed bottom-20 right-2.5 sm:bottom-6 sm:right-5 z-40 transition-all duration-200"
+          onMouseEnter={() => {
+            setLauncherExpanded(true);
+            setThoughtPrompt(null);
+          }}
+          onMouseLeave={() => setLauncherExpanded(false)}
+        >
+          {/* Ambient Thinking Bubble Nudge (pops every 2 minutes) */}
+          {thoughtPrompt && !isLauncherExpanded && (
+            <div className="absolute bottom-full right-0 mb-3.5 flex flex-col items-end pointer-events-none">
+              <div className="reqly-thought-bubble pointer-events-auto relative flex items-center gap-2 rounded-2xl px-3 py-2 text-xs text-stone-100 whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setInputValue(thoughtPrompt.prompt);
+                    setThoughtPrompt(null);
+                    setShowHistory(false);
+                    setIsOpen(true);
+                  }}
+                  className="flex items-center gap-2 text-left cursor-pointer"
+                  title="Ask REQly Copilot"
+                >
+                  <span className="flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                    <span className="h-1 w-1 rounded-full bg-orange-400 animate-bounce [animation-delay:-0.25s]" />
+                    <span className="h-1 w-1 rounded-full bg-orange-300 animate-bounce [animation-delay:-0.12s]" />
+                    <span className="h-1 w-1 rounded-full bg-orange-400 animate-bounce" />
+                  </span>
+                  <span className="reqly-shimmer-text font-medium">
+                    {thoughtPrompt.label}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setThoughtPrompt(null);
+                  }}
+                  className="rounded-full p-0.5 text-stone-500 hover:text-stone-200 transition cursor-pointer"
+                  aria-label="Dismiss suggestion"
+                >
+                  <X size={11} />
+                </button>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">
-                {activeProjectId ? (
-                  <span className="text-[#FB923C]">Scoped to Project</span>
-                ) : (
-                  "Workspace Mode · Autonomous"
-                )}
-              </p>
+              {/* Trailing thinking dots leading down to the visor button */}
+              <div className="flex flex-col items-end pr-6 pt-1 gap-1" aria-hidden="true">
+                <span className="reqly-thought-dot-lg h-2 w-2 rounded-full" />
+                <span className="reqly-thought-dot-sm mr-2 h-1.5 w-1.5 rounded-full" />
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {/* + New Chat Button */}
+          <div className="reqly-halo-ring rounded-full p-[1.5px] transition-transform duration-300 hover:scale-105 active:scale-95">
             <button
               type="button"
-              onClick={handleStartNewChat}
-              className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F97316]/30 to-[#C2410C]/30 hover:from-[#F97316]/45 hover:to-[#C2410C]/45 text-[#F5E8C8] border border-[#F97316]/50 px-2.5 py-1 text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
-              title="Start a new recorded conversation"
-            >
-              <Plus size={13} className="text-[#FB923C]" />
-              <span>New Chat</span>
-            </button>
-
-            {/* History Toggle Button */}
-            <button
-              type="button"
-              onClick={() => {
-                setShowHistory((prev) => !prev);
-                if (!showHistory) fetchConversations();
+              onClick={(e) => {
+                e.stopPropagation();
+                setLauncherExpanded(false);
+                setIsOpen(true);
               }}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border transition cursor-pointer ${showHistory
-                  ? "bg-[#F97316] text-white border-[#F97316]"
-                  : "bg-slate-900 text-slate-300 hover:bg-slate-850 hover:text-white border-slate-800"
-                }`}
-              title="View recorded chat history"
+              onFocus={() => setLauncherExpanded(true)}
+              onBlur={() => setLauncherExpanded(false)}
+              className={`reqly-copilot-trigger group relative z-10 flex items-center justify-center rounded-full bg-[#120D0A]/95 shadow-[inset_0_0_18px_rgba(249,115,22,0.16)] text-white focus:outline-none focus:ring-2 focus:ring-[#F97316]/60 cursor-pointer transition-all duration-300 ${
+                isLauncherExpanded ? "gap-2.5 px-4 h-10 sm:h-11" : "h-10 w-[68px] sm:h-11 sm:w-[76px]"
+              }`}
+              aria-label="Open REQly AI Copilot"
+              aria-expanded={isLauncherExpanded}
+              title="Open REQly AI Copilot (Ctrl + J)"
             >
-              <History size={13} />
-              <span className="hidden sm:inline">History</span>
-              {conversations.length > 0 && (
-                <span className="ml-0.5 rounded-full bg-black/30 px-1.5 py-0.2 text-[10px] font-bold text-[#FB923C]">
-                  {conversations.length}
+              <div className="relative flex items-center justify-center" aria-hidden="true">
+                <div className="reqly-visor-look flex items-center gap-3">
+                  <span className="reqly-visor-eye reqly-trigger-eye block h-3 w-2.5 rounded-full bg-gradient-to-b from-[#FEF3C7] to-[#FB923C] shadow-[0_0_12px_#F97316]" />
+                  <span className="reqly-visor-eye reqly-trigger-eye block h-3 w-2.5 rounded-full bg-gradient-to-b from-[#FEF3C7] to-[#FB923C] shadow-[0_0_12px_#F97316]" />
+                </div>
+              </div>
+              {isLauncherExpanded && (
+                <span className="text-xs font-semibold tracking-wide text-white whitespace-nowrap">
+                  Copilot
                 </span>
               )}
             </button>
-
-            {/* Expand / Minimize */}
-            <button
-              type="button"
-              onClick={() => setIsExpanded((prev) => !prev)}
-              className="hidden md:inline-flex rounded-lg p-1.5 text-slate-400 hover:bg-slate-850 hover:text-white transition"
-              title={isExpanded ? "Standard width" : "Expand drawer"}
-            >
-              {isExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-            </button>
-
-            {/* Close */}
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-850 hover:text-white transition"
-              title="Close Copilot"
-              aria-label="Close Copilot"
-            >
-              <X size={17} />
-            </button>
           </div>
         </div>
+      )}
 
-        {/* Sync Status Banner */}
-        <div className="bg-[#0F0C0A]/90 border-b border-[#241D18] px-4 py-1.5 flex items-center justify-between text-[10px] text-stone-400">
-          <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
-            <span className="text-stone-300">Auto-saved · Tool-calling & semantic search ready</span>
-          </div>
-          {conversationId ? (
-            <span className="rounded bg-[#1B1612] border border-[#2C241E] px-1.5 py-0.5 font-mono text-[10px] text-orange-300 truncate max-w-[130px]">
-              #{conversationId.slice(0, 8)}
-            </span>
-          ) : (
-            <span className="rounded bg-emerald-950/40 border border-emerald-500/25 px-1.5 py-0.5 text-[10px] text-emerald-300 font-medium">
-              Ready
-            </span>
-          )}
-        </div>
+      {/* 2. Living Halo Frameless Stage (No enclosing drawer or sidebar box!) */}
+      {isOpen && (
+        <div
+          className="reqly-halo-stage fixed inset-0 z-[95] flex flex-col justify-between"
+          role="dialog"
+          aria-modal="true"
+          aria-label="REQly Copilot"
+        >
+          {/* Soft radial vignette backdrop (click anywhere outside chips to dismiss) */}
+          <div
+            className="reqly-halo-backdrop fixed inset-0 transition-opacity duration-300"
+            onClick={() => setIsOpen(false)}
+          />
 
-        {/* View Mode: Recorded History OR Active Chat Feed */}
-        {showHistory ? (
-          /* ========================================================================= */
-          /* RECORDED CONVERSATIONS SCREEN                                            */
-          /* ========================================================================= */
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
-              <div>
-                <h4 className="text-sm font-semibold text-white">Recorded Conversations</h4>
-                <p className="text-[11px] text-slate-400">Select any past conversation to continue</p>
-              </div>
+          {/* Floating Top Micro Control Pills (zero full-width header bar) */}
+          <div className="relative z-10 flex items-center justify-between gap-2 px-3 sm:px-6 pt-3 sm:pt-5 pointer-events-none">
+            {/* Left identity pill */}
+            <div className="reqly-halo-action-pill pointer-events-auto flex items-center gap-2 rounded-full pl-1.5 pr-3 py-1 text-xs">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-tr from-[#C2410C] to-[#F97316] shadow-sm shadow-orange-500/30">
+                <CopilotVisorIcon size={15} variant="mono" />
+              </span>
+              <span className="font-semibold text-white tracking-tight whitespace-nowrap">
+                REQly Copilot
+              </span>
+              <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 px-2 py-0.5 text-[10px] font-medium text-emerald-300 whitespace-nowrap">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {activeProjectId ? "Project" : "Live"}
+              </span>
+              {conversationId && (
+                <span className="hidden md:inline font-mono text-[10px] text-orange-300/90">
+                  #{conversationId.slice(0, 6)}
+                </span>
+              )}
+            </div>
+
+            {/* Right action pill cluster */}
+            <div className="pointer-events-auto flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleStartNewChat}
-                className="flex items-center gap-1.5 rounded-lg bg-[#F97316] text-white px-2.5 py-1 text-xs font-semibold hover:bg-[#B58422] transition active:scale-95 shadow-sm shadow-[#F97316]/25"
+                className="reqly-halo-action-pill flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-stone-100 transition cursor-pointer"
+                title="Start a new conversation"
               >
-                <Plus size={13} />
-                <span>New Chat</span>
+                <Plus size={13} className="text-[#FB923C]" />
+                <span className="hidden sm:inline">New</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowHistory((prev) => !prev);
+                  if (!showHistory) fetchConversations();
+                }}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium border transition cursor-pointer ${
+                  showHistory
+                    ? "bg-[#F97316] text-white border-[#F97316] shadow-md shadow-orange-500/30"
+                    : "reqly-halo-action-pill text-stone-200"
+                }`}
+                title="View recorded chat history"
+              >
+                <History size={13} />
+                <span className="hidden sm:inline">History</span>
+                {conversations.length > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 text-[10px] font-bold ${
+                      showHistory ? "bg-black/25 text-white" : "bg-orange-500/15 text-[#FB923C]"
+                    }`}
+                  >
+                    {conversations.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsExpanded((prev) => !prev)}
+                className="reqly-halo-action-pill hidden md:inline-flex items-center justify-center rounded-full p-1.5 text-stone-300 transition cursor-pointer"
+                title={isExpanded ? "Compact view" : "Wide view for tables"}
+              >
+                {isExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="reqly-halo-action-pill inline-flex items-center justify-center rounded-full p-1.5 text-stone-300 hover:text-white transition cursor-pointer"
+                title="Close (Esc)"
+                aria-label="Close Copilot"
+              >
+                <X size={15} />
               </button>
             </div>
-
-            {loadingHistory ? (
-              <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-slate-400">
-                <Loader2 size={18} className="animate-spin text-[#F97316]" />
-                <span>Loading recorded conversations...</span>
-              </div>
-            ) : conversations.length === 0 ? (
-              <div className="py-12 text-center space-y-2">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 border border-slate-800 text-slate-500 mx-auto">
-                  <MessageSquare size={22} />
-                </div>
-                <p className="text-xs text-slate-300 font-medium">No recorded chats yet</p>
-                <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                  Send your first message or choose a suggestion below to start a recorded discussion.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2 pt-1">
-                {conversations.map((conv) => {
-                  const isActive = conv.id === conversationId;
-                  return (
-                    <div
-                      key={conv.id}
-                      onClick={() => handleSelectConversation(conv)}
-                      className={`group flex items-center justify-between rounded-xl p-3 border text-left transition cursor-pointer ${isActive
-                          ? "bg-[#1C1828] border-[#F97316]/60 text-white shadow-sm"
-                          : "bg-[#14121D] border-slate-800/80 text-slate-300 hover:border-[#F97316]/40 hover:bg-[#181524] hover:text-white"
-                        }`}
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <MessageSquare
-                          size={15}
-                          className={`mt-0.5 shrink-0 ${isActive ? "text-[#FB923C]" : "text-slate-500 group-hover:text-[#FB923C]"
-                            }`}
-                        />
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold truncate text-white">{conv.title}</p>
-                          <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5 font-mono">
-                            <span className="flex items-center gap-1">
-                              <Clock size={10} />
-                              {new Date(conv.updated_at || conv.created_at).toLocaleDateString([], {
-                                month: "short",
-                                day: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </span>
-                            {isActive && (
-                              <span className="text-[#FB923C] font-sans font-medium">· Active Session</span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteConversation(e, conv.id)}
-                        className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/20 hover:text-rose-400 transition opacity-0 group-hover:opacity-100"
-                        title="Delete conversation"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
-        ) : (
-          /* ========================================================================= */
-          /* ACTIVE CHAT FEED                                                         */
-          /* ========================================================================= */
-          <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 text-xs sm:text-sm">
-            {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center text-center pt-5 sm:pt-7 pb-4">
-                {/* Ambient Hero Icon */}
-                <div className="relative mb-4">
-                  <div className="absolute -inset-4 rounded-full bg-orange-500/15 blur-2xl pointer-events-none" />
-                  <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#261B14] to-[#120E0B] border border-orange-500/35 text-orange-400 shadow-[0_12px_32px_rgba(249,115,22,0.18)]">
-                    <Sparkles size={24} />
+
+          {/* Floating Center Stream — Completely Frameless (No Box Container!) */}
+          <div
+            className="relative z-10 flex-1 min-h-0 flex flex-col items-center justify-end px-3 sm:px-6 overflow-hidden pointer-events-none"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsOpen(false);
+            }}
+          >
+            {showHistory ? (
+              /* Floating Frosted History Stack */
+              <div className="reqly-halo-history reqly-halo-rise pointer-events-auto w-full max-w-[560px] max-h-[68vh] rounded-[28px] p-4 sm:p-5 flex flex-col gap-3 mb-4">
+                <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
+                  <div>
+                    <h4 className="text-sm font-semibold text-white">Recent Threads</h4>
+                    <p className="text-[11px] text-zinc-400">Pick a conversation to float back in</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleStartNewChat}
+                    className="flex items-center gap-1.5 rounded-full bg-[#F97316] text-white px-3 py-1 text-xs font-semibold hover:bg-[#EA580C] transition cursor-pointer"
+                  >
+                    <Plus size={13} />
+                    <span>New</span>
+                  </button>
+                </div>
+
+                <div className="reqly-no-scrollbar flex-1 overflow-y-auto space-y-1.5">
+                  {loadingHistory ? (
+                    <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-zinc-400">
+                      <Loader2 size={18} className="animate-spin text-[#F97316]" />
+                      <span>Loading threads...</span>
+                    </div>
+                  ) : conversations.length === 0 ? (
+                    <div className="py-10 text-center space-y-2">
+                      <MessageSquare size={22} className="mx-auto text-zinc-500" />
+                      <p className="text-xs font-medium text-zinc-300">No recorded threads yet</p>
+                    </div>
+                  ) : (
+                    conversations.map((conv) => {
+                      const isActive = conv.id === conversationId;
+                      return (
+                        <div
+                          key={conv.id}
+                          onClick={() => handleSelectConversation(conv)}
+                          className={`group flex items-center justify-between rounded-2xl px-3.5 py-2.5 border transition cursor-pointer ${
+                            isActive
+                              ? "bg-[#1E1916] border-[#F97316]/60 text-white"
+                              : "bg-[#12100E]/70 border-[#26211D]/80 text-zinc-300 hover:border-[#F97316]/40 hover:bg-[#1A1614] hover:text-white"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <MessageSquare
+                              size={14}
+                              className={isActive ? "text-[#FB923C] shrink-0" : "text-zinc-500 group-hover:text-[#FB923C] shrink-0"}
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold truncate text-white">{conv.title}</p>
+                              <p className="text-[10px] text-zinc-400 font-mono flex items-center gap-1.5 mt-0.5">
+                                <Clock size={10} />
+                                {new Date(conv.updated_at || conv.created_at).toLocaleDateString([], {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                                {isActive && <span className="text-[#FB923C] font-sans font-medium">· Active</span>}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteConversation(e, conv.id)}
+                            className="rounded-full p-1.5 text-zinc-500 hover:bg-rose-500/20 hover:text-rose-400 transition opacity-0 group-hover:opacity-100 cursor-pointer"
+                            title="Delete conversation"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            ) : messages.length === 0 ? (
+              /* Empty State — Ambient Floating Visor + Loose Capsules */
+              <div className="reqly-halo-rise pointer-events-auto w-full max-w-[680px] flex flex-col items-center text-center pb-5 sm:pb-7">
+                <div className="relative mb-5" aria-hidden="true">
+                  <div className="absolute -inset-x-6 -inset-y-4 rounded-full bg-orange-500/20 blur-2xl pointer-events-none" />
+                  <div className="reqly-hero-visor relative flex h-12 w-24 items-center justify-center rounded-full">
+                    <div className="reqly-visor-look flex items-center gap-4">
+                      <span className="reqly-visor-eye block h-4 w-3.5 rounded-full bg-gradient-to-b from-[#FEF3C7] to-[#FB923C] shadow-[0_0_14px_#F97316]" />
+                      <span className="reqly-visor-eye block h-4 w-3.5 rounded-full bg-gradient-to-b from-[#FEF3C7] to-[#FB923C] shadow-[0_0_14px_#F97316]" />
+                    </div>
                   </div>
                 </div>
 
-                <h4 className="text-base sm:text-lg font-semibold tracking-tight text-stone-100 mb-1.5">
+                <h4 className="text-xl sm:text-2xl font-semibold tracking-tight text-white mb-1.5">
                   Hi {initialUser?.name || "there"}, what should we build?
                 </h4>
-                <p className="text-xs text-stone-400 max-w-xs mb-6 leading-relaxed">
-                  Search by meaning, inspect live epics and tasks, or draft updates with your approval.
+                <p className="text-xs sm:text-sm text-stone-400 max-w-md mb-6">
+                  Ask in plain language — replies float right here without leaving your page.
                 </p>
 
-                {/* 2x2 Bento Suggested Actions */}
-                <div className="w-full space-y-2.5 text-left mb-5">
-                  <p className="text-[10px] font-semibold tracking-[0.14em] text-stone-500 uppercase px-1">
-                    Quick Actions
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {starterSuggestions.map((item, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => handleSendMessage(item.prompt)}
-                        disabled={loading}
-                        className="group flex flex-col justify-between gap-2.5 rounded-2xl border border-[#26201B] bg-gradient-to-b from-[#171310] to-[#110E0C] p-3.5 text-left hover:border-orange-500/45 hover:bg-[#1C1612] transition-all active:scale-[0.98] cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/12 border border-orange-500/20 text-orange-400 group-hover:scale-105 transition-transform">
-                            {item.icon === "layers" && <Layers size={14} />}
-                            {item.icon === "sparkles" && <Sparkles size={14} />}
-                            {item.icon === "task" && <CheckSquare size={14} />}
-                            {item.icon === "search" && <Search size={14} />}
-                          </span>
-                          <ArrowUpRight
-                            size={13}
-                            className="text-stone-600 group-hover:text-orange-400 transition-colors"
-                          />
-                        </div>
-                        <div>
-                          <p className="text-xs font-semibold text-stone-100 group-hover:text-white">
-                            {item.title}
-                          </p>
-                          <p className="text-[11px] text-stone-500 mt-0.5 line-clamp-1">
-                            {item.subtitle}
-                          </p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                {/* Loose Floating Action Capsules */}
+                <div className="flex flex-wrap items-center justify-center gap-2 max-w-[620px] mb-5">
+                  {starterSuggestions.map((item, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => handleSendMessage(item.prompt)}
+                      disabled={loading}
+                      className="reqly-halo-action-pill group inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium text-stone-100 transition-all hover:-translate-y-0.5 active:scale-95 cursor-pointer"
+                    >
+                      <span className="text-orange-400">
+                        {item.icon === "layers" && <Layers size={13} />}
+                        {item.icon === "sparkles" && <FolderGit2 size={13} />}
+                        {item.icon === "task" && <CheckSquare size={13} />}
+                        {item.icon === "search" && <Search size={13} />}
+                      </span>
+                      <span>{item.title}</span>
+                      <ArrowUpRight size={12} className="text-stone-500 group-hover:text-orange-400 transition-colors" />
+                    </button>
+                  ))}
                 </div>
 
-                {/* Recent Recorded Conversations */}
+                {/* Tiny Recent Thread Pills */}
                 {conversations.length > 0 && (
-                  <div className="w-full space-y-2 text-left">
-                    <div className="flex items-center justify-between px-1">
-                      <p className="text-[10px] font-semibold tracking-[0.14em] text-stone-500 uppercase flex items-center gap-1.5">
-                        <History size={11} className="text-orange-400" />
-                        <span>Recent Threads</span>
-                      </p>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 max-w-[600px]">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 mr-1">
+                      Recent:
+                    </span>
+                    {conversations.slice(0, 3).map((conv) => (
                       <button
+                        key={conv.id}
                         type="button"
-                        onClick={() => setShowHistory(true)}
-                        className="text-[11px] text-orange-400 hover:text-orange-300 font-medium transition cursor-pointer"
+                        onClick={() => handleSelectConversation(conv)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#12100E]/65 px-2.5 py-1 text-[11px] text-stone-300 hover:border-orange-500/40 hover:text-white transition cursor-pointer max-w-[190px]"
                       >
-                        View all ({conversations.length})
+                        <MessageSquare size={10} className="text-orange-400/80 shrink-0" />
+                        <span className="truncate">{conv.title}</span>
                       </button>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      {conversations.slice(0, 3).map((conv) => (
-                        <button
-                          key={conv.id}
-                          type="button"
-                          onClick={() => handleSelectConversation(conv)}
-                          className="flex w-full items-center justify-between rounded-xl border border-[#241E19] bg-[#13100E] px-3 py-2 text-xs text-stone-300 hover:border-orange-500/40 hover:bg-[#191512] hover:text-white transition group cursor-pointer text-left"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <MessageSquare size={12} className="text-orange-400/80 shrink-0" />
-                            <span className="truncate font-medium">{conv.title}</span>
-                          </div>
-                          <span className="text-[10px] text-stone-500 font-mono shrink-0 ml-2">
-                            {new Date(conv.updated_at || conv.created_at).toLocaleDateString([], {
-                              month: "short",
-                              day: "numeric",
-                            })}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
+                    ))}
                   </div>
                 )}
               </div>
             ) : (
-              messages.map((m) => {
-                const isUser = m.role === "user";
-                return (
-                  <div key={m.id} className={`flex gap-2.5 sm:gap-3 ${isUser ? "justify-end" : "justify-start"}`}>
-                    {!isUser && (
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#181622] border border-[#F97316]/30 text-[#FB923C] mt-1 shadow-sm">
-                        <BotMessageSquare size={14} />
-                      </div>
-                    )}
-
-                    <div className="max-w-[92%] sm:max-w-[88%] space-y-2">
-                      {isUser ? (
-                        <div className="rounded-2xl rounded-tr-xs bg-[#F97316] text-white px-3.5 sm:px-4 py-2.5 sm:py-3 leading-relaxed shadow-md shadow-[#F97316]/20 font-medium">
-                          <div className="whitespace-pre-wrap font-sans text-xs sm:text-sm break-words">
-                            {m.content}
-                          </div>
-                          <div className="text-[10px] mt-1.5 font-mono text-amber-100/90 text-right">
-                            {m.timestamp}
-                          </div>
-                        </div>
-                      ) : (
-                        <AssistantMessageBubble
-                          message={m}
-                          onLinkClick={() => setIsOpen(false)}
-                          onConfirmAction={handleConfirmPendingAction}
-                          onDismissAction={handleDismissPendingAction}
-                          loading={loading}
-                        />
-                      )}
-                    </div>
-
-                    {isUser && (
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-slate-300 mt-1">
-                        <User size={13} />
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-
-            {/* Loading Indicator (GPT / Gemini-style thinking card) */}
-            {loading && <AgentThinkingBubble />}
-
-            <div ref={messagesEndRef} />
-          </div>
-        )}
-
-        {/* Input Bar (includes dynamic safe-area insets for mobile home indicators) */}
-        {!showHistory && (
-          <div className="border-t border-slate-800/80 bg-slate-900/80 p-2.5 sm:p-4 backdrop-blur-md pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] sm:pb-4">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSendMessage();
-              }}
-              className="relative flex items-center rounded-2xl border border-slate-700/80 bg-slate-950 p-1 sm:p-1.5 focus-within:border-[#F97316] focus-within:ring-1 focus-within:ring-[#F97316]/40 transition shadow-inner"
-            >
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                placeholder={
-                  activeProjectId
-                    ? "Ask about this project, create stories or tasks..."
-                    : "Ask anything, break down requirements, or create tasks..."
-                }
-                // 16px font-size (text-base) on mobile prevents iOS Safari auto-zoom
-                className="max-h-24 sm:max-h-28 min-h-[38px] flex-1 resize-none bg-transparent px-3 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
-              />
-
-              <button
-                type="submit"
-                disabled={!inputValue.trim() || loading}
-                className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-[#F97316] text-white transition hover:bg-[#B58422] active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0 shadow-sm shadow-[#F97316]/30"
-                aria-label="Send message"
+              /* Floating Conversation Chips — Direct on Vignette */
+              <div
+                className={`reqly-halo-stream-mask pointer-events-auto w-full flex-1 min-h-0 overflow-y-auto overscroll-contain pt-6 pb-4 space-y-3.5 text-xs sm:text-sm transition-all duration-300 ${
+                  isExpanded ? "max-w-[980px]" : "max-w-[700px]"
+                }`}
               >
-                <Send size={15} />
-              </button>
-            </form>
+                {messages.map((m) => {
+                  const isUser = m.role === "user";
+                  return (
+                    <div
+                      key={m.id}
+                      className={`reqly-halo-rise flex gap-2.5 sm:gap-3 ${
+                        isUser ? "justify-end" : "justify-start"
+                      }`}
+                    >
+                      {!isUser && (
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#14100D]/90 border border-[#F97316]/35 mt-0.5 shadow-lg shadow-black/40">
+                          <CopilotVisorIcon size={19} variant="solid" />
+                        </div>
+                      )}
 
-            <div className="mt-1.5 flex items-center justify-between px-1 text-[10px] text-slate-500 font-mono">
-              <span>Enter to send · Shift+Enter new line</span>
-              <span className="hidden sm:inline">Ctrl + J to toggle</span>
+                      <div className={isUser ? "max-w-[85%] sm:max-w-[76%]" : "max-w-[92%] sm:max-w-[88%] min-w-0"}>
+                        {isUser ? (
+                          <div className="reqly-halo-user-chip rounded-[22px] rounded-br-md bg-gradient-to-br from-[#FB923C] to-[#EA580C] text-white px-4 py-2.5 leading-relaxed shadow-[0_12px_30px_rgba(249,115,22,0.35)] font-medium">
+                            <div className="whitespace-pre-wrap font-sans text-xs sm:text-sm break-words">
+                              {m.content}
+                            </div>
+                            <div className="text-[10px] mt-1 font-mono text-amber-100/90 text-right">
+                              {m.timestamp}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="reqly-halo-chip rounded-[26px] rounded-tl-md px-4 py-3 sm:px-5 sm:py-3.5">
+                            <AssistantMessageBubble
+                              message={m}
+                              onLinkClick={() => setIsOpen(false)}
+                              onConfirmAction={handleConfirmPendingAction}
+                              onDismissAction={handleDismissPendingAction}
+                              loading={loading}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {loading && (
+                  <div className="reqly-halo-rise">
+                    <AgentThinkingBubble />
+                  </div>
+                )}
+
+                <div ref={messagesEndRef} />
+              </div>
+            )}
+          </div>
+
+          {/* Signature Bottom Living Ember Halo Prompt Pill */}
+          <div className="relative z-10 w-full flex flex-col items-center px-3 sm:px-6 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] sm:pb-6 pt-2 pointer-events-none">
+            <div
+              className={`reqly-halo-pill-in pointer-events-auto w-full transition-all duration-300 ${
+                isExpanded ? "max-w-[820px]" : "max-w-[680px]"
+              }`}
+            >
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setShowHistory(false);
+                  handleSendMessage();
+                }}
+                className="reqly-halo-pill-inner reqly-halo-composer relative z-10 flex items-center gap-2 sm:gap-2.5 rounded-full border border-white/12 pl-2 pr-2 py-1.5 sm:pl-2.5 sm:pr-2.5 sm:py-2 shadow-[0_18px_48px_rgba(0,0,0,0.55)] focus-within:border-[#F97316]/60 transition-colors"
+              >
+                {/* Animated Bot Visor Dome */}
+                <div
+                  className={`grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FB923C] to-[#EA580C] shadow-[0_0_20px_rgba(249,115,22,0.45)] transition-transform ${
+                    loading ? "scale-105" : ""
+                  }`}
+                >
+                  <CopilotVisorIcon size={22} variant="mono" />
+                </div>
+
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      setShowHistory(false);
+                      handleSendMessage();
+                    }
+                  }}
+                  placeholder={
+                    activeProjectId
+                      ? "Ask about this project, create stories or tasks…"
+                      : "Ask REQly anything…"
+                  }
+                  className="max-h-24 sm:max-h-28 min-h-[36px] flex-1 resize-none border-0 bg-transparent px-1 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-0"
+                />
+
+                <button
+                  type="submit"
+                  disabled={!inputValue.trim() || loading}
+                  className="grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-full bg-[#F97316] text-white transition hover:bg-[#EA580C] hover:scale-105 active:scale-95 disabled:opacity-40 disabled:hover:scale-100 disabled:cursor-not-allowed shadow-md shadow-[#F97316]/35 cursor-pointer"
+                  aria-label="Send message"
+                >
+                  {loading ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
+                </button>
+              </form>
+
+              <div className="mt-2 flex items-center justify-center gap-3 text-[10px] text-stone-500 font-mono">
+                <span>Enter to send</span>
+                <span>·</span>
+                <span>Shift+Enter new line</span>
+                <span className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline">Ctrl+J · Esc</span>
+              </div>
             </div>
           </div>
-        )}
-      </aside>
+        </div>
+      )}
     </>
   );
 }

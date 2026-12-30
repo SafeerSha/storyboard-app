@@ -82,6 +82,58 @@ export class AiService {
     });
   }
 
+  private formatPendingAction(tool: string, args: Record<string, unknown>): string {
+    const title = typeof args.title === 'string' && args.title.trim() ? `"${args.title.trim()}"` : '';
+    switch (tool) {
+      case 'create_epic':
+        return `Create a new module ${title || 'in this project'}`;
+      case 'create_story': {
+        const type = typeof args.storyType === 'string' && args.storyType.trim() ? args.storyType.trim().toLowerCase() : 'story';
+        const kind = type === 'bug' ? 'bug story' : type === 'test' ? 'test story' : 'story';
+        return `Create a ${kind} ${title || ''}`.trim();
+      }
+      case 'update_story': {
+        const fields = Object.keys(args).filter((k) => k !== 'storyId');
+        const detail =
+          typeof args.status === 'string'
+            ? `status → "${args.status}"`
+            : fields.length > 0
+              ? fields.slice(0, 3).join(', ')
+              : 'details';
+        return `Update story ${title || ''} (${detail})`.replace(/\s+/g, ' ').trim();
+      }
+      case 'add_acceptance_criteria': {
+        const count = Array.isArray(args.criteria) ? args.criteria.length : 1;
+        return `Add ${count} acceptance ${count === 1 ? 'criterion' : 'criteria'} to the story`;
+      }
+      default:
+        return `Run ${tool.replace(/_/g, ' ')}${title ? `: ${title}` : ''}`;
+    }
+  }
+
+  private isTransientGeminiError(err: unknown): boolean {
+    const msg = err instanceof Error ? err.message : String(err ?? '');
+    return /\b(429|500|502|503|504|UNAVAILABLE|RESOURCE_EXHAUSTED|DEADLINE_EXCEEDED|ECONNRESET|ETIMEDOUT|fetch failed)\b/i.test(
+      msg,
+    );
+  }
+
+  private async generateContentWithRetry(
+    ai: GoogleGenAI,
+    params: Parameters<GoogleGenAI['models']['generateContent']>[0],
+  ) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (err) {
+      if (!this.isTransientGeminiError(err)) {
+        throw err;
+      }
+      this.logger.warn('Transient Gemini error; retrying once after 600ms');
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return await ai.models.generateContent(params);
+    }
+  }
+
   async runAgentWithTools(options: {
     prompt: string;
     systemInstruction: string;
@@ -109,11 +161,11 @@ export class AiService {
       parametersJsonSchema: tool.inputSchema,
     }));
     const allowedToolNames = new Set(options.tools.map((t) => t.name));
-    const maxSteps = Math.min(Math.max(1, options.maxSteps ?? 6), 8);
+    const maxSteps = Math.min(Math.max(1, options.maxSteps ?? 8), 10);
     const temperature =
       typeof options.temperature === 'number' && Number.isFinite(options.temperature)
         ? Math.min(Math.max(0, options.temperature), 1)
-        : 0.2;
+        : 0.3;
     const allowWrites = options.allowWrites === true;
 
     const contents: Content[] = [
@@ -125,130 +177,239 @@ export class AiService {
     ];
     const toolCalls: AgentToolCallRecord[] = [];
 
-    for (let step = 0; step < maxSteps; step++) {
-      const response = await ai.models.generateContent({
+    try {
+      for (let step = 0; step < maxSteps; step++) {
+        const response = await this.generateContentWithRetry(ai, {
+          model: this.getModel(),
+          contents,
+          config: {
+            systemInstruction: options.systemInstruction,
+            tools: [{ functionDeclarations }],
+            temperature,
+          },
+        });
+
+        const calls = response.functionCalls ?? [];
+        if (calls.length === 0) {
+          return {
+            reply: response.text?.trim() ?? null,
+            toolCalls,
+            pendingActions: [],
+          };
+        }
+
+        // Human-in-the-loop gate: block write tools unless explicitly confirmed.
+        const pendingWrites = calls
+          .filter((call) => call.name && options.isWriteTool(call.name))
+          .map((call) => ({
+            tool: call.name!,
+            args: (call.args && typeof call.args === 'object' ? call.args : {}) as Record<
+              string,
+              unknown
+            >,
+          }));
+        if (pendingWrites.length > 0 && !allowWrites) {
+          const preview = pendingWrites
+            .map((a) => `• ${this.formatPendingAction(a.tool, a.args)}`)
+            .join('\n');
+          const intro =
+            toolCalls.length > 0
+              ? 'I checked your workspace first. Just say the word before I make these changes:'
+              : 'Just checking before I make these changes:';
+          return {
+            reply: `${intro}\n\n${preview}\n\nTap **Confirm & Execute** below whenever you're ready.`,
+            toolCalls,
+            pendingActions: pendingWrites,
+          };
+        }
+
+        const modelContent = response.candidates?.[0]?.content;
+        if (modelContent) {
+          contents.push(modelContent);
+        }
+
+        // Execute all requested read/approved tool calls in parallel.
+        const executed = await Promise.all(
+          calls.map(async (call) => {
+            const name = call.name ?? '';
+            const args = (call.args && typeof call.args === 'object' ? call.args : {}) as Record<
+              string,
+              unknown
+            >;
+            if (!allowedToolNames.has(name)) {
+              return {
+                record: { tool: name, args, ok: false },
+                part: {
+                  functionResponse: {
+                    name,
+                    response: { error: `Unknown or disallowed tool: ${name}` },
+                  },
+                },
+              };
+            }
+
+            try {
+              const output = await options.executeTool(name, args);
+              return {
+                record: { tool: name, args, ok: true },
+                part: {
+                  functionResponse: {
+                    name,
+                    response: { result: output },
+                  },
+                },
+              };
+            } catch (err) {
+              const message = err instanceof Error ? err.message : 'Tool execution failed';
+              return {
+                record: { tool: name, args, ok: false },
+                part: {
+                  functionResponse: {
+                    name,
+                    response: { error: message },
+                  },
+                },
+              };
+            }
+          }),
+        );
+
+        for (const item of executed) {
+          toolCalls.push(item.record);
+        }
+
+        contents.push({ role: 'user', parts: executed.map((item) => item.part) });
+      }
+
+      // Final synthesis pass (no tools) so gathered workspace data is never wasted.
+      const finalResponse = await this.generateContentWithRetry(ai, {
         model: this.getModel(),
-        contents,
+        contents: [
+          ...contents,
+          {
+            role: 'user',
+            parts: [
+              {
+                text: 'Using the tool results already gathered above, give a simple, clear, friendly answer now. Start with the direct takeaway first, skip technical jargon, and do not request more tools.',
+              },
+            ],
+          },
+        ],
         config: {
           systemInstruction: options.systemInstruction,
-          tools: [{ functionDeclarations }],
           temperature,
         },
       });
 
-      const calls = response.functionCalls ?? [];
-      if (calls.length === 0) {
-        return {
-          reply: response.text?.trim() ?? null,
-          toolCalls,
-          pendingActions: [],
-        };
-      }
+      return {
+        reply:
+          finalResponse.text?.trim() ||
+          "I pulled the details from your workspace, but hit a snag summarizing them. Try asking a slightly narrower question and I'll sort it right out.",
+        toolCalls,
+        pendingActions: [],
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown AI error';
+      this.logger.error(`Agent run failed: ${msg.slice(0, 240)}`);
+      const isRateLimit = /\b(429|RESOURCE_EXHAUSTED|quota)\b/i.test(msg);
+      return {
+        reply: isRateLimit
+          ? "I'm a bit busy right now due to API rate limits. Give me a few seconds and try again!"
+          : "Sorry, I ran into a temporary issue while thinking that through. Please try again in a moment.",
+        toolCalls,
+        pendingActions: [],
+      };
+    }
+  }
 
-      // Human-in-the-loop gate: block write tools unless explicitly confirmed.
-      const pendingWrites = calls
-        .filter((call) => call.name && options.isWriteTool(call.name))
-        .map((call) => ({
-          tool: call.name!,
-          args: (call.args && typeof call.args === 'object' ? call.args : {}) as Record<
-            string,
-            unknown
-          >,
-        }));
-      if (pendingWrites.length > 0 && !allowWrites) {
-        const names = [...new Set(pendingWrites.map((a) => a.tool))].join(', ');
-        return {
-          reply: `I need your confirmation before running write action(s): ${names}. Resend with allowWrites: true to execute.`,
-          toolCalls,
-          pendingActions: pendingWrites,
-        };
-      }
-
-      const modelContent = response.candidates?.[0]?.content;
-      if (modelContent) {
-        contents.push(modelContent);
-      }
-
-      // Execute all requested read/approved tool calls in parallel.
-      const executed = await Promise.all(
-        calls.map(async (call) => {
-          const name = call.name ?? '';
-          const args = (call.args && typeof call.args === 'object' ? call.args : {}) as Record<
-            string,
-            unknown
-          >;
-          if (!allowedToolNames.has(name)) {
-            return {
-              record: { tool: name, args, ok: false },
-              part: {
-                functionResponse: {
-                  name,
-                  response: { error: `Unknown or disallowed tool: ${name}` },
-                },
-              },
-            };
-          }
-
-          try {
-            const output = await options.executeTool(name, args);
-            return {
-              record: { tool: name, args, ok: true },
-              part: {
-                functionResponse: {
-                  name,
-                  response: { result: output },
-                },
-              },
-            };
-          } catch (err) {
-            const message = err instanceof Error ? err.message : 'Tool execution failed';
-            return {
-              record: { tool: name, args, ok: false },
-              part: {
-                functionResponse: {
-                  name,
-                  response: { error: message },
-                },
-              },
-            };
-          }
-        }),
-      );
-
-      for (const item of executed) {
-        toolCalls.push(item.record);
-      }
-
-      contents.push({ role: 'user', parts: executed.map((item) => item.part) });
+  async generateImage(
+    prompt: string,
+    aspectRatio: '1:1' | '16:9' | '4:3' | '3:4' = '1:1',
+  ): Promise<
+    | { ok: true; data: Buffer; mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; ext: 'png' | 'jpg' | 'webp'; model: string }
+    | { ok: false; reason: 'not_configured' | 'invalid_prompt' | 'quota' | 'unavailable' | 'error'; message: string }
+  > {
+    const cleanPrompt = prompt.trim();
+    if (!cleanPrompt || cleanPrompt.length > 800) {
+      return {
+        ok: false,
+        reason: 'invalid_prompt',
+        message: 'Please provide an image description between 1 and 800 characters.',
+      };
     }
 
-    // Final synthesis pass (no tools) so gathered workspace data is never wasted.
-    const finalResponse = await ai.models.generateContent({
-      model: this.getModel(),
-      contents: [
-        ...contents,
-        {
-          role: 'user',
-          parts: [
-            {
-              text: 'Using the tool results already gathered above, provide a clear, helpful final answer now. Do not request more tools.',
-            },
-          ],
-        },
-      ],
-      config: {
-        systemInstruction: options.systemInstruction,
-        temperature,
-      },
-    });
+    if (!this.isConfigured()) {
+      return {
+        ok: false,
+        reason: 'not_configured',
+        message: 'Gemini API key is not configured on the server.',
+      };
+    }
 
-    return {
-      reply:
-        finalResponse.text?.trim() ||
-        'I gathered workspace data but could not finish summarizing it. Please try asking a more specific question.',
-      toolCalls,
-      pendingActions: [],
-    };
+    const model = process.env.GEMINI_IMAGE_MODEL?.trim() || 'imagen-4.0-generate-001';
+    try {
+      const ai = this.getClient();
+      const response = await ai.models.generateImages({
+        model,
+        prompt: cleanPrompt,
+        config: {
+          numberOfImages: 1,
+          aspectRatio,
+        },
+      });
+
+      const img = response.generatedImages?.[0]?.image;
+      const base64 = img?.imageBytes;
+      if (!base64 || typeof base64 !== 'string') {
+        return {
+          ok: false,
+          reason: 'error',
+          message: 'No image was returned by the model. Try rephrasing the prompt.',
+        };
+      }
+
+      const rawMime = (img?.mimeType || 'image/png').toLowerCase();
+      const mimeMap: Record<string, { mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; ext: 'png' | 'jpg' | 'webp' }> = {
+        'image/png': { mimeType: 'image/png', ext: 'png' },
+        'image/jpeg': { mimeType: 'image/jpeg', ext: 'jpg' },
+        'image/jpg': { mimeType: 'image/jpeg', ext: 'jpg' },
+        'image/webp': { mimeType: 'image/webp', ext: 'webp' },
+      };
+      const picked = mimeMap[rawMime] ?? { mimeType: 'image/png', ext: 'png' };
+      const data = Buffer.from(base64, 'base64');
+      if (data.length === 0 || data.length > 10 * 1024 * 1024) {
+        return {
+          ok: false,
+          reason: 'error',
+          message: 'Generated image data was invalid or exceeded the 10 MB limit.',
+        };
+      }
+
+      return { ok: true, data, mimeType: picked.mimeType, ext: picked.ext, model };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      this.logger.warn(`Image generation failed (${model}): ${msg.slice(0, 200)}`);
+      if (/\b(429|RESOURCE_EXHAUSTED|quota|billing|paid)\b/i.test(msg)) {
+        return {
+          ok: false,
+          reason: 'quota',
+          message:
+            'Image generation is not available on the current Gemini API quota or billing tier.',
+        };
+      }
+      if (/\b(404|NOT_FOUND|not supported|permission|403)\b/i.test(msg)) {
+        return {
+          ok: false,
+          reason: 'unavailable',
+          message: `The configured image model (${model}) is not available for this API key.`,
+        };
+      }
+      return {
+        ok: false,
+        reason: 'error',
+        message: 'Could not generate the image right now. Please try again in a moment.',
+      };
+    }
   }
 
   async generateText(prompt: string): Promise<string | null> {
