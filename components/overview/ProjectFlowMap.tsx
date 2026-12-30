@@ -118,9 +118,6 @@ interface FlowNode {
   entityId?: string;
   sourceTaskId?: string | null;
   raisedBugIds?: string[];
-  leftCount?: number;
-  rightCount?: number;
-  laneIndex?: number;
   isStale?: boolean;
   isLongTimer?: boolean;
 }
@@ -156,46 +153,16 @@ interface LiveActivityEvent {
   tone: "info" | "active" | "bug" | "done";
 }
 
-function computeEdgePath(
-  edge: FlowEdge,
-  a: FlowNode,
-  b: FlowNode,
-  bounds: { projectX: number; leftPersonX: number; rightPersonX: number },
-): string {
+function computeEdgePath(edge: FlowEdge, a: FlowNode, b: FlowNode): string {
   const isBugLink = edge.kind === "bug_link";
-  const isCenterAssign =
-    edge.kind === "assign" &&
-    b.x > bounds.leftPersonX &&
-    b.x < bounds.rightPersonX;
-
-  if (isBugLink) {
-    const goingRight = b.x >= a.x;
-    const x1 = goingRight ? a.x + a.w : a.x;
-    const y1 = a.y + a.h / 2;
-    const x2 = goingRight ? b.x : b.x + b.w;
-    const y2 = b.y + b.h / 2;
-    const dx = Math.max(48, Math.abs(x2 - x1) * 0.45);
-    return goingRight
-      ? `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
-      : `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`;
-  }
-  if (isCenterAssign) {
-    const taskOnLeft = a.x < bounds.projectX;
-    const x1 = taskOnLeft ? a.x : a.x + a.w;
-    const y1 = a.y + a.h / 2;
-    const x2 = taskOnLeft ? b.x : b.x + b.w;
-    const y2 = b.y + b.h / 2;
-    const outDir = taskOnLeft ? -1 : 1;
-    const laneOffset = (b.laneIndex ?? 0) * 24;
-    const dropY = Math.max(y1, y2) + 26 + laneOffset;
-    return `M ${x1} ${y1} C ${x1 + outDir * 95} ${y1}, ${x1 + outDir * 60} ${dropY}, ${(x1 + x2) / 2} ${dropY} S ${x2 + outDir * 55} ${y2}, ${x2} ${y2}`;
-  }
   const goingRight = b.x >= a.x;
   const x1 = goingRight ? a.x + a.w : a.x;
   const y1 = a.y + a.h / 2;
   const x2 = goingRight ? b.x : b.x + b.w;
   const y2 = b.y + b.h / 2;
-  const dx = Math.max(38, Math.abs(x2 - x1) * 0.5);
+  const dx = isBugLink
+    ? Math.max(48, Math.abs(x2 - x1) * 0.45)
+    : Math.max(38, Math.abs(x2 - x1) * 0.5);
   return goingRight
     ? `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
     : `M ${x1} ${y1} C ${x1 - dx} ${y1}, ${x2 + dx} ${y2}, ${x2} ${y2}`;
@@ -831,31 +798,6 @@ export function ProjectFlowMap({
       return colorByPersonId.get(personId)!;
     };
 
-    // Determine each person's single canonical wing by where most of their tasks live.
-    const leftGroupIds = new Set(leftGroups.map((g) => g.id));
-    const personSideScore = new Map<string, { left: number; right: number }>();
-    const storyToGroupId = new Map<string, string>();
-    for (const g of groups) {
-      for (const s of g.stories) storyToGroupId.set(s.id, g.id);
-    }
-    for (const tk of tasks) {
-      const gid = (tk.storyId && storyToGroupId.get(tk.storyId)) || "__uncategorized__";
-      const side: "left" | "right" = leftGroupIds.has(gid) ? "left" : "right";
-      for (const a of tk.assignees) {
-        const score = personSideScore.get(a.id) ?? { left: 0, right: 0 };
-        score[side]++;
-        personSideScore.set(a.id, score);
-      }
-    }
-    const personHomeSide = new Map<string, "left" | "right" | "center">();
-    for (const [aid, score] of personSideScore.entries()) {
-      if (score.left > 0 && score.right > 0) {
-        personHomeSide.set(aid, "center");
-      } else {
-        personHomeSide.set(aid, score.left > score.right ? "left" : "right");
-      }
-    }
-
     // Build reverse map: source task UUID -> bug story IDs raised against it
     const bugIdsByTaskId = new Map<string, string[]>();
     for (const st of stories) {
@@ -866,21 +808,20 @@ export function ProjectFlowMap({
       }
     }
 
-    // Aggregate ALL people globally so every user renders as exactly ONE node.
-    const globalPeopleStats = new Map<
-      string,
-      {
-        assignee: FlowAssignee;
-        side: "left" | "right" | "center";
-        yList: number[];
-        taskCount: number;
-        leftCount: number;
-        rightCount: number;
-        doneCount: number;
-        activeCount: number;
-        blockedCount: number;
-      }
-    >();
+    // Aggregate people separately per wing (left / right) so users working across both
+    // sides appear cleanly next to their tasks instead of in a shared bottom center node.
+    type SidePersonStats = {
+      assignee: FlowAssignee;
+      yList: number[];
+      taskCount: number;
+      doneCount: number;
+      activeCount: number;
+      blockedCount: number;
+    };
+    const peopleStatsBySide: Record<"left" | "right", Map<string, SidePersonStats>> = {
+      left: new Map(),
+      right: new Map(),
+    };
 
     const layoutWing = (wingGroups: GroupItem[], side: "left" | "right") => {
       const xs =
@@ -935,30 +876,23 @@ export function ProjectFlowMap({
 
         for (const a of task.assignees) {
           uniquePeople.add(a.id);
-          const pid = `p:${a.id}`;
-          const homeSide = personHomeSide.get(a.id) ?? side;
-          const existing = globalPeopleStats.get(pid) ?? {
+          const pid = `p:${side}:${a.id}`;
+          const sideStats = peopleStatsBySide[side];
+          const existing = sideStats.get(pid) ?? {
             assignee: a,
-            side: homeSide,
             yList: [],
             taskCount: 0,
-            leftCount: 0,
-            rightCount: 0,
             doneCount: 0,
             activeCount: 0,
             blockedCount: 0,
           };
-          if (side === homeSide) {
-            existing.yList.push(centerY);
-          }
-          if (side === "left") existing.leftCount++;
-          else existing.rightCount++;
+          existing.yList.push(centerY);
           existing.taskCount++;
           const stNorm = normalizeFlowStatus(task.status);
           if (stNorm === "done") existing.doneCount++;
           if (stNorm === "in_progress") existing.activeCount++;
           if (stNorm === "blocked") existing.blockedCount++;
-          globalPeopleStats.set(pid, existing);
+          sideStats.set(pid, existing);
           edges.push({ from: `t:${task.id}`, to: pid, status: task.status, kind: "assign" });
         }
 
@@ -1149,11 +1083,10 @@ export function ProjectFlowMap({
     const rightHeight = layoutWing(rightGroups, "right");
     const leftHeight = hasLeft ? layoutWing(leftGroups, "left") : 0;
 
-    // Place every unique user EXACTLY ONCE in their home wing (majority of their tasks).
+    // Place each user's node inside the wing containing those tasks for clean, straight routing.
     const placePeopleForSide = (side: "left" | "right"): number => {
       const personX = side === "left" ? leftPersonX : rightPersonX;
-      const entries = [...globalPeopleStats.entries()]
-        .filter(([, info]) => info.side === side)
+      const entries = [...peopleStatsBySide[side].entries()]
         .map(([pid, info]) => ({
           pid,
           info,
@@ -1209,46 +1142,6 @@ export function ProjectFlowMap({
     };
     shiftWing("right", (maxHeight - finalRightH) / 2);
     if (hasLeft) shiftWing("left", (maxHeight - finalLeftH) / 2);
-
-    // Place shared ("center") people parallel to the Project Hub along the center axis
-    // so lines from both left & right wings are symmetrical and equal in length.
-    const sharedPeople = [...globalPeopleStats.entries()]
-      .filter(([, info]) => info.side === "center")
-      .sort((a, b) => a[1].assignee.name.localeCompare(b[1].assignee.name));
-
-    let centerBottomY = maxHeight;
-    if (sharedPeople.length > 0) {
-      const centerPersonX = projectX + (PROJECT_SIZE - WING_W.person) / 2;
-      let sharedY = maxHeight + 24;
-      sharedPeople.forEach(([pid, info], laneIndex) => {
-        const status =
-          info.blockedCount > 0 ? "blocked" : info.activeCount > 0 ? "in_progress" : "done";
-        nodes.push({
-          id: pid,
-          type: "person",
-          x: centerPersonX,
-          y: sharedY,
-          w: WING_W.person,
-          h: NODE_H.person + 8,
-          status,
-          label: info.assignee.name,
-          sub: `${info.taskCount} task${info.taskCount === 1 ? "" : "s"}${
-            info.activeCount > 0 ? ` · ${info.activeCount} active` : ""
-          }`,
-          initials: getInitials(info.assignee.name),
-          color: getPersonColor(info.assignee.id),
-          taskCount: info.taskCount,
-          doneCount: info.doneCount,
-          activeCount: info.activeCount,
-          blockedCount: info.blockedCount,
-          leftCount: info.leftCount,
-          rightCount: info.rightCount,
-          laneIndex,
-        });
-        sharedY += NODE_H.person + 34;
-      });
-      centerBottomY = sharedY + sharedPeople.length * 16;
-    }
 
     const placedEpicYs = nodes
       .filter((n) => n.type === "epic")
@@ -1344,7 +1237,7 @@ export function ProjectFlowMap({
       leftPersonX,
       rightPersonX,
       width: totalWidth,
-      height: Math.max(centerBottomY, projY + PROJECT_SIZE + 16) + 20,
+      height: Math.max(maxHeight, projY + PROJECT_SIZE + 16) + 20,
       stats: {
         epics: epics.length,
         stories: stories.length,
@@ -1529,7 +1422,7 @@ export function ProjectFlowMap({
             to: edge.to,
             status: edge.status,
             kind: edge.kind,
-            path: computeEdgePath(edge, a, b, layout),
+            path: computeEdgePath(edge, a, b),
             stroke: meta.stroke,
             dashed: edge.kind === "bug_link" || normalizeFlowStatus(edge.status) === "blocked",
           };
@@ -2007,7 +1900,7 @@ export function ProjectFlowMap({
                   const a = layout.nodeMap.get(edge.from);
                   const b = layout.nodeMap.get(edge.to);
                   if (!a || !b) return null;
-                  const d = computeEdgePath(edge, a, b, layout);
+                  const d = computeEdgePath(edge, a, b);
                   const meta = getStatusMeta(edge.status, edge.kind);
                   const pathId = `reqly-flow-edge-${idx}`;
                   const dimmed =
@@ -2475,14 +2368,6 @@ export function ProjectFlowMap({
                         {node.label}
                       </div>
                       <div className="truncate text-[11px] text-stone-400">{node.sub}</div>
-                      {typeof node.leftCount === "number" &&
-                        typeof node.rightCount === "number" &&
-                        node.leftCount > 0 &&
-                        node.rightCount > 0 && (
-                          <div className="mt-0.5 font-mono text-[9px] font-semibold text-orange-400">
-                            ← {node.leftCount} · {node.rightCount} →
-                          </div>
-                        )}
                     </div>
                   </div>
                 );
