@@ -853,15 +853,13 @@ export function ProjectFlowMap({
       const stNorm = normalizeFlowStatus(status);
       if (stNorm === "done") existing.doneCount++;
       if (stNorm === "in_progress") existing.activeCount++;
-      if (stNorm === "blocked" || (edgeKind === "bug" && stNorm !== "done")) {
-        existing.blockedCount++;
-      }
+      if (stNorm === "blocked") existing.blockedCount++;
       sideStats.set(pid, existing);
       edges.push({
         from: fromId,
         to: pid,
-        status: edgeKind === "bug" && stNorm !== "done" ? "blocked" : status,
-        kind: edgeKind === "bug" && stNorm !== "done" ? "bug" : "assign",
+        status,
+        kind: "assign",
       });
     };
 
@@ -1232,7 +1230,7 @@ export function ProjectFlowMap({
         edges.push({
           from: `t:${story.sourceTaskId}`,
           to: `s:${story.id}`,
-          status: normalizeFlowStatus(story.status) === "done" ? "done" : "blocked",
+          status: story.status,
           kind: "bug_link",
         });
       }
@@ -1952,8 +1950,20 @@ export function ProjectFlowMap({
                     activeHighlightSet !== null &&
                     !(activeHighlightSet.has(edge.from) && activeHighlightSet.has(edge.to));
                   const norm = normalizeFlowStatus(edge.status);
-                  const showParticle =
-                    norm === "in_progress" || norm === "blocked" || norm === "qa_review";
+                  const isBugLink = edge.kind === "bug_link";
+                  const isBugLinkActive =
+                    isBugLink &&
+                    (norm === "in_progress" || norm === "blocked" || norm === "qa_review");
+                  const strokeColor =
+                    isBugLink && norm !== "done" ? "#F43F5E" : meta.stroke;
+                  const edgeClass = isBugLink
+                    ? isBugLinkActive
+                      ? "reqly-flow-edge-blocked"
+                      : ""
+                    : meta.edgeClass;
+                  const showParticle = isBugLink
+                    ? isBugLinkActive
+                    : norm === "in_progress" || norm === "blocked" || norm === "qa_review";
                   const dur =
                     norm === "blocked" ? "1.8s" : norm === "qa_review" ? "3.2s" : "2.4s";
 
@@ -1966,7 +1976,7 @@ export function ProjectFlowMap({
                         id={pathId}
                         d={d}
                         fill="none"
-                        stroke={meta.stroke}
+                        stroke={strokeColor}
                         strokeOpacity={0.24}
                         strokeWidth={2.5}
                         strokeLinecap="round"
@@ -1974,14 +1984,14 @@ export function ProjectFlowMap({
                       <path
                         d={d}
                         fill="none"
-                        stroke={meta.stroke}
+                        stroke={strokeColor}
                         strokeOpacity={0.88}
                         strokeWidth={2}
                         strokeLinecap="round"
-                        className={meta.edgeClass}
+                        className={edgeClass}
                       />
                       {showParticle && (
-                        <circle r={3.5} fill={meta.stroke} className="reqly-flow-particle">
+                        <circle r={3.5} fill={strokeColor} className="reqly-flow-particle">
                           <animateMotion
                             dur={dur}
                             repeatCount="indefinite"
