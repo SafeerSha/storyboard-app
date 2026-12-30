@@ -12,12 +12,14 @@ import {
   Loader2,
   LogOut,
   Plus,
+  ReceiptText,
   Trash2,
   UserPlus,
   Users,
   X,
 } from "lucide-react";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
+import { OrganizationExpensesPanel } from "@/components/organizations/OrganizationExpensesPanel";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { toast } from "@/lib/toast";
@@ -109,6 +111,7 @@ export default function OrganizationsPage() {
   const [allProjects, setAllProjects] = useState<OrgProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  const [orgTab, setOrgTab] = useState<"overview" | "expenses">("overview");
   const [myReqlyId, setMyReqlyId] = useState<string>("");
   const [reqlyIdDraft, setReqlyIdDraft] = useState<string>("");
   const [editingReqlyId, setEditingReqlyId] = useState(false);
@@ -714,8 +717,75 @@ export default function OrganizationsPage() {
             })}
           </aside>
 
-          {/* Center + Right Container: stacks vertically on lg, 2-col side-by-side on xl+ */}
-          <div className="flex-1 min-w-0 flex flex-col xl:flex-row xl:items-start gap-5">
+          {/* Center + Right Container: tabbed between Overview (Members/Projects) and Expenses */}
+          <div className="flex-1 min-w-0 space-y-4">
+            {selectedOrg && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#26211D] bg-[#12100E] px-4 py-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border text-xs font-bold ${getOrgAvatarTone(
+                      selectedOrg.id || selectedOrg.name
+                    )}`}
+                  >
+                    {getOrgInitials(selectedOrg.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-zinc-100">
+                      {selectedOrg.name}
+                    </div>
+                    <div className="text-[10px] text-zinc-500 font-mono truncate">
+                      {selectedOrg.slug}
+                    </div>
+                  </div>
+                </div>
+                <div className="inline-flex rounded-xl border border-[#26211D] bg-[#080706] p-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setOrgTab("overview")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition cursor-pointer ${
+                      orgTab === "overview"
+                        ? "bg-[#F97316] text-white font-semibold"
+                        : "text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    <Users size={13} />
+                    <span>Overview</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrgTab("expenses")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition cursor-pointer ${
+                      orgTab === "expenses"
+                        ? "bg-[#F97316] text-white font-semibold"
+                        : "text-zinc-400 hover:text-zinc-100"
+                    }`}
+                  >
+                    <ReceiptText size={13} />
+                    <span>Expenses</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {selectedOrg && orgTab === "expenses" ? (
+              <section className="w-full rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6">
+                <OrganizationExpensesPanel
+                  key={selectedOrg.id}
+                  orgId={selectedOrg.id}
+                  members={members.map((m) => ({
+                    userId: m.userId,
+                    name: m.user.name,
+                  }))}
+                  projects={selectedOrgProjects.map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                  }))}
+                  canManageAll={canManageSelected}
+                  currentRole={selectedOrg.role}
+                />
+              </section>
+            ) : (
+            <div className="flex flex-col xl:flex-row xl:items-start gap-5">
           {/* Selected Org Members & Invites */}
           {selectedOrg && (
             <section className="flex-1 min-w-0 w-full rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 space-y-6">
@@ -1096,6 +1166,8 @@ export default function OrganizationsPage() {
               )}
             </aside>
           )}
+            </div>
+            )}
           </div>
         </div>
       )}

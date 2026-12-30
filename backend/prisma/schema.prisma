@@ -30,7 +30,9 @@ model FreelancerProfile {
   createdOrganizations    Organization[]       @relation("OrgCreator")
   organizationMemberships OrganizationMember[]
   projectMemberships      ProjectMember[]
-  sentOrganizationInvites OrganizationInvite[] @relation("OrgInviteSender")
+  sentOrganizationInvites OrganizationInvite[]  @relation("OrgInviteSender")
+  createdOrgExpenses      OrganizationExpense[] @relation("OrgExpenseCreator")
+  paidOrgExpenses         OrganizationExpense[] @relation("OrgExpensePaidBy")
   mcpTokens               McpToken[]
 
   @@map("freelancer_profiles")
@@ -86,9 +88,10 @@ model Organization {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  creator  FreelancerProfile?   @relation("OrgCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  creator  FreelancerProfile?    @relation("OrgCreator", fields: [createdById], references: [id], onDelete: SetNull)
   members  OrganizationMember[]
   invites  OrganizationInvite[]
+  expenses OrganizationExpense[]
   projects Project[]
 
   @@index([status], map: "idx_organizations_status")
@@ -132,6 +135,43 @@ model OrganizationInvite {
   @@index([organizationId, email], map: "idx_org_invites_org_email")
   @@index([expiresAt], map: "idx_org_invites_expires")
   @@map("organization_invites")
+}
+
+model OrganizationExpense {
+  id                  String    @id @default(uuid()) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  title               String    @db.VarChar(160)
+  category            String    @db.VarChar(32)
+  amount              Decimal   @db.Decimal(12, 2)
+  currency            String    @default("INR") @db.VarChar(10)
+  expenseDate         DateTime  @map("expense_date") @db.Date
+  vendor              String?   @db.VarChar(120)
+  billingCycle        String    @default("one_time") @map("billing_cycle") @db.VarChar(20)
+  renewalDate         DateTime? @map("renewal_date") @db.Date
+  projectId           String?   @map("project_id") @db.Uuid
+  paidByUserId        String?   @map("paid_by_user_id") @db.Uuid
+  paidByName          String?   @map("paid_by_name") @db.VarChar(120)
+  reimbursementStatus String    @default("company") @map("reimbursement_status") @db.VarChar(24)
+  notes               String?   @db.Text
+  receiptKey          String?   @unique @map("receipt_key")
+  receiptFileName     String?   @map("receipt_file_name") @db.VarChar(180)
+  receiptMimeType     String?   @map("receipt_mime_type") @db.VarChar(100)
+  receiptFileSize     Int?      @map("receipt_file_size")
+  createdById         String?   @map("created_by_id") @db.Uuid
+  createdByName       String?   @map("created_by_name") @db.VarChar(120)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  paidByUser   FreelancerProfile? @relation("OrgExpensePaidBy", fields: [paidByUserId], references: [id], onDelete: SetNull)
+  createdBy    FreelancerProfile? @relation("OrgExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, expenseDate(sort: Desc)], map: "idx_org_expenses_org_date")
+  @@index([organizationId, category], map: "idx_org_expenses_org_category")
+  @@index([organizationId, renewalDate], map: "idx_org_expenses_org_renewal")
+  @@index([createdById], map: "idx_org_expenses_created_by")
+  @@map("organization_expenses")
 }
 
 model PasswordResetOtp {
@@ -199,6 +239,7 @@ model Project {
   remunerations         Remuneration[]
   botConversations      WorkspaceBotConversation[]
   searchEmbeddings      SearchEmbedding[]
+  organizationExpenses  OrganizationExpense[]
 
   @@index([ownerId, createdAt(sort: Desc)], map: "idx_projects_owner_created")
   @@index([organizationId], map: "idx_projects_organization_id")
