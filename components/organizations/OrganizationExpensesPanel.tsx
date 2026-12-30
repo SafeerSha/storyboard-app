@@ -8,7 +8,6 @@ import {
   HardDrive,
   Laptop,
   Loader2,
-  Mail,
   Megaphone,
   Paperclip,
   Pencil,
@@ -25,6 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
+import { Select, type SelectOption } from "@/components/ui/Select";
 import { toast } from "@/lib/toast";
 
 export type ExpenseCategory =
@@ -257,6 +257,10 @@ export function OrganizationExpensesPanel({
   const [canCreate, setCanCreate] = useState(currentRole !== "viewer");
   const [canManage, setCanManage] = useState(canManageAll);
   const [usdInrRate, setUsdInrRate] = useState<number | null>(null);
+  const [usdInrByDate, setUsdInrByDate] = useState<
+    Record<string, { rate: number; effectiveDate: string | null; isHistorical: boolean }>
+  >({});
+  const fetchedFxDatesRef = useRef<Set<string>>(new Set());
 
   // Filters
   const [search, setSearch] = useState("");
@@ -353,6 +357,50 @@ export function OrganizationExpensesPanel({
     };
   }, [orgId]);
 
+  const fetchFxForDate = useCallback(
+    (dateStr: string | null | undefined) => {
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+      if (fetchedFxDatesRef.current.has(dateStr)) return;
+      fetchedFxDatesRef.current.add(dateStr);
+      fetch(
+        `/api/organizations/${encodeURIComponent(orgId)}/expenses/fx-rate?date=${encodeURIComponent(dateStr)}`,
+        { headers: { "x-skip-loader": "1" } },
+      )
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const rate = Number(data?.rate);
+          if (!Number.isFinite(rate) || rate <= 0) return;
+          setUsdInrByDate((prev) => ({
+            ...prev,
+            [dateStr]: {
+              rate,
+              effectiveDate:
+                typeof data?.effectiveDate === "string" ? data.effectiveDate : null,
+              isHistorical: Boolean(data?.isHistorical),
+            },
+          }));
+        })
+        .catch(() => {
+          fetchedFxDatesRef.current.delete(dateStr);
+        });
+    },
+    [orgId],
+  );
+
+  useEffect(() => {
+    for (const item of expenses) {
+      if (item.currency === "USD" && item.expenseDate) {
+        fetchFxForDate(item.expenseDate);
+      }
+    }
+  }, [expenses, fetchFxForDate]);
+
+  useEffect(() => {
+    if (modalOpen && form.currency === "USD" && form.expenseDate) {
+      fetchFxForDate(form.expenseDate);
+    }
+  }, [modalOpen, form.currency, form.expenseDate, fetchFxForDate]);
+
   const openCreateModal = () => {
     setEditingExpense(null);
     setEmlMeta(null);
@@ -386,12 +434,8 @@ export function OrganizationExpensesPanel({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!/\.eml$/i.test(file.name)) {
-      toast.error("Please select a Gmail .eml file");
-      return;
-    }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("EML file must be 5 MB or smaller");
+      toast.error("File must be 5 MB or smaller");
       return;
     }
 
@@ -400,7 +444,7 @@ export function OrganizationExpensesPanel({
       const fd = new FormData();
       fd.append("file", file);
       const res = await fetch(
-        `/api/organizations/${encodeURIComponent(orgId)}/expenses/parse-eml`,
+        `/api/organizations/${encodeURIComponent(orgId)}/expenses/parse-file`,
         {
           method: "POST",
           body: fd,
@@ -410,7 +454,7 @@ export function OrganizationExpensesPanel({
       if (!res.ok) {
         const msg = Array.isArray(data.message)
           ? data.message.join(", ")
-          : data.message || data.error || "Failed to parse .eml file";
+          : data.message || data.error || "Failed to process file";
         throw new Error(msg);
       }
 
@@ -431,17 +475,17 @@ export function OrganizationExpensesPanel({
         notes: String(d.notes ?? ""),
       });
       setEmlMeta({
-        subject: data.meta?.subject ?? null,
+        subject: data.meta?.subject ?? file.name,
         from: data.meta?.from ?? null,
         attachmentUsed: data.meta?.attachmentUsed ?? null,
         warnings: Array.isArray(data.warnings) ? data.warnings : [],
       });
       setPendingReceiptFile(file);
       setModalOpen(true);
-      toast.success("Email parsed — will attach .eml as receipt when saved");
+      toast.success("File processed — review details and save");
     } catch (err) {
       toast.error(
-        "Unable to parse .eml",
+        "Unable to process file",
         err instanceof Error ? err.message : undefined,
       );
     } finally {
@@ -614,6 +658,77 @@ export function OrganizationExpensesPanel({
   const currentMonthName = new Date().toLocaleString("en-US", { month: "short" });
   const nextRenewal = summary.upcomingRenewals[0] ?? null;
 
+  const categoryOptions = useMemo<SelectOption[]>(
+    () =>
+      (Object.keys(CATEGORY_META) as ExpenseCategory[]).map((cat) => {
+        const Icon = CATEGORY_META[cat].icon;
+        return {
+          value: cat,
+          label: CATEGORY_META[cat].label,
+          icon: <Icon size={13} className="text-[#FB923C]" />,
+        };
+      }),
+    [],
+  );
+  const categoryFilterOptions = useMemo<SelectOption[]>(
+    () => [{ value: "", label: "All Categories" }, ...categoryOptions],
+    [categoryOptions],
+  );
+  const cycleOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "one_time", label: "One-time" },
+      { value: "monthly", label: "Monthly" },
+      { value: "yearly", label: "Yearly" },
+    ],
+    [],
+  );
+  const cycleFilterOptions = useMemo<SelectOption[]>(
+    () => [{ value: "", label: "Any Cycle" }, ...cycleOptions],
+    [cycleOptions],
+  );
+  const statusFilterOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "Any Status" },
+      { value: "company", label: "Company" },
+      { value: "pending", label: "Pending" },
+      { value: "reimbursed", label: "Reimbursed" },
+    ],
+    [],
+  );
+  const paymentStatusOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "company", label: "Company Card / Account" },
+      { value: "pending", label: "Needs Reimbursement" },
+      ...(canManage ? [{ value: "reimbursed", label: "Reimbursed" }] : []),
+    ],
+    [canManage],
+  );
+  const paidByFilterOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "Paid by: Anyone" },
+      ...members.map((m) => ({ value: m.userId, label: m.name })),
+    ],
+    [members],
+  );
+  const paidByFormOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "Myself (default)" },
+      ...members.map((m) => ({ value: m.userId, label: m.name })),
+    ],
+    [members],
+  );
+  const currencyOptions = useMemo<SelectOption[]>(
+    () => CURRENCIES.map((c) => ({ value: c.code, label: c.label })),
+    [],
+  );
+  const projectOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "General company expense" },
+      ...projects.map((p) => ({ value: p.id, label: p.name })),
+    ],
+    [projects],
+  );
+
   return (
     <div className="space-y-5">
       {/* Header action bar */}
@@ -628,7 +743,6 @@ export function OrganizationExpensesPanel({
             <input
               ref={emlInputRef}
               type="file"
-              accept=".eml,message/rfc822"
               onChange={(e) => void handleEmlSelected(e)}
               className="hidden"
             />
@@ -637,10 +751,10 @@ export function OrganizationExpensesPanel({
               variant="outline"
               size="sm"
               isLoading={parsingEml}
-              leftIcon={<Mail size={14} />}
+              leftIcon={<Sparkles size={14} />}
               onClick={() => emlInputRef.current?.click()}
             >
-              Import .eml
+              Import File
             </Button>
             <Button
               type="button"
@@ -715,54 +829,42 @@ export function OrganizationExpensesPanel({
           placeholder="Search title or vendor..."
           className="h-9 flex-1 min-w-[180px] rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
         />
-        <select
+        <Select
+          options={categoryFilterOptions}
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          aria-label="Filter by category"
-          className="h-9 rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
-        >
-          <option value="">All Categories</option>
-          {(Object.keys(CATEGORY_META) as ExpenseCategory[]).map((cat) => (
-            <option key={cat} value={cat}>
-              {CATEGORY_META[cat].label}
-            </option>
-          ))}
-        </select>
-        <select
+          onChange={setCategoryFilter}
+          ariaLabel="Filter by category"
+          size="md"
+          fullWidth
+          className="sm:w-[160px]"
+        />
+        <Select
+          options={cycleFilterOptions}
           value={cycleFilter}
-          onChange={(e) => setCycleFilter(e.target.value)}
-          aria-label="Filter by billing cycle"
-          className="h-9 rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
-        >
-          <option value="">Any Cycle</option>
-          <option value="one_time">One-time</option>
-          <option value="monthly">Monthly</option>
-          <option value="yearly">Yearly</option>
-        </select>
-        <select
+          onChange={setCycleFilter}
+          ariaLabel="Filter by billing cycle"
+          size="md"
+          fullWidth
+          className="sm:w-[135px]"
+        />
+        <Select
+          options={statusFilterOptions}
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter by payment status"
-          className="h-9 rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
-        >
-          <option value="">Any Status</option>
-          <option value="company">Company</option>
-          <option value="pending">Pending</option>
-          <option value="reimbursed">Reimbursed</option>
-        </select>
-        <select
+          onChange={setStatusFilter}
+          ariaLabel="Filter by payment status"
+          size="md"
+          fullWidth
+          className="sm:w-[140px]"
+        />
+        <Select
+          options={paidByFilterOptions}
           value={paidByFilter}
-          onChange={(e) => setPaidByFilter(e.target.value)}
-          aria-label="Filter by member who paid"
-          className="h-9 rounded-xl border border-[#26211D] bg-[#080706] px-3 text-xs text-zinc-200 focus:border-[#F97316] focus:outline-none cursor-pointer"
-        >
-          <option value="">Paid by: Anyone</option>
-          {members.map((m) => (
-            <option key={m.userId} value={m.userId}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+          onChange={setPaidByFilter}
+          ariaLabel="Filter by member who paid"
+          size="md"
+          fullWidth
+          className="sm:w-[170px]"
+        />
       </div>
 
       {/* Table */}
@@ -914,15 +1016,38 @@ export function OrganizationExpensesPanel({
                       )}
                     </td>
                     <td className="px-3.5 py-3 text-right whitespace-nowrap tabular-nums">
-                      <div className="font-bold text-zinc-100">
-                        {formatMoney(item.amount, item.currency)}
-                      </div>
-                      {item.currency === "USD" &&
-                        formatUsdInrEstimate(item.amount, usdInrRate) && (
-                          <div className="text-[10px] font-medium text-zinc-400">
-                            {formatUsdInrEstimate(item.amount, usdInrRate)}
-                          </div>
-                        )}
+                      {(() => {
+                        const dateFx =
+                          item.currency === "USD"
+                            ? usdInrByDate[item.expenseDate]
+                            : undefined;
+                        const rowRate = dateFx?.rate ?? usdInrRate;
+                        const inrEst =
+                          item.currency === "USD"
+                            ? formatUsdInrEstimate(item.amount, rowRate)
+                            : null;
+                        return (
+                          <>
+                            <div className="font-bold text-zinc-100">
+                              {formatMoney(item.amount, item.currency)}
+                            </div>
+                            {inrEst && (
+                              <div
+                                title={
+                                  dateFx?.effectiveDate && rowRate
+                                    ? `1 USD = ₹${rowRate.toFixed(2)} (rate date: ${dateFx.effectiveDate})`
+                                    : rowRate
+                                      ? `1 USD = ₹${rowRate.toFixed(2)}`
+                                      : undefined
+                                }
+                                className="text-[10px] font-medium text-zinc-400"
+                              >
+                                {inrEst}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                     </td>
                     <td className="px-3.5 py-3 text-right whitespace-nowrap">
                       {item.canEdit ? (
@@ -967,11 +1092,11 @@ export function OrganizationExpensesPanel({
             <div className="rounded-xl border border-[#F97316]/35 bg-[#F97316]/10 p-3 space-y-1 text-[11px]">
               <div className="font-semibold text-[#FB923C] flex items-center gap-1.5">
                 <Sparkles size={12} />
-                <span>Pre-filled from Gmail .eml — review before saving</span>
+                <span>Pre-filled from file (AI) — review before saving</span>
               </div>
               {emlMeta.subject && (
                 <div className="truncate text-zinc-300">
-                  Subject: {emlMeta.subject}
+                  Source: {emlMeta.subject}
                 </div>
               )}
               {emlMeta.attachmentUsed && (
@@ -1002,19 +1127,16 @@ export function OrganizationExpensesPanel({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label className="mb-1 block font-medium text-zinc-400">Category *</label>
-              <select
+              <Select
+                options={categoryOptions}
                 value={form.category}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, category: e.target.value as ExpenseCategory }))
+                onChange={(val) =>
+                  setForm((p) => ({ ...p, category: val as ExpenseCategory }))
                 }
-                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-2.5 text-zinc-100 focus:border-[#F97316] focus:outline-none"
-              >
-                {(Object.keys(CATEGORY_META) as ExpenseCategory[]).map((cat) => (
-                  <option key={cat} value={cat}>
-                    {CATEGORY_META[cat].label}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Expense category"
+                size="sm"
+                fullWidth
+              />
             </div>
             <div>
               <label className="mb-1 block font-medium text-zinc-400">Amount *</label>
@@ -1032,34 +1154,44 @@ export function OrganizationExpensesPanel({
             </div>
             <div>
               <label className="mb-1 block font-medium text-zinc-400">Currency *</label>
-              <select
+              <Select
+                options={currencyOptions}
                 value={form.currency}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, currency: e.target.value as ExpenseCurrency }))
+                onChange={(val) =>
+                  setForm((p) => ({ ...p, currency: val as ExpenseCurrency }))
                 }
-                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-2.5 text-zinc-100 focus:border-[#F97316] focus:outline-none"
-              >
-                {CURRENCIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Expense currency"
+                size="sm"
+                fullWidth
+              />
             </div>
           </div>
 
           {form.currency === "USD" &&
-            formatUsdInrEstimate(form.amount, usdInrRate) && (
-              <div className="flex items-center justify-between rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-[11px] text-emerald-300 tabular-nums">
-                <span>
-                  Live INR:{" "}
-                  <strong>{formatUsdInrEstimate(form.amount, usdInrRate)}</strong>
-                </span>
-                <span className="text-emerald-300/75">
-                  1 USD = ₹{usdInrRate!.toFixed(2)}
-                </span>
-              </div>
-            )}
+            (() => {
+              const dateFx = usdInrByDate[form.expenseDate];
+              const activeRate = dateFx?.rate ?? usdInrRate;
+              const inrEst = formatUsdInrEstimate(form.amount, activeRate);
+              if (!inrEst || !activeRate) return null;
+              const rateLabel = dateFx?.isHistorical
+                ? `INR on ${dateFx.effectiveDate ?? form.expenseDate}`
+                : "Live INR";
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-[11px] text-emerald-300 tabular-nums">
+                  <span>
+                    {rateLabel}: <strong>{inrEst}</strong>
+                  </span>
+                  <span className="text-emerald-300/75">
+                    1 USD = ₹{activeRate.toFixed(2)}
+                    {dateFx?.isHistorical &&
+                    dateFx.effectiveDate &&
+                    dateFx.effectiveDate !== form.expenseDate
+                      ? ` (${dateFx.effectiveDate})`
+                      : ""}
+                  </span>
+                </div>
+              );
+            })()}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
@@ -1088,20 +1220,19 @@ export function OrganizationExpensesPanel({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="mb-1 block font-medium text-zinc-400">Billing Cycle</label>
-              <select
+              <Select
+                options={cycleOptions}
                 value={form.billingCycle}
-                onChange={(e) =>
+                onChange={(val) =>
                   setForm((p) => ({
                     ...p,
-                    billingCycle: e.target.value as ExpenseBillingCycle,
+                    billingCycle: val as ExpenseBillingCycle,
                   }))
                 }
-                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-2.5 text-zinc-100 focus:border-[#F97316] focus:outline-none"
-              >
-                <option value="one_time">One-time</option>
-                <option value="monthly">Monthly</option>
-                <option value="yearly">Yearly</option>
-              </select>
+                ariaLabel="Billing cycle"
+                size="sm"
+                fullWidth
+              />
             </div>
             {form.billingCycle !== "one_time" && (
               <div>
@@ -1123,39 +1254,32 @@ export function OrganizationExpensesPanel({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="mb-1 block font-medium text-zinc-400">Paid By</label>
-              <select
+              <Select
+                options={paidByFormOptions}
                 value={form.paidByUserId}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, paidByUserId: e.target.value }))
-                }
-                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-2.5 text-zinc-100 focus:border-[#F97316] focus:outline-none"
-              >
-                <option value="">Myself (default)</option>
-                {members.map((m) => (
-                  <option key={m.userId} value={m.userId}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm((p) => ({ ...p, paidByUserId: val }))}
+                ariaLabel="Paid by member"
+                size="sm"
+                fullWidth
+              />
             </div>
             <div>
               <label className="mb-1 block font-medium text-zinc-400">
                 Payment Status
               </label>
-              <select
+              <Select
+                options={paymentStatusOptions}
                 value={form.reimbursementStatus}
-                onChange={(e) =>
+                onChange={(val) =>
                   setForm((p) => ({
                     ...p,
-                    reimbursementStatus: e.target.value as ExpenseReimbursementStatus,
+                    reimbursementStatus: val as ExpenseReimbursementStatus,
                   }))
                 }
-                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-2.5 text-zinc-100 focus:border-[#F97316] focus:outline-none"
-              >
-                <option value="company">Company Card / Account</option>
-                <option value="pending">Needs Reimbursement</option>
-                {canManage && <option value="reimbursed">Reimbursed</option>}
-              </select>
+                ariaLabel="Payment status"
+                size="sm"
+                fullWidth
+              />
             </div>
           </div>
 
@@ -1164,18 +1288,14 @@ export function OrganizationExpensesPanel({
               <label className="mb-1 block font-medium text-zinc-400">
                 Linked Project (optional)
               </label>
-              <select
+              <Select
+                options={projectOptions}
                 value={form.projectId}
-                onChange={(e) => setForm((p) => ({ ...p, projectId: e.target.value }))}
-                className="h-9 w-full rounded-xl border border-[#26211D] bg-[#080706] px-2.5 text-zinc-100 focus:border-[#F97316] focus:outline-none"
-              >
-                <option value="">General company expense</option>
-                {projects.map((proj) => (
-                  <option key={proj.id} value={proj.id}>
-                    {proj.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm((p) => ({ ...p, projectId: val }))}
+                ariaLabel="Linked project"
+                size="sm"
+                fullWidth
+              />
             </div>
           )}
 
@@ -1194,12 +1314,11 @@ export function OrganizationExpensesPanel({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="font-medium text-zinc-400">
-                Receipt / Invoice (.eml, PDF, image)
+                Receipt / Invoice (any file, max 5 MB)
               </label>
               <input
                 ref={receiptInputRef}
                 type="file"
-                accept=".eml,message/rfc822,.pdf,image/png,image/jpeg,image/webp"
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];

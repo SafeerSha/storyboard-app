@@ -96,7 +96,7 @@ function decodePartBuffer(rawBody: string, encoding: string): Buffer {
   return Buffer.from(rawBody, 'utf8');
 }
 
-function htmlToPlainText(html: string): string {
+export function htmlToPlainText(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')

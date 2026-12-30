@@ -26,21 +26,33 @@ import {
   type ListOrganizationExpensesQueryDto,
   type UpdateOrganizationExpenseDto,
 } from './organization-expenses.dto.js';
-import { parseEmlBuffer } from './eml-parser.js';
+import { htmlToPlainText, parseEmlBuffer } from './eml-parser.js';
 
 type CurrencyTotal = { currency: string; amount: string };
 
 const RENEWAL_WINDOW_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const FX_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const FX_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour for today/latest
+const FX_HISTORICAL_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours for past dates
+const FX_MAX_CACHE_ENTRIES = 500;
 const FX_TIMEOUT_MS = 4000;
 const USD_FX_URL = 'https://open.er-api.com/v6/latest/USD';
+const FRANKFURTER_BASE_URL = 'https://api.frankfurter.dev/v1';
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
 const LOCAL_RECEIPT_BASE_DIR = path.resolve(process.cwd(), 'uploads', 'org-expenses');
 
+type FxCacheEntry = {
+  rate: number;
+  effectiveDate: string;
+  isHistorical: boolean;
+  updatedAt: string;
+  fetchedAt: number;
+  ttlMs: number;
+};
+
 @Injectable()
 export class OrganizationExpensesService {
-  private usdInrCache: { rate: number; updatedAt: string; fetchedAt: number } | null = null;
+  private usdInrCache = new Map<string, FxCacheEntry>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -189,32 +201,68 @@ export class OrganizationExpensesService {
     return base || `receipt.${fallbackExt}`;
   }
 
-  private detectReceiptType(
-    file: { originalname: string; buffer: Buffer },
-  ): { ext: string; mimeType: string } | null {
-    const buf = file.buffer;
-    if (buf.length < 4 || buf.length > MAX_RECEIPT_BYTES) return null;
+  private isExecutableBinary(buf: Buffer): boolean {
+    if (buf.length >= 2 && buf[0] === 0x4d && buf[1] === 0x5a) return true; // PE / MZ (.exe/.dll)
+    if (
+      buf.length >= 4 &&
+      buf[0] === 0x7f &&
+      buf[1] === 0x45 &&
+      buf[2] === 0x4c &&
+      buf[3] === 0x46
+    ) {
+      return true; // ELF
+    }
+    return false;
+  }
 
-    if (buf.subarray(0, 5).toString('ascii') === '%PDF-') {
-      return { ext: 'pdf', mimeType: 'application/pdf' };
-    }
+  private detectGeminiInlineMime(
+    buf: Buffer,
+  ): 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | null {
+    if (buf.length < 4) return null;
+    if (buf.subarray(0, 5).toString('ascii') === '%PDF-') return 'application/pdf';
     if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
-      return { ext: 'png', mimeType: 'image/png' };
+      return 'image/png';
     }
-    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-      return { ext: 'jpg', mimeType: 'image/jpeg' };
-    }
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
     if (
       buf.length >= 12 &&
       buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
       buf.subarray(8, 12).toString('ascii') === 'WEBP'
     ) {
-      return { ext: 'webp', mimeType: 'image/webp' };
-    }
-    if (/\.eml$/i.test(file.originalname || '') && !buf.subarray(0, 512).includes(0)) {
-      return { ext: 'eml', mimeType: 'message/rfc822' };
+      return 'image/webp';
     }
     return null;
+  }
+
+  private detectSafeExtension(fileName: string | undefined): string {
+    const rawExt = path.extname(fileName || '').replace(/^\./, '').toLowerCase();
+    return /^[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : 'bin';
+  }
+
+  private detectReceiptType(
+    file: { originalname: string; mimetype?: string; buffer: Buffer },
+  ): { ext: string; mimeType: string } | null {
+    const buf = file.buffer;
+    if (buf.length < 1 || buf.length > MAX_RECEIPT_BYTES) return null;
+    if (this.isExecutableBinary(buf)) return null;
+
+    const inlineMime = this.detectGeminiInlineMime(buf);
+    if (inlineMime === 'application/pdf') return { ext: 'pdf', mimeType: 'application/pdf' };
+    if (inlineMime === 'image/png') return { ext: 'png', mimeType: 'image/png' };
+    if (inlineMime === 'image/jpeg') return { ext: 'jpg', mimeType: 'image/jpeg' };
+    if (inlineMime === 'image/webp') return { ext: 'webp', mimeType: 'image/webp' };
+
+    const ext = this.detectSafeExtension(file.originalname);
+    if (ext === 'eml' && !buf.subarray(0, 512).includes(0)) {
+      return { ext: 'eml', mimeType: 'message/rfc822' };
+    }
+    if (ext === 'txt' || ext === 'md' || ext === 'log') {
+      return { ext, mimeType: 'text/plain; charset=utf-8' };
+    }
+    if (ext === 'csv') return { ext: 'csv', mimeType: 'text/csv; charset=utf-8' };
+    if (ext === 'json') return { ext: 'json', mimeType: 'application/json' };
+    // Never store/serve active web content (HTML, SVG, XML, JS) with executable MIME types
+    return { ext, mimeType: 'application/octet-stream' };
   }
 
   private resolveLocalReceiptPath(storageKey: string): string | null {
@@ -623,21 +671,28 @@ export class OrganizationExpensesService {
       | undefined,
     actor: AuthActor,
   ) {
+    return this.parseExpenseFile(orgId, file, actor);
+  }
+
+  async parseExpenseFile(
+    orgId: string,
+    file:
+      | { originalname: string; mimetype: string; size: number; buffer: Buffer }
+      | undefined,
+    actor: AuthActor,
+  ) {
     const access = await this.orgAccess.assertOrgMember(orgId, actor);
     if (!access.isSuperAdmin && access.role === 'viewer') {
       throw new ForbiddenException('Viewer members cannot add expenses');
     }
     if (!file || !file.buffer || file.buffer.length === 0) {
-      throw new BadRequestException('Please upload a valid .eml file');
+      throw new BadRequestException('Please upload a valid receipt or invoice file');
     }
-    if (!/\.eml$/i.test(file.originalname || '')) {
-      throw new BadRequestException('Only Gmail .eml files are supported');
+    if (file.buffer.length > MAX_RECEIPT_BYTES) {
+      throw new BadRequestException('File must be 5 MB or smaller');
     }
-    if (file.buffer.length > 5 * 1024 * 1024) {
-      throw new BadRequestException('EML file must be 5 MB or smaller');
-    }
-    if (file.buffer.subarray(0, 512).includes(0)) {
-      throw new BadRequestException('Invalid .eml text file');
+    if (this.isExecutableBinary(file.buffer)) {
+      throw new BadRequestException('Executable binary files are not allowed');
     }
     if (!this.ai?.isConfigured()) {
       throw new ServiceUnavailableException(
@@ -645,21 +700,100 @@ export class OrganizationExpensesService {
       );
     }
 
-    const parsed = parseEmlBuffer(file.buffer);
-    if (!parsed.subject && !parsed.textBody && !parsed.attachment) {
-      throw new BadRequestException('Could not extract readable content from this .eml file');
+    const ext = this.detectSafeExtension(file.originalname);
+    const safeDisplayName = this.sanitizeReceiptFileName(file.originalname, ext);
+    const inlineMime = this.detectGeminiInlineMime(file.buffer);
+    const isTextLike = !file.buffer.subarray(0, 512).includes(0);
+
+    let aiInput: {
+      subject: string;
+      from: string;
+      date: string;
+      textBody: string;
+      attachment: {
+        fileName: string;
+        mimeType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
+        data: Buffer;
+      } | null;
+    } | null = null;
+    let attachmentUsed: string | null = null;
+
+    if (ext === 'eml' && isTextLike) {
+      const parsed = parseEmlBuffer(file.buffer);
+      if (parsed.subject || parsed.textBody || parsed.attachment) {
+        aiInput = {
+          subject: parsed.subject,
+          from: parsed.from,
+          date: parsed.date,
+          textBody: parsed.textBody,
+          attachment: parsed.attachment,
+        };
+        attachmentUsed = parsed.attachment?.fileName ?? null;
+      }
+    } else if (inlineMime) {
+      aiInput = {
+        subject: safeDisplayName,
+        from: '',
+        date: '',
+        textBody: '',
+        attachment: {
+          fileName: safeDisplayName,
+          mimeType: inlineMime,
+          data: file.buffer,
+        },
+      };
+      attachmentUsed = safeDisplayName;
+    } else if (isTextLike) {
+      const rawText = file.buffer.toString('utf8');
+      const textBody =
+        ext === 'html' || ext === 'htm'
+          ? htmlToPlainText(rawText).slice(0, 16_000)
+          : rawText.slice(0, 16_000).trim();
+      if (textBody) {
+        aiInput = {
+          subject: safeDisplayName,
+          from: '',
+          date: '',
+          textBody,
+          attachment: null,
+        };
+      }
     }
 
-    const extracted = await this.ai.parseExpenseFromEmail({
-      subject: parsed.subject,
-      from: parsed.from,
-      date: parsed.date,
-      textBody: parsed.textBody,
-      attachment: parsed.attachment,
-    });
+    if (!aiInput) {
+      const fallbackTitle = safeDisplayName
+        .replace(/\.[a-z0-9]{1,8}$/i, '')
+        .replace(/[_-]+/g, ' ')
+        .trim()
+        .slice(0, 160);
+      return {
+        draft: {
+          title: fallbackTitle || 'Uploaded receipt',
+          category: 'other' as ExpenseCategory,
+          amount: '',
+          currency: 'INR' as ExpenseCurrency,
+          expenseDate: new Date().toISOString().slice(0, 10),
+          vendor: null,
+          billingCycle: 'one_time' as ExpenseBillingCycle,
+          renewalDate: null,
+          notes: `Attached file: ${safeDisplayName}`.slice(0, 2000),
+          reimbursementStatus: 'company',
+        },
+        meta: {
+          subject: safeDisplayName,
+          from: null,
+          attachmentUsed: null,
+        },
+        warnings: [
+          'This file format cannot be read automatically by AI — it will still be attached as the receipt. Please fill in the details.',
+        ],
+      };
+    }
+
+    const extracted = await this.ai.parseExpenseFromEmail(aiInput);
     if (!extracted) {
       throw new ServiceUnavailableException(
-        'AI could not extract expense details from this email. Please enter it manually.',
+        'AI could not extract expense details from this file. Please enter it manually.',
       );
     }
 
@@ -697,7 +831,7 @@ export class OrganizationExpensesService {
       warnings.push('Could not confirm the exact amount — please verify before saving.');
     }
 
-    const parsedHeaderDate = parsed.date ? new Date(parsed.date) : null;
+    const parsedHeaderDate = aiInput.date ? new Date(aiInput.date) : null;
     const headerIsoDate =
       parsedHeaderDate && Number.isFinite(parsedHeaderDate.getTime())
         ? this.toDateOnlyString(parsedHeaderDate)
@@ -714,8 +848,8 @@ export class OrganizationExpensesService {
 
     const title =
       (typeof extracted.title === 'string' && extracted.title.trim()) ||
-      parsed.subject.trim() ||
-      'Imported email expense';
+      aiInput.subject.trim() ||
+      'Imported receipt expense';
 
     const vendor =
       typeof extracted.vendor === 'string' && extracted.vendor.trim()
@@ -725,8 +859,8 @@ export class OrganizationExpensesService {
     const notes =
       typeof extracted.notes === 'string' && extracted.notes.trim()
         ? extracted.notes.trim().slice(0, 2000)
-        : parsed.subject
-          ? `Imported from email: ${parsed.subject}`.slice(0, 2000)
+        : aiInput.subject
+          ? `Imported from file: ${aiInput.subject}`.slice(0, 2000)
           : null;
 
     return {
@@ -743,35 +877,138 @@ export class OrganizationExpensesService {
         reimbursementStatus: 'company',
       },
       meta: {
-        subject: parsed.subject || null,
-        from: parsed.from || null,
-        attachmentUsed: parsed.attachment?.fileName ?? null,
+        subject: aiInput.subject || null,
+        from: aiInput.from || null,
+        attachmentUsed,
       },
       warnings,
     };
   }
 
-  async getUsdInrRate(orgId: string, actor: AuthActor) {
+  private setFxCache(key: string, entry: FxCacheEntry) {
+    if (this.usdInrCache.size >= FX_MAX_CACHE_ENTRIES && !this.usdInrCache.has(key)) {
+      const oldestKey = this.usdInrCache.keys().next().value;
+      if (oldestKey !== undefined) this.usdInrCache.delete(oldestKey);
+    }
+    this.usdInrCache.set(key, entry);
+  }
+
+  private async fetchWithTimeout(url: string): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FX_TIMEOUT_MS);
+    try {
+      return await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async getUsdInrRate(orgId: string, actor: AuthActor, rawDate?: string) {
     await this.orgAccess.assertOrgMember(orgId, actor);
 
+    const todayStr = new Date().toISOString().slice(0, 10);
+    let requestedDate: string | null = null;
+    if (rawDate !== undefined && rawDate.trim() !== '') {
+      const parsed = this.parseStrictIsoDate(rawDate.trim(), 'date');
+      requestedDate = this.toDateOnlyString(parsed)!;
+    }
+
+    const useHistorical = Boolean(requestedDate && requestedDate < todayStr);
+    const cacheKey = useHistorical ? requestedDate! : 'latest';
     const now = Date.now();
-    if (this.usdInrCache && now - this.usdInrCache.fetchedAt < FX_CACHE_TTL_MS) {
+    const cached = this.usdInrCache.get(cacheKey);
+    if (cached && now - cached.fetchedAt < cached.ttlMs) {
       return {
         base: 'USD',
         quote: 'INR',
-        rate: this.usdInrCache.rate,
-        updatedAt: this.usdInrCache.updatedAt,
+        rate: cached.rate,
+        requestedDate: requestedDate ?? todayStr,
+        effectiveDate: cached.effectiveDate,
+        isHistorical: cached.isHistorical,
+        updatedAt: cached.updatedAt,
         cached: true,
       };
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FX_TIMEOUT_MS);
+    // 1. Try historical rate on the expense date when requested date is in the past
+    if (useHistorical && requestedDate) {
+      try {
+        const res = await this.fetchWithTimeout(
+          `${FRANKFURTER_BASE_URL}/${requestedDate}?base=USD&symbols=INR`,
+        );
+        if (!res.ok) throw new Error(`Historical FX status ${res.status}`);
+        const data = (await res.json()) as {
+          date?: unknown;
+          rates?: Record<string, unknown>;
+        };
+        const rawRate = data?.rates?.INR;
+        if (
+          typeof rawRate === 'number' &&
+          Number.isFinite(rawRate) &&
+          rawRate > 0 &&
+          rawRate < 10_000
+        ) {
+          const effectiveDate =
+            typeof data.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.date)
+              ? data.date
+              : requestedDate;
+          const entry: FxCacheEntry = {
+            rate: rawRate,
+            effectiveDate,
+            isHistorical: true,
+            updatedAt: effectiveDate,
+            fetchedAt: now,
+            ttlMs: FX_HISTORICAL_CACHE_TTL_MS,
+          };
+          this.setFxCache(cacheKey, entry);
+          return {
+            base: 'USD',
+            quote: 'INR',
+            rate: entry.rate,
+            requestedDate,
+            effectiveDate: entry.effectiveDate,
+            isHistorical: true,
+            updatedAt: entry.updatedAt,
+            cached: false,
+          };
+        }
+      } catch {
+        // Fall through to stale historical cache or latest live rate
+      }
+      if (cached) {
+        return {
+          base: 'USD',
+          quote: 'INR',
+          rate: cached.rate,
+          requestedDate,
+          effectiveDate: cached.effectiveDate,
+          isHistorical: cached.isHistorical,
+          updatedAt: cached.updatedAt,
+          cached: true,
+        };
+      }
+    }
+
+    // 2. Latest live rate (for today/future or fallback if historical endpoint unavailable)
+    const latestCached = this.usdInrCache.get('latest');
+    if (latestCached && now - latestCached.fetchedAt < latestCached.ttlMs) {
+      return {
+        base: 'USD',
+        quote: 'INR',
+        rate: latestCached.rate,
+        requestedDate: requestedDate ?? todayStr,
+        effectiveDate: latestCached.effectiveDate,
+        isHistorical: false,
+        updatedAt: latestCached.updatedAt,
+        cached: true,
+      };
+    }
+
     try {
-      const res = await fetch(USD_FX_URL, {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      });
+      const res = await this.fetchWithTimeout(USD_FX_URL);
       if (!res.ok) throw new Error(`FX status ${res.status}`);
       const data = (await res.json()) as {
         result?: unknown;
@@ -792,21 +1029,35 @@ export class OrganizationExpensesService {
         typeof data.time_last_update_utc === 'string' && data.time_last_update_utc.trim()
           ? data.time_last_update_utc.trim()
           : new Date(now).toISOString();
-      this.usdInrCache = { rate: rawRate, updatedAt, fetchedAt: now };
+      const entry: FxCacheEntry = {
+        rate: rawRate,
+        effectiveDate: todayStr,
+        isHistorical: false,
+        updatedAt,
+        fetchedAt: now,
+        ttlMs: FX_CACHE_TTL_MS,
+      };
+      this.setFxCache('latest', entry);
       return {
         base: 'USD',
         quote: 'INR',
-        rate: rawRate,
-        updatedAt,
+        rate: entry.rate,
+        requestedDate: requestedDate ?? todayStr,
+        effectiveDate: entry.effectiveDate,
+        isHistorical: false,
+        updatedAt: entry.updatedAt,
         cached: false,
       };
     } catch {
-      if (this.usdInrCache) {
+      if (latestCached) {
         return {
           base: 'USD',
           quote: 'INR',
-          rate: this.usdInrCache.rate,
-          updatedAt: this.usdInrCache.updatedAt,
+          rate: latestCached.rate,
+          requestedDate: requestedDate ?? todayStr,
+          effectiveDate: latestCached.effectiveDate,
+          isHistorical: false,
+          updatedAt: latestCached.updatedAt,
           cached: true,
         };
       }
@@ -814,11 +1065,12 @@ export class OrganizationExpensesService {
         base: 'USD',
         quote: 'INR',
         rate: null,
+        requestedDate: requestedDate ?? todayStr,
+        effectiveDate: null,
+        isHistorical: false,
         updatedAt: null,
         cached: false,
       };
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -846,7 +1098,7 @@ export class OrganizationExpensesService {
       throw new ForbiddenException('You can only attach receipts to expenses you added');
     }
     if (!file || !file.buffer || file.buffer.length === 0) {
-      throw new BadRequestException('Please upload a receipt file (.eml, PDF, PNG, JPG, or WEBP)');
+      throw new BadRequestException('Please upload a receipt file');
     }
     if (file.buffer.length > MAX_RECEIPT_BYTES) {
       throw new BadRequestException('Receipt file must be 5 MB or smaller');
@@ -854,9 +1106,7 @@ export class OrganizationExpensesService {
 
     const detected = this.detectReceiptType(file);
     if (!detected) {
-      throw new BadRequestException(
-        'Unsupported or invalid receipt file. Allowed: .eml, PDF, PNG, JPG, WEBP',
-      );
+      throw new BadRequestException('Executable or invalid receipt files are not allowed');
     }
 
     const fileName = this.sanitizeReceiptFileName(file.originalname, detected.ext);

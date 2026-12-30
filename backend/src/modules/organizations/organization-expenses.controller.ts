@@ -40,9 +40,10 @@ export class OrganizationExpensesController {
   @Get('fx-rate')
   getUsdInrRate(
     @Param('orgId', ParseUUIDPipe) orgId: string,
+    @Query('date') date: string | undefined,
     @CurrentActor() actor: AuthActor,
   ) {
-    return this.expensesService.getUsdInrRate(orgId, actor);
+    return this.expensesService.getUsdInrRate(orgId, actor, date);
   }
 
   @Post()
@@ -67,6 +68,21 @@ export class OrganizationExpensesController {
     @CurrentActor() actor: AuthActor,
   ) {
     return this.expensesService.parseEml(orgId, file, actor);
+  }
+
+  @Post('parse-file')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  parseFile(
+    @Param('orgId', ParseUUIDPipe) orgId: string,
+    @UploadedFile()
+    file:
+      | { originalname: string; mimetype: string; size: number; buffer: Buffer }
+      | undefined,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.expensesService.parseExpenseFile(orgId, file, actor);
   }
 
   @Patch(':expenseId')

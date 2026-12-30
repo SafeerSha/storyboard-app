@@ -466,18 +466,47 @@ describe('OrganizationExpensesService', () => {
     await expect(
       withAi.service.parseEml(
         'org-1',
-        { originalname: 'bill.exe', mimetype: 'application/octet-stream', size: 10, buffer: sampleEml },
+        {
+          originalname: 'bill.exe',
+          mimetype: 'application/octet-stream',
+          size: 4,
+          buffer: Buffer.from([0x4d, 0x5a, 0x90, 0x00]),
+        },
         memberActor,
       ),
     ).rejects.toThrow(BadRequestException);
 
-    await expect(
-      withAi.service.parseEml(
-        'org-1',
-        { originalname: 'bill.eml', mimetype: 'message/rfc822', size: 4, buffer: Buffer.from([0, 1, 2, 3]) },
-        memberActor,
-      ),
-    ).rejects.toThrow(BadRequestException);
+    // Non-text binary file falls back gracefully with draft + warning instead of failing
+    const binFallback = await withAi.service.parseExpenseFile(
+      'org-1',
+      {
+        originalname: 'hetzner_invoice.xlsx',
+        mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        size: 4,
+        buffer: Buffer.from([0x50, 0x4b, 0x00, 0x00]),
+      },
+      memberActor,
+    );
+    expect(binFallback.draft.title).toBe('hetzner invoice');
+    expect(binFallback.warnings.length).toBeGreaterThan(0);
+
+    // PDF magic-byte file passes directly to Gemini inlineData
+    const pdfBuf = Buffer.from('%PDF-1.7\nContabo 11.33 USD', 'utf8');
+    const pdfParsed = await withAi.service.parseExpenseFile(
+      'org-1',
+      { originalname: 'invoice.pdf', mimetype: 'application/pdf', size: pdfBuf.length, buffer: pdfBuf },
+      memberActor,
+    );
+    expect(pdfParsed.meta.attachmentUsed).toBe('invoice.pdf');
+
+    // HTML invoice file is stripped to plain text and parsed
+    const htmlBuf = Buffer.from('<html><script>x()</script><body>Invoice $12</body></html>', 'utf8');
+    const htmlParsed = await withAi.service.parseExpenseFile(
+      'org-1',
+      { originalname: 'bill.html', mimetype: 'text/html', size: htmlBuf.length, buffer: htmlBuf },
+      memberActor,
+    );
+    expect(htmlParsed.meta.subject).toBe('bill.html');
 
     const res = await withAi.service.parseEml(
       'org-1',
@@ -519,6 +548,34 @@ describe('OrganizationExpensesService', () => {
       } as Response);
       const fallback = await fresh.service.getUsdInrRate('org-1', memberActor);
       expect(fallback.rate).toBeNull();
+
+      // Historical date lookup uses Frankfurter API and caches it
+      const hist = createService({});
+      fetchSpy.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          date: '2026-10-23',
+          base: 'USD',
+          rates: { INR: 84.12 },
+        }),
+      } as Response);
+      const histFirst = await hist.service.getUsdInrRate('org-1', memberActor, '2026-10-24');
+      expect(histFirst).toMatchObject({
+        base: 'USD',
+        quote: 'INR',
+        rate: 84.12,
+        requestedDate: '2026-10-24',
+        effectiveDate: '2026-10-23',
+        isHistorical: true,
+        cached: false,
+      });
+      const histSecond = await hist.service.getUsdInrRate('org-1', memberActor, '2026-10-24');
+      expect(histSecond.cached).toBe(true);
+
+      // Invalid calendar date is rejected
+      await expect(
+        hist.service.getUsdInrRate('org-1', memberActor, '2026-02-31'),
+      ).rejects.toThrow(BadRequestException);
     } finally {
       fetchSpy.mockRestore();
     }
@@ -553,14 +610,61 @@ describe('OrganizationExpensesService', () => {
         'org-1',
         'e1',
         {
-          originalname: 'fake.pdf',
-          mimetype: 'application/pdf',
-          size: 10,
-          buffer: Buffer.from('<html><script>bad</script></html>'),
+          originalname: 'bad.exe',
+          mimetype: 'application/octet-stream',
+          size: 4,
+          buffer: Buffer.from([0x4d, 0x5a, 0x90, 0x00]),
         },
         memberActor,
       ),
     ).rejects.toThrow(BadRequestException);
+
+    // HTML receipt is allowed as download-only with safe octet-stream MIME (never executed inline)
+    prisma.organizationExpense.findFirst.mockResolvedValueOnce({
+      id: 'e1',
+      organizationId: 'org-1',
+      createdById: memberActor.id,
+      receiptKey: null,
+    });
+    const htmlNow = new Date('2026-12-30T00:00:00.000Z');
+    prisma.organizationExpense.update.mockImplementationOnce(async ({ data }: any) => ({
+      id: 'e1',
+      organizationId: 'org-1',
+      title: 'Receipt',
+      category: 'other',
+      amount: new Prisma.Decimal('10.00'),
+      currency: 'USD',
+      expenseDate: htmlNow,
+      vendor: null,
+      billingCycle: 'one_time',
+      renewalDate: null,
+      projectId: null,
+      project: null,
+      paidByUserId: memberActor.id,
+      paidByName: memberActor.name,
+      reimbursementStatus: 'company',
+      notes: null,
+      receiptKey: data.receiptKey,
+      receiptFileName: data.receiptFileName,
+      receiptMimeType: data.receiptMimeType,
+      receiptFileSize: data.receiptFileSize,
+      createdById: memberActor.id,
+      createdByName: memberActor.name,
+      createdAt: htmlNow,
+      updatedAt: htmlNow,
+    }));
+    const htmlReceipt = await service.uploadReceipt(
+      'org-1',
+      'e1',
+      {
+        originalname: 'invoice.html',
+        mimetype: 'text/html',
+        size: 20,
+        buffer: Buffer.from('<html><script>bad</script></html>'),
+      },
+      memberActor,
+    );
+    expect(htmlReceipt.expense.receipt?.mimeType).toBe('application/octet-stream');
 
     prisma.organizationExpense.findFirst.mockResolvedValueOnce({
       id: 'e1',
@@ -608,7 +712,7 @@ describe('OrganizationExpensesService', () => {
       memberActor,
     );
 
-    expect(uploadObject).toHaveBeenCalledTimes(1);
+    expect(uploadObject).toHaveBeenCalledTimes(2);
     expect(deleteObject).toHaveBeenCalledWith('org-expenses/org-1/old.eml');
     expect(uploaded.expense).not.toHaveProperty('receiptKey');
     expect(uploaded.expense.receipt).toEqual({
