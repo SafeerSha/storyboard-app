@@ -219,6 +219,19 @@ export class WorkspaceController {
           teamReviewStatus: true,
           rawRequirement: true,
           description: true,
+          reviewers: {
+            select: {
+              teamUserId: true,
+              teamUser: {
+                select: {
+                  id: true,
+                  name: true,
+                  username: true,
+                  email: true,
+                },
+              },
+            },
+          },
         },
         orderBy: { createdAt: 'asc' },
       }),
@@ -293,6 +306,110 @@ export class WorkspaceController {
       return candidate && taskIdSet.has(candidate) ? candidate : null;
     };
 
+    const taskAssigneeIds = new Set<string>();
+    const normalizedTaskAssignees = new Map<string, Array<{ id: string; name: string }>>();
+    for (const t of tasks) {
+      const rawAssignees = Array.isArray(t.assignees) ? t.assignees : [];
+      const list = rawAssignees
+        .map((item) => {
+          if (!item || typeof item !== 'object') return null;
+          const rec = item as Record<string, unknown>;
+          const id = typeof rec.id === 'string' ? rec.id : '';
+          const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+          if (!id && !name) return null;
+          return { id: id || name.toLowerCase(), name: name || 'Member' };
+        })
+        .filter((item): item is { id: string; name: string } => item !== null);
+
+      if (list.length === 0 && (t.assigneeId || t.assigneeName)) {
+        const fallbackName = t.assigneeName?.trim() || 'Member';
+        list.push({
+          id: t.assigneeId || fallbackName.toLowerCase(),
+          name: fallbackName,
+        });
+      }
+      for (const a of list) taskAssigneeIds.add(a.id);
+      normalizedTaskAssignees.set(t.id, list);
+    }
+
+    type RawReviewer = {
+      teamUserId?: string;
+      teamUser?: {
+        id: string;
+        name: string | null;
+        username: string | null;
+        email: string | null;
+      } | null;
+    };
+    const allReviewers: RawReviewer[] = stories.flatMap((s) => {
+      const rev = (s as { reviewers?: RawReviewer[] }).reviewers;
+      return Array.isArray(rev) ? rev : [];
+    });
+    const reviewerEmails = [
+      ...new Set(
+        allReviewers
+          .map((r) => r.teamUser?.email?.trim().toLowerCase())
+          .filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const reviewerUsernames = [
+      ...new Set(
+        allReviewers
+          .map((r) => r.teamUser?.username?.trim())
+          .filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const profileByEmail = new Map<string, string>();
+    const profileByReqlyId = new Map<string, string>();
+    if (
+      (reviewerEmails.length > 0 || reviewerUsernames.length > 0) &&
+      typeof this.prisma.freelancerProfile?.findMany === 'function'
+    ) {
+      const profiles = await this.prisma.freelancerProfile.findMany({
+        where: {
+          OR: [
+            ...(reviewerEmails.length > 0
+              ? [{ email: { in: reviewerEmails, mode: 'insensitive' as const } }]
+              : []),
+            ...(reviewerUsernames.length > 0
+              ? [{ reqlyId: { in: reviewerUsernames } }]
+              : []),
+          ],
+        },
+        select: { id: true, email: true, reqlyId: true },
+      });
+      for (const p of profiles) {
+        if (p.email) profileByEmail.set(p.email.trim().toLowerCase(), p.id);
+        if (p.reqlyId) profileByReqlyId.set(p.reqlyId.trim(), p.id);
+      }
+    }
+
+    const resolveStoryAssignees = (s: { reviewers?: RawReviewer[] }) => {
+      const rev = Array.isArray(s.reviewers) ? s.reviewers : [];
+      const seen = new Set<string>();
+      const out: Array<{ id: string; name: string }> = [];
+      for (const r of rev) {
+        const tu = r.teamUser;
+        if (!tu?.id) continue;
+        const emailKey = tu.email?.trim().toLowerCase();
+        const usernameKey = tu.username?.trim();
+        let canonicalId = tu.id;
+        if (!taskAssigneeIds.has(canonicalId)) {
+          const byEmail = emailKey ? profileByEmail.get(emailKey) : undefined;
+          const byUsername = usernameKey ? profileByReqlyId.get(usernameKey) : undefined;
+          if (byEmail && taskAssigneeIds.has(byEmail)) canonicalId = byEmail;
+          else if (byUsername && taskAssigneeIds.has(byUsername)) canonicalId = byUsername;
+        }
+        if (seen.has(canonicalId)) continue;
+        seen.add(canonicalId);
+        out.push({
+          id: canonicalId,
+          name: tu.name?.trim() || tu.username?.trim() || 'Member',
+        });
+      }
+      return out;
+    };
+
     return {
       project: {
         id: project.id,
@@ -311,28 +428,9 @@ export class WorkspaceController {
         clientReviewStatus: s.clientReviewStatus,
         teamReviewStatus: s.teamReviewStatus,
         sourceTaskId: resolveSourceTaskId(s),
+        assignees: resolveStoryAssignees(s as { reviewers?: RawReviewer[] }),
       })),
       tasks: tasks.map((t) => {
-        const rawAssignees = Array.isArray(t.assignees) ? t.assignees : [];
-        const normalizedAssignees = rawAssignees
-          .map((item) => {
-            if (!item || typeof item !== 'object') return null;
-            const rec = item as Record<string, unknown>;
-            const id = typeof rec.id === 'string' ? rec.id : '';
-            const name = typeof rec.name === 'string' ? rec.name.trim() : '';
-            if (!id && !name) return null;
-            return { id: id || name.toLowerCase(), name: name || 'Member' };
-          })
-          .filter((item): item is { id: string; name: string } => item !== null);
-
-        if (normalizedAssignees.length === 0 && (t.assigneeId || t.assigneeName)) {
-          const fallbackName = t.assigneeName?.trim() || 'Member';
-          normalizedAssignees.push({
-            id: t.assigneeId || fallbackName.toLowerCase(),
-            name: fallbackName,
-          });
-        }
-
         const activeStartedAt = activeTimerByTask.get(t.id) ?? null;
         return {
           id: t.id,
@@ -341,7 +439,7 @@ export class WorkspaceController {
           title: t.title,
           status: t.status,
           priority: t.priority,
-          assignees: normalizedAssignees,
+          assignees: normalizedTaskAssignees.get(t.id) ?? [],
           totalLoggedSeconds: loggedByTask.get(t.id) ?? 0,
           hasActiveTimer: Boolean(activeStartedAt),
           activeTimerStartedAt: activeStartedAt,

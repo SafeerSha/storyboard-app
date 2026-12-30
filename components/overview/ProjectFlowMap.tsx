@@ -51,6 +51,7 @@ interface FlowStory {
   clientReviewStatus: string;
   teamReviewStatus: string;
   sourceTaskId?: string | null;
+  assignees?: FlowAssignee[];
 }
 
 interface FlowAssignee {
@@ -502,6 +503,7 @@ export function ProjectFlowMap({
     socket.on("story:created", scheduleRefresh);
     socket.on("story:updated", scheduleRefresh);
     socket.on("story:deleted", scheduleRefresh);
+    socket.on("story:assigned", scheduleRefresh);
     socket.on("task:updated", scheduleRefresh);
     socket.on("epic:updated", scheduleRefresh);
 
@@ -521,6 +523,7 @@ export function ProjectFlowMap({
       socket.off("story:created", scheduleRefresh);
       socket.off("story:updated", scheduleRefresh);
       socket.off("story:deleted", scheduleRefresh);
+      socket.off("story:assigned", scheduleRefresh);
       socket.off("task:updated", scheduleRefresh);
       socket.off("epic:updated", scheduleRefresh);
       socket.emit("project:leave", { projectId: selectedProjectId });
@@ -814,6 +817,7 @@ export function ProjectFlowMap({
       assignee: FlowAssignee;
       yList: number[];
       taskCount: number;
+      bugCount: number;
       doneCount: number;
       activeCount: number;
       blockedCount: number;
@@ -821,6 +825,44 @@ export function ProjectFlowMap({
     const peopleStatsBySide: Record<"left" | "right", Map<string, SidePersonStats>> = {
       left: new Map(),
       right: new Map(),
+    };
+
+    const addPersonEdge = (
+      side: "left" | "right",
+      fromId: string,
+      centerY: number,
+      status: string,
+      a: FlowAssignee,
+      edgeKind: "task" | "bug" | "story",
+    ) => {
+      uniquePeople.add(a.id);
+      const pid = `p:${side}:${a.id}`;
+      const sideStats = peopleStatsBySide[side];
+      const existing = sideStats.get(pid) ?? {
+        assignee: a,
+        yList: [],
+        taskCount: 0,
+        bugCount: 0,
+        doneCount: 0,
+        activeCount: 0,
+        blockedCount: 0,
+      };
+      existing.yList.push(centerY);
+      if (edgeKind === "bug") existing.bugCount++;
+      else existing.taskCount++;
+      const stNorm = normalizeFlowStatus(status);
+      if (stNorm === "done") existing.doneCount++;
+      if (stNorm === "in_progress") existing.activeCount++;
+      if (stNorm === "blocked" || (edgeKind === "bug" && stNorm !== "done")) {
+        existing.blockedCount++;
+      }
+      sideStats.set(pid, existing);
+      edges.push({
+        from: fromId,
+        to: pid,
+        status: edgeKind === "bug" && stNorm !== "done" ? "blocked" : status,
+        kind: edgeKind === "bug" && stNorm !== "done" ? "bug" : "assign",
+      });
     };
 
     const layoutWing = (wingGroups: GroupItem[], side: "left" | "right") => {
@@ -875,25 +917,7 @@ export function ProjectFlowMap({
         edges.push({ from: parentId, to: `t:${task.id}`, status: task.status, kind });
 
         for (const a of task.assignees) {
-          uniquePeople.add(a.id);
-          const pid = `p:${side}:${a.id}`;
-          const sideStats = peopleStatsBySide[side];
-          const existing = sideStats.get(pid) ?? {
-            assignee: a,
-            yList: [],
-            taskCount: 0,
-            doneCount: 0,
-            activeCount: 0,
-            blockedCount: 0,
-          };
-          existing.yList.push(centerY);
-          existing.taskCount++;
-          const stNorm = normalizeFlowStatus(task.status);
-          if (stNorm === "done") existing.doneCount++;
-          if (stNorm === "in_progress") existing.activeCount++;
-          if (stNorm === "blocked") existing.blockedCount++;
-          sideStats.set(pid, existing);
-          edges.push({ from: `t:${task.id}`, to: pid, status: task.status, kind: "assign" });
+          addPersonEdge(side, `t:${task.id}`, centerY, task.status, a, "task");
         }
 
         return centerY;
@@ -971,8 +995,12 @@ export function ProjectFlowMap({
               href: `/project/${encodedPid}/stories/${encodeURIComponent(story.id)}`,
               childCount: storyTasks.length,
               collapsed: isStoryCollapsed,
+              assignees: story.assignees,
             });
             edges.push({ from: gid, to: sid, status: story.status, kind });
+            for (const a of story.assignees ?? []) {
+              addPersonEdge(side, sid, cy, story.status, a, isBug ? "bug" : "story");
+            }
             continue;
           }
 
@@ -1102,6 +1130,16 @@ export function ProjectFlowMap({
         const y = Math.max(pCursor, avgY - NODE_H.person / 2);
         const status =
           info.blockedCount > 0 ? "blocked" : info.activeCount > 0 ? "in_progress" : "done";
+        const countParts: string[] = [];
+        if (info.taskCount > 0) {
+          countParts.push(`${info.taskCount} task${info.taskCount === 1 ? "" : "s"}`);
+        }
+        if (info.bugCount > 0) {
+          countParts.push(`${info.bugCount} bug${info.bugCount === 1 ? "" : "s"}`);
+        }
+        if (info.activeCount > 0) {
+          countParts.push(`${info.activeCount} active`);
+        }
         nodes.push({
           id: pid,
           type: "person",
@@ -1111,12 +1149,10 @@ export function ProjectFlowMap({
           h: NODE_H.person,
           status,
           label: info.assignee.name,
-          sub: `${info.taskCount} task${info.taskCount === 1 ? "" : "s"}${
-            info.activeCount > 0 ? ` · ${info.activeCount} active` : ""
-          }`,
+          sub: countParts.join(" · ") || "0 tasks",
           initials: getInitials(info.assignee.name),
           color: getPersonColor(info.assignee.id),
-          taskCount: info.taskCount,
+          taskCount: info.taskCount + info.bugCount,
           doneCount: info.doneCount,
           activeCount: info.activeCount,
           blockedCount: info.blockedCount,
@@ -1180,8 +1216,11 @@ export function ProjectFlowMap({
       progress,
     });
 
-    // Connect any bug story raised from a specific task directly to that task node
+    // Connect any bug story raised from a specific task directly to that task node.
+    // When that task->bug link is placed, drop the redundant module->bug edge so
+    // only bugs created directly under a module connect from the module.
     const placedNodeIds = new Set(nodes.map((n) => n.id));
+    const taskLinkedBugNodeIds = new Set<string>();
     for (const story of stories) {
       if (
         story.storyType === "bug" &&
@@ -1189,12 +1228,21 @@ export function ProjectFlowMap({
         placedNodeIds.has(`t:${story.sourceTaskId}`) &&
         placedNodeIds.has(`s:${story.id}`)
       ) {
+        taskLinkedBugNodeIds.add(`s:${story.id}`);
         edges.push({
           from: `t:${story.sourceTaskId}`,
           to: `s:${story.id}`,
           status: normalizeFlowStatus(story.status) === "done" ? "done" : "blocked",
           kind: "bug_link",
         });
+      }
+    }
+    if (taskLinkedBugNodeIds.size > 0) {
+      for (let i = edges.length - 1; i >= 0; i--) {
+        const e = edges[i]!;
+        if (e.from.startsWith("e:") && taskLinkedBugNodeIds.has(e.to)) {
+          edges.splice(i, 1);
+        }
       }
     }
 
@@ -2026,7 +2074,7 @@ export function ProjectFlowMap({
                       key={node.id}
                       style={posStyle}
                       {...commonEvents}
-                      className={`reqly-flow-node reqly-flow-node-project absolute flex cursor-pointer flex-col items-center justify-center rounded-full bg-[#161311] p-5 text-center shadow-[0_12px_36px_rgba(249,115,22,0.22)] ${
+                      className={`reqly-flow-node reqly-flow-node-flip reqly-flow-node-project absolute flex cursor-pointer flex-col items-center justify-center rounded-full bg-[#161311] p-5 text-center shadow-[0_12px_36px_rgba(249,115,22,0.22)] ${
                         dimmed ? "reqly-flow-dimmed" : ""
                       } ${highlighted ? "reqly-flow-highlighted" : ""} ${
                         isBeating ? "reqly-flow-hub-beat" : ""
@@ -2081,7 +2129,7 @@ export function ProjectFlowMap({
                       key={node.id}
                       style={posStyle}
                       {...commonEvents}
-                      className={`reqly-flow-node absolute flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#2C2520] bg-[#161311] p-3 shadow-sm ${
+                      className={`reqly-flow-node reqly-flow-node-flip absolute flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-[#2C2520] bg-[#161311] p-3 shadow-sm ${
                         dimmed ? "reqly-flow-dimmed" : ""
                       } ${highlighted ? "reqly-flow-highlighted" : ""} ${flashClass}`}
                     >
@@ -2147,7 +2195,7 @@ export function ProjectFlowMap({
                       key={node.id}
                       style={posStyle}
                       {...commonEvents}
-                      className={`reqly-flow-node absolute flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border px-3 py-2.5 shadow-sm ${
+                      className={`reqly-flow-node reqly-flow-node-flip absolute flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border px-3 py-2.5 shadow-sm ${
                         isBug
                           ? "reqly-flow-node-bug border-rose-500/45 bg-[#1B1212]"
                           : "border-[#2C2520] bg-[#161311]"
@@ -2216,7 +2264,7 @@ export function ProjectFlowMap({
                       key={node.id}
                       style={posStyle}
                       {...commonEvents}
-                      className={`reqly-flow-node absolute flex cursor-pointer flex-col justify-between rounded-xl border bg-[#161311] px-3 py-2 shadow-sm ${
+                      className={`reqly-flow-node reqly-flow-node-flip absolute flex cursor-pointer flex-col justify-between rounded-xl border bg-[#161311] px-3 py-2 shadow-sm ${
                         node.isLongTimer
                           ? "border-rose-500/75 shadow-[0_0_0_1px_rgba(244,63,94,0.28)]"
                           : node.timerOn

@@ -348,4 +348,73 @@ describe('WorkspaceController semantic search & RAG', () => {
     expect(byId.get('b-foreign')).not.toHaveProperty('rawRequirement');
     expect(byId.get('b-foreign')).not.toHaveProperty('description');
   });
+
+  it('returns canonicalized bug/story assignees without leaking email or username', async () => {
+    const projectId = '00000000-0000-0000-0000-000000000030';
+    const assertProjectAccess = vi
+      .fn()
+      .mockResolvedValue({ id: projectId, name: 'Flow', status: 'active', description: '' });
+
+    const { controller } = createController({
+      projectAccess: { assertProjectAccess },
+      prisma: {
+        epic: { findMany: vi.fn().mockResolvedValue([]) },
+        story: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 'bug-1',
+              epicId: null,
+              trackingCode: '267378',
+              title: 'Market showing when no stall',
+              storyType: 'bug',
+              status: 'new',
+              clientReviewStatus: 'pending',
+              teamReviewStatus: 'pending',
+              rawRequirement: null,
+              description: '',
+              reviewers: [
+                {
+                  teamUserId: 'tu-vivek',
+                  teamUser: {
+                    id: 'tu-vivek',
+                    name: 'Vivek Babu',
+                    username: 'vivek',
+                    email: 'vivek@example.com',
+                  },
+                },
+              ],
+            },
+          ]),
+        },
+        task: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 't1',
+              storyId: null,
+              trackingCode: '111111',
+              title: 'Task by profile id',
+              status: 'in_progress',
+              priority: 'medium',
+              assigneeId: 'prof-vivek',
+              assigneeName: 'Vivek Babu',
+              assignees: [],
+              updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ]),
+        },
+        taskTimeLog: { findMany: vi.fn().mockResolvedValue([]) },
+        freelancerProfile: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: 'prof-vivek', email: 'vivek@example.com', reqlyId: 'vivek' },
+          ]),
+        },
+      } as unknown as Partial<PrismaService>,
+    });
+
+    const actor: AuthActor = { id: 'u1', actorType: 'freelancer', role: 'freelancer' };
+    const flow = await controller.getOverviewFlow(projectId, actor);
+    expect(flow.stories[0]?.assignees).toEqual([{ id: 'prof-vivek', name: 'Vivek Babu' }]);
+    expect(flow.stories[0]?.assignees[0]).not.toHaveProperty('email');
+    expect(flow.stories[0]?.assignees[0]).not.toHaveProperty('username');
+  });
 });

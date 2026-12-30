@@ -1923,6 +1923,21 @@ html.light .reqly-copilot-drawer .reqly-meta-toggle:hover {
   }
 }
 
+@keyframes reqly-flow-card-flip {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-90deg) scale(0.94);
+  }
+  55% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(10deg) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1);
+  }
+}
+
 .reqly-flow-canvas-bg {
   background-color: #0B0907;
   background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
@@ -1956,6 +1971,11 @@ html.light .reqly-copilot-drawer .reqly-meta-toggle:hover {
               opacity 180ms ease;
 }
 
+.reqly-flow-node-flip {
+  animation: reqly-flow-card-flip 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center center;
+}
+
 .reqly-flow-node:hover {
   transform: translateY(-1px);
 }
@@ -1981,7 +2001,8 @@ html.light .reqly-copilot-drawer .reqly-meta-toggle:hover {
   .reqly-flow-edge-blocked,
   .reqly-flow-edge-qa,
   .reqly-flow-beacon,
-  .reqly-flow-node {
+  .reqly-flow-node,
+  .reqly-flow-node-flip {
     animation: none !important;
   }
   .reqly-flow-particle {
