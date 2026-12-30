@@ -497,7 +497,7 @@ model TeamUser {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  project         Project?            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project         Project?            @relation(fields: [projectId], references: [id], onDelete: SetNull)
   sessions        TeamSession[]
   projectMembers  ProjectTeamMember[]
   storyReviewers  StoryReviewer[]

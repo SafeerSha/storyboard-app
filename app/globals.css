@@ -672,11 +672,28 @@ html.light .text-zinc-50,
 html.light .text-zinc-100,
 html.light .text-zinc-200,
 html.light .text-zinc-300,
+html.light .text-slate-50,
+html.light .text-slate-100,
 html.light .text-slate-200,
 html.light .text-slate-300,
 html.light .text-\[\#0F172A\],
 html.light .text-\[\#334155\] {
   color: #000000 !important;
+}
+
+html.light .text-amber-200,
+html.light .text-amber-300 {
+  color: #92400E !important;
+}
+
+html.light .text-rose-200,
+html.light .text-rose-300 {
+  color: #9F1239 !important;
+}
+
+html.light .text-emerald-200,
+html.light .text-emerald-300 {
+  color: #065F46 !important;
 }
 
 html.light .text-zinc-400,

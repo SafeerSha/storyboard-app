@@ -11,6 +11,7 @@ import {
   FolderKanban,
   Loader2,
   LogOut,
+  Pencil,
   Plus,
   ReceiptText,
   Trash2,
@@ -151,6 +152,12 @@ export default function OrganizationsPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
+
+  // Rename / Edit org modal
+  const [editOrgOpen, setEditOrgOpen] = useState(false);
+  const [editOrgName, setEditOrgName] = useState("");
+  const [editOrgSlug, setEditOrgSlug] = useState("");
+  const [savingOrg, setSavingOrg] = useState(false);
 
   const selectedOrg = orgs.find((o) => o.id === selectedOrgId) ?? null;
   const selectedOrgProjects = allProjects.filter(
@@ -659,9 +666,9 @@ export default function OrganizationsPage() {
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col lg:flex-row lg:items-start gap-5">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-5 min-w-0">
           {/* Left Sticky Sidebar Org List */}
-          <aside className="w-full lg:w-64 xl:w-72 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3 space-y-1.5 lg:sticky lg:top-20">
+          <aside className="w-full lg:w-64 xl:w-72 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3 space-y-1.5 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
             <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
               Organizations ({orgs.length})
             </div>
@@ -768,7 +775,7 @@ export default function OrganizationsPage() {
             )}
 
             {selectedOrg && orgTab === "expenses" ? (
-              <section className="w-full rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6">
+              <section className="w-full min-w-0 max-w-full overflow-x-auto rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6">
                 <OrganizationExpensesPanel
                   key={selectedOrg.id}
                   orgId={selectedOrg.id}
@@ -808,6 +815,21 @@ export default function OrganizationsPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
+                  {canManageSelected && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      leftIcon={<Pencil size={13} />}
+                      onClick={() => {
+                        setEditOrgName(selectedOrg.name);
+                        setEditOrgSlug(selectedOrg.slug);
+                        setEditOrgOpen(true);
+                      }}
+                    >
+                      Edit
+                    </Button>
+                  )}
                   {canDeleteSelected && (
                     <Button
                       type="button"
@@ -1172,6 +1194,133 @@ export default function OrganizationsPage() {
         </div>
       )}
       </main>
+
+      {/* Edit / Rename Organization Modal */}
+      <Modal
+        isOpen={editOrgOpen}
+        onClose={() => !savingOrg && setEditOrgOpen(false)}
+        title="Edit Organization"
+        description="Rename this organization or update its URL slug."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="md"
+              type="button"
+              disabled={savingOrg}
+              onClick={() => setEditOrgOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              type="submit"
+              form="edit-org-form"
+              isLoading={savingOrg}
+              disabled={editOrgName.trim().length < 2}
+            >
+              Save Changes
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="edit-org-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!selectedOrg) return;
+            const trimmedName = editOrgName.trim();
+            const trimmedSlug = editOrgSlug.trim().toLowerCase();
+            if (trimmedName.length < 2) {
+              toast.error("Name must be at least 2 characters");
+              return;
+            }
+            const payload: { name?: string; slug?: string } = {};
+            if (trimmedName !== selectedOrg.name) payload.name = trimmedName;
+            if (trimmedSlug && trimmedSlug !== selectedOrg.slug) payload.slug = trimmedSlug;
+            if (Object.keys(payload).length === 0) {
+              setEditOrgOpen(false);
+              return;
+            }
+            setSavingOrg(true);
+            try {
+              const res = await fetch(
+                `/api/organizations/${encodeURIComponent(selectedOrg.id)}`,
+                {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(payload),
+                },
+              );
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                const msg = Array.isArray(data.message)
+                  ? data.message.join(", ")
+                  : data.message || data.error || "Failed to update organization";
+                throw new Error(msg);
+              }
+              const updatedName = typeof data.name === "string" ? data.name : trimmedName;
+              const updatedSlug = typeof data.slug === "string" ? data.slug : selectedOrg.slug;
+              setOrgs((prev) =>
+                prev.map((o) =>
+                  o.id === selectedOrg.id
+                    ? { ...o, name: updatedName, slug: updatedSlug }
+                    : o,
+                ),
+              );
+              setEditOrgOpen(false);
+              toast.success("Organization updated");
+            } catch (err) {
+              toast.error(
+                "Unable to update organization",
+                err instanceof Error ? err.message : undefined,
+              );
+            } finally {
+              setSavingOrg(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Organization Name *
+            </label>
+            <input
+              type="text"
+              required
+              minLength={2}
+              maxLength={120}
+              value={editOrgName}
+              onChange={(e) => setEditOrgName(e.target.value)}
+              placeholder="e.g. XMiravo"
+              className="h-10 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+              Slug
+            </label>
+            <input
+              type="text"
+              minLength={3}
+              maxLength={50}
+              pattern="[a-z0-9][a-z0-9-]{1,48}[a-z0-9]"
+              value={editOrgSlug}
+              onChange={(e) =>
+                setEditOrgSlug(
+                  e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+                )
+              }
+              placeholder="xmiravo"
+              className="h-10 w-full rounded-xl border border-[#26211D] bg-[#080706] px-3 font-mono text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-[#F97316] focus:outline-none"
+            />
+            <p className="mt-1 text-[11px] text-zinc-500">
+              3–50 lowercase letters, numbers, and hyphens.
+            </p>
+          </div>
+        </form>
+      </Modal>
 
       {/* Delete Organization Modal */}
       <Modal

@@ -274,4 +274,26 @@ describe('ProjectsService organization assignment', () => {
     });
     expect(res).toEqual({ removed: true });
   });
+
+  it('remove detaches team_users.projectId inside a transaction before deleting the project', async () => {
+    projectAccessMock.assertProjectOwnerOrAdmin.mockResolvedValue({
+      id: 'proj-1',
+      organizationId: 'org-1',
+    });
+    const tx = {
+      teamUser: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
+      project: { delete: vi.fn().mockResolvedValue({ id: 'proj-1' }) },
+    };
+    (prismaMock as any).$transaction = vi.fn(async (fn: any) => fn(tx));
+
+    const res = await service.remove('proj-1', actor);
+
+    expect(projectAccessMock.assertProjectOwnerOrAdmin).toHaveBeenCalledWith('proj-1', actor);
+    expect(tx.teamUser.updateMany).toHaveBeenCalledWith({
+      where: { projectId: 'proj-1' },
+      data: { projectId: null },
+    });
+    expect(tx.project.delete).toHaveBeenCalledWith({ where: { id: 'proj-1' } });
+    expect(res).toEqual({ deleted: true });
+  });
 });

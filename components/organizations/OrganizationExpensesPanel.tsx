@@ -730,7 +730,7 @@ export function OrganizationExpensesPanel({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0 w-full">
       {/* Header action bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -770,8 +770,8 @@ export function OrganizationExpensesPanel({
       </div>
 
       {/* KPI Summary Strip (Currency-Safe) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 min-w-0">
+        <div className="min-w-0 rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
             <span>This Month ({currentMonthName})</span>
             <Wallet size={13} className="text-zinc-500" />
@@ -781,7 +781,7 @@ export function OrganizationExpensesPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
+        <div className="min-w-0 rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
             <span>Total Logged</span>
             <ReceiptText size={13} className="text-zinc-500" />
@@ -791,7 +791,7 @@ export function OrganizationExpensesPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
+        <div className="min-w-0 rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
             <span>Renewals (Next 30d)</span>
             <CalendarClock size={13} className="text-amber-400" />
@@ -806,7 +806,7 @@ export function OrganizationExpensesPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
+        <div className="min-w-0 rounded-xl border border-[#26211D] bg-[#080706] p-3.5">
           <div className="flex items-center justify-between text-[11px] font-medium text-zinc-400">
             <span>Pending Reimbursement</span>
             <Wallet size={13} className="text-[#FB923C]" />
@@ -867,15 +867,15 @@ export function OrganizationExpensesPanel({
         />
       </div>
 
-      {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-[#26211D] bg-[#080706]">
+      {/* Separate Row Tiles */}
+      <div className="w-full overflow-x-auto pb-1">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-xs text-zinc-400">
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-[#26211D] bg-[#080706] py-12 text-xs text-zinc-400">
             <Loader2 size={15} className="animate-spin text-[#F97316]" />
             Loading organization expenses...
           </div>
         ) : expenses.length === 0 ? (
-          <div className="px-4 py-12 text-center space-y-2">
+          <div className="rounded-xl border border-dashed border-[#26211D] bg-[#080706] px-4 py-12 text-center space-y-2">
             <p className="text-sm font-semibold text-zinc-200">No expenses logged yet</p>
             <p className="text-xs text-zinc-500 max-w-sm mx-auto">
               Log domains, VPS servers, SaaS tools, travel bills, and other company expenses so every member stays aligned.
@@ -895,189 +895,188 @@ export function OrganizationExpensesPanel({
             )}
           </div>
         ) : (
-          <table className="w-full min-w-[740px] border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#26211D] bg-[#12100E] text-[10px] uppercase tracking-wider text-zinc-500">
-                <th className="px-3.5 py-2.5 font-semibold">Date</th>
-                <th className="px-3.5 py-2.5 font-semibold">Expense &amp; Vendor</th>
-                <th className="px-3.5 py-2.5 font-semibold">Category</th>
-                <th className="px-3.5 py-2.5 font-semibold">Cycle / Renewal</th>
-                <th className="px-3.5 py-2.5 font-semibold">Paid By</th>
-                <th className="px-3.5 py-2.5 font-semibold">Status</th>
-                <th className="px-3.5 py-2.5 font-semibold text-right">Amount</th>
-                <th className="px-3.5 py-2.5 font-semibold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#26211D]/80">
-              {expenses.map((item) => {
-                const cat = CATEGORY_META[item.category] ?? CATEGORY_META.other;
-                const CatIcon = cat.icon;
-                const dueDays = daysUntilDate(item.renewalDate);
-                return (
-                  <tr
-                    key={item.id}
-                    className="hover:bg-[#1A1614]/60 transition"
-                  >
-                    <td className="px-3.5 py-3 whitespace-nowrap font-mono text-[11px] tabular-nums text-zinc-400">
-                      {item.expenseDate}
-                    </td>
-                    <td className="px-3.5 py-3 max-w-[260px]">
-                      <div className="truncate font-semibold text-zinc-100">
-                        {item.title}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
-                        <span className="truncate">{item.vendor || "—"}</span>
-                        {item.projectName && (
-                          <span className="rounded border border-[#26211D] bg-[#12100E] px-1.5 py-0 text-[10px] text-zinc-300">
-                            {item.projectName}
+          <div className="min-w-[880px] space-y-1.5 text-xs">
+            {/* Column Header Row */}
+            <div className="grid grid-cols-[88px_minmax(190px,1.5fr)_92px_138px_90px_92px_96px_64px] items-center gap-2.5 px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+              <span>Date</span>
+              <span>Expense &amp; Vendor</span>
+              <span>Category</span>
+              <span>Cycle / Renewal</span>
+              <span>Paid By</span>
+              <span>Status</span>
+              <span className="text-right">Amount</span>
+              <span className="text-right">Actions</span>
+            </div>
+
+            {/* Individual Expense Tiles */}
+            {expenses.map((item) => {
+              const cat = CATEGORY_META[item.category] ?? CATEGORY_META.other;
+              const CatIcon = cat.icon;
+              const dueDays = daysUntilDate(item.renewalDate);
+              return (
+                <div
+                  key={item.id}
+                  className="grid grid-cols-[88px_minmax(190px,1.5fr)_92px_138px_90px_92px_96px_64px] items-center gap-2.5 rounded-xl border border-[#26211D] bg-[#080706] px-3.5 py-3 hover:border-[#F97316]/45 hover:bg-[#1A1614]/60 transition"
+                >
+                  <div className="whitespace-nowrap font-mono text-[11px] tabular-nums text-zinc-400">
+                    {item.expenseDate}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-zinc-100">
+                      {item.title}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-500">
+                      <span className="truncate">{item.vendor || "—"}</span>
+                      {item.projectName && (
+                        <span className="rounded border border-[#26211D] bg-[#12100E] px-1.5 py-0 text-[10px] text-zinc-300">
+                          {item.projectName}
+                        </span>
+                      )}
+                      {item.receipt && (
+                        <a
+                          href={item.receipt.downloadUrl}
+                          download={item.receipt.fileName}
+                          title={`Download ${item.receipt.fileName}`}
+                          className="inline-flex items-center gap-1 rounded border border-[#F97316]/35 bg-[#F97316]/10 px-1.5 py-0 text-[10px] font-medium text-[#FB923C] hover:bg-[#F97316]/20 transition"
+                        >
+                          <Download size={9} />
+                          <span>
+                            {/\.eml$/i.test(item.receipt.fileName)
+                              ? "Receipt (.eml)"
+                              : "Receipt"}
                           </span>
-                        )}
-                        {item.receipt && (
-                          <a
-                            href={item.receipt.downloadUrl}
-                            download={item.receipt.fileName}
-                            title={`Download ${item.receipt.fileName}`}
-                            className="inline-flex items-center gap-1 rounded border border-[#F97316]/35 bg-[#F97316]/10 px-1.5 py-0 text-[10px] font-medium text-[#FB923C] hover:bg-[#F97316]/20 transition"
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                  <div className="whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-[#26211D] bg-[#12100E] px-2 py-0.5 text-[11px] font-medium text-zinc-200">
+                      <CatIcon size={11} className="text-[#FB923C]" />
+                      {cat.label}
+                    </span>
+                  </div>
+                  <div className="whitespace-nowrap">
+                    {item.billingCycle === "one_time" ? (
+                      <span className="text-zinc-500">One-time</span>
+                    ) : (
+                      <div className="space-y-0.5">
+                        <div className="capitalize font-medium text-zinc-200">
+                          {item.billingCycle}
+                        </div>
+                        {item.renewalDate && (
+                          <div
+                            className={`text-[10px] tabular-nums ${
+                              dueDays !== null && dueDays <= 7
+                                ? "text-rose-400 font-semibold"
+                                : dueDays !== null && dueDays <= 30
+                                  ? "text-amber-400 font-semibold"
+                                  : "text-zinc-500"
+                            }`}
                           >
-                            <Download size={9} />
-                            <span>
-                              {/\.eml$/i.test(item.receipt.fileName)
-                                ? "Receipt (.eml)"
-                                : "Receipt"}
-                            </span>
-                          </a>
+                            Renews {item.renewalDate}
+                            {dueDays !== null && dueDays >= 0 && dueDays <= 30
+                              ? ` (${dueDays === 0 ? "today" : `${dueDays}d`})`
+                              : ""}
+                          </div>
                         )}
                       </div>
-                    </td>
-                    <td className="px-3.5 py-3 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#26211D] bg-[#12100E] px-2 py-0.5 text-[11px] font-medium text-zinc-200">
-                        <CatIcon size={11} className="text-[#FB923C]" />
-                        {cat.label}
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-3 whitespace-nowrap">
-                      {item.billingCycle === "one_time" ? (
-                        <span className="text-zinc-500">One-time</span>
+                    )}
+                  </div>
+                  <div className="truncate whitespace-nowrap text-zinc-300">
+                    {item.paidByName || "—"}
+                  </div>
+                  <div className="whitespace-nowrap">
+                    {item.reimbursementStatus === "pending" ? (
+                      item.canSettle ? (
+                        <button
+                          type="button"
+                          disabled={settlingId === item.id}
+                          onClick={() => void handleSettle(item)}
+                          title="Click to mark reimbursed"
+                          className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/25 cursor-pointer disabled:opacity-60"
+                        >
+                          {settlingId === item.id && (
+                            <Loader2 size={10} className="animate-spin" />
+                          )}
+                          Pending
+                        </button>
                       ) : (
-                        <div className="space-y-0.5">
-                          <div className="capitalize font-medium text-zinc-200">
-                            {item.billingCycle}
+                        <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                          Pending
+                        </span>
+                      )
+                    ) : item.reimbursementStatus === "reimbursed" ? (
+                      <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        Reimbursed
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-[#26211D] bg-[#12100E] px-2 py-0.5 text-[10px] font-medium text-zinc-400">
+                        Company
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-right whitespace-nowrap tabular-nums">
+                    {(() => {
+                      const dateFx =
+                        item.currency === "USD"
+                          ? usdInrByDate[item.expenseDate]
+                          : undefined;
+                      const rowRate = dateFx?.rate ?? usdInrRate;
+                      const inrEst =
+                        item.currency === "USD"
+                          ? formatUsdInrEstimate(item.amount, rowRate)
+                          : null;
+                      return (
+                        <>
+                          <div className="font-bold text-zinc-100">
+                            {formatMoney(item.amount, item.currency)}
                           </div>
-                          {item.renewalDate && (
+                          {inrEst && (
                             <div
-                              className={`text-[10px] tabular-nums ${
-                                dueDays !== null && dueDays <= 7
-                                  ? "text-rose-400 font-semibold"
-                                  : dueDays !== null && dueDays <= 30
-                                    ? "text-amber-400 font-semibold"
-                                    : "text-zinc-500"
-                              }`}
+                              title={
+                                dateFx?.effectiveDate && rowRate
+                                  ? `1 USD = ₹${rowRate.toFixed(2)} (rate date: ${dateFx.effectiveDate})`
+                                  : rowRate
+                                    ? `1 USD = ₹${rowRate.toFixed(2)}`
+                                    : undefined
+                              }
+                              className="text-[10px] font-medium text-zinc-400"
                             >
-                              Renews {item.renewalDate}
-                              {dueDays !== null && dueDays >= 0 && dueDays <= 30
-                                ? ` (${dueDays === 0 ? "today" : `${dueDays}d`})`
-                                : ""}
+                              {inrEst}
                             </div>
                           )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-3 whitespace-nowrap text-zinc-300">
-                      {item.paidByName || "—"}
-                    </td>
-                    <td className="px-3.5 py-3 whitespace-nowrap">
-                      {item.reimbursementStatus === "pending" ? (
-                        item.canSettle ? (
-                          <button
-                            type="button"
-                            disabled={settlingId === item.id}
-                            onClick={() => void handleSettle(item)}
-                            title="Click to mark reimbursed"
-                            className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/25 cursor-pointer disabled:opacity-60"
-                          >
-                            {settlingId === item.id && (
-                              <Loader2 size={10} className="animate-spin" />
-                            )}
-                            Pending
-                          </button>
-                        ) : (
-                          <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                            Pending
-                          </span>
-                        )
-                      ) : item.reimbursementStatus === "reimbursed" ? (
-                        <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                          Reimbursed
-                        </span>
-                      ) : (
-                        <span className="rounded-full border border-[#26211D] bg-[#12100E] px-2 py-0.5 text-[10px] font-medium text-zinc-400">
-                          Company
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-3 text-right whitespace-nowrap tabular-nums">
-                      {(() => {
-                        const dateFx =
-                          item.currency === "USD"
-                            ? usdInrByDate[item.expenseDate]
-                            : undefined;
-                        const rowRate = dateFx?.rate ?? usdInrRate;
-                        const inrEst =
-                          item.currency === "USD"
-                            ? formatUsdInrEstimate(item.amount, rowRate)
-                            : null;
-                        return (
-                          <>
-                            <div className="font-bold text-zinc-100">
-                              {formatMoney(item.amount, item.currency)}
-                            </div>
-                            {inrEst && (
-                              <div
-                                title={
-                                  dateFx?.effectiveDate && rowRate
-                                    ? `1 USD = ₹${rowRate.toFixed(2)} (rate date: ${dateFx.effectiveDate})`
-                                    : rowRate
-                                      ? `1 USD = ₹${rowRate.toFixed(2)}`
-                                      : undefined
-                                }
-                                className="text-[10px] font-medium text-zinc-400"
-                              >
-                                {inrEst}
-                              </div>
-                            )}
-                          </>
-                        );
-                      })()}
-                    </td>
-                    <td className="px-3.5 py-3 text-right whitespace-nowrap">
-                      {item.canEdit ? (
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(item)}
-                            aria-label={`Edit ${item.title}`}
-                            className="rounded-lg border border-[#26211D] bg-[#12100E] p-1.5 text-zinc-400 hover:text-zinc-100 hover:border-[#F97316]/60 cursor-pointer"
-                          >
-                            <Pencil size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(item)}
-                            aria-label={`Delete ${item.title}`}
-                            className="rounded-lg border border-[#26211D] bg-[#12100E] p-1.5 text-zinc-400 hover:text-rose-400 hover:border-rose-500/50 cursor-pointer"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-[10px] text-zinc-600">—</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        </>
+                      );
+                    })()}
+                  </div>
+                  <div className="text-right whitespace-nowrap">
+                    {item.canEdit ? (
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(item)}
+                          aria-label={`Edit ${item.title}`}
+                          className="rounded-lg border border-[#26211D] bg-[#12100E] p-1.5 text-zinc-400 hover:text-zinc-100 hover:border-[#F97316]/60 cursor-pointer"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(item)}
+                          aria-label={`Delete ${item.title}`}
+                          className="rounded-lg border border-[#26211D] bg-[#12100E] p-1.5 text-zinc-400 hover:text-rose-400 hover:border-rose-500/50 cursor-pointer"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[10px] text-zinc-600">—</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 

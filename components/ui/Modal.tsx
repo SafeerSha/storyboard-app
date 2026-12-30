@@ -75,11 +75,11 @@ export function Modal({
         {/* Header */}
         <div className="flex items-start justify-between border-b border-zinc-800 px-5 sm:px-6 py-4 bg-[#12100E]">
           <div className="min-w-0 pr-4">
-            <h2 id="modal-title" className="text-base sm:text-lg font-semibold tracking-tight text-slate-50">
+            <h2 id="modal-title" className="text-base sm:text-lg font-semibold tracking-tight text-zinc-100">
               {title}
             </h2>
             {description && (
-              <p className="mt-0.5 text-xs sm:text-sm text-slate-400 line-clamp-2">
+              <p className="mt-0.5 text-xs sm:text-sm text-zinc-400 line-clamp-2">
                 {description}
               </p>
             )}
@@ -88,7 +88,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-500/15 hover:text-zinc-100 transition"
           >
             <X size={16} />
           </button>

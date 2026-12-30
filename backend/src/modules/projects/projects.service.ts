@@ -343,7 +343,13 @@ export class ProjectsService {
 
   async remove(id: string, actor: AuthActor) {
     await this.projectAccess.assertProjectOwnerOrAdmin(id, actor);
-    await this.prisma.project.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.teamUser.updateMany({
+        where: { projectId: id },
+        data: { projectId: null },
+      });
+      await tx.project.delete({ where: { id } });
+    });
     return { deleted: true };
   }
 
