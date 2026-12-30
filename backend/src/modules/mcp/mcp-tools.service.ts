@@ -268,6 +268,99 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       required: ['query'],
     },
   },
+  {
+    name: 'list_tasks',
+    description:
+      'List tasks across accessible projects with tracking codes, status, priority, blocker reason, assignees, due date, logged hours, and active timer state. Use for task lookups, "my tasks", stale tasks, blocked tasks, overdue tasks, or active timers.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        storyId: { type: 'string', format: 'uuid' },
+        status: {
+          type: 'string',
+          enum: ['todo', 'in_progress', 'blocked', 'in_review', 'done'],
+        },
+        priority: {
+          type: 'string',
+          enum: ['low', 'medium', 'high', 'urgent'],
+        },
+        assigneeName: { type: 'string', maxLength: 120 },
+        hasActiveTimer: { type: 'boolean' },
+        staleDays: { type: 'integer', minimum: 1, maximum: 90 },
+        search: { type: 'string', maxLength: 200 },
+        limit: { type: 'integer', minimum: 1, maximum: 100, default: 40 },
+      },
+    },
+  },
+  {
+    name: 'get_project_analytics',
+    description:
+      'Compute exact server-side progress and health metrics for a project: epic/story/bug/task counts by status, completion %, overdue tasks, stale in-progress tasks (3+ days idle with no timer), open bugs, running timers with elapsed minutes, and total logged hours.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+      },
+      required: ['projectId'],
+    },
+  },
+  {
+    name: 'get_team_workload',
+    description:
+      'Compute exact per-person workload AND list the actual assigned tasks and open bugs grouped under each user (plus unassigned tasks), across one project or all accessible projects. Includes status, priority, running timer elapsed time, and total logged hours.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        includeItems: { type: 'boolean', default: true },
+        status: {
+          type: 'string',
+          enum: ['todo', 'in_progress', 'blocked', 'in_review', 'done'],
+        },
+      },
+    },
+  },
+  {
+    name: 'list_meetings',
+    description:
+      'List recent and upcoming meetings across accessible projects with agenda, type, platform, start/end times, and status.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        status: { type: 'string', enum: ['scheduled', 'completed', 'cancelled'] },
+        limit: { type: 'integer', minimum: 1, maximum: 30, default: 12 },
+      },
+    },
+  },
+  {
+    name: 'get_org_expenses_summary',
+    description:
+      'Get exact company expense totals (grouped by currency — never mixes INR/USD), this month spend, pending reimbursements, category breakdown, upcoming 30-day domain/VPS renewals, and recent expenses for organizations the user belongs to. Internal freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        category: {
+          type: 'string',
+          enum: [
+            'domain',
+            'vps',
+            'hosting',
+            'saas',
+            'travel',
+            'hardware',
+            'marketing',
+            'office',
+            'legal',
+            'other',
+          ],
+        },
+        limit: { type: 'integer', minimum: 1, maximum: 50, default: 15 },
+      },
+    },
+  },
 ];
 
 @Injectable()
@@ -353,6 +446,16 @@ export class McpToolsService {
         return this.addAcceptanceCriteria(args, actor);
       case 'semantic_search':
         return this.semanticSearch(args, actor);
+      case 'list_tasks':
+        return this.listTasks(args, actor);
+      case 'get_project_analytics':
+        return this.getProjectAnalytics(args, actor);
+      case 'get_team_workload':
+        return this.getTeamWorkload(args, actor);
+      case 'list_meetings':
+        return this.listMeetings(args, actor);
+      case 'get_org_expenses_summary':
+        return this.getOrgExpensesSummary(args, actor);
       default:
         throw new BadRequestException(`Unknown MCP tool: ${name}`);
     }
@@ -1405,6 +1508,610 @@ export class McpToolsService {
       ...updated,
       addedCount: incoming.length,
       updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
+  private extractTaskAssignees(task: {
+    assigneeId?: string | null;
+    assigneeName?: string | null;
+    assignees?: unknown;
+  }): Array<{ id: string; name: string }> {
+    const raw = Array.isArray(task.assignees) ? task.assignees : [];
+    const list = raw
+      .map((item) => {
+        if (!item || typeof item !== 'object') return null;
+        const rec = item as Record<string, unknown>;
+        const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+        const id = typeof rec.id === 'string' ? rec.id : '';
+        if (!name && !id) return null;
+        return { id: id || name.toLowerCase(), name: name || 'Member' };
+      })
+      .filter((item): item is { id: string; name: string } => item !== null);
+    if (list.length === 0 && (task.assigneeId || task.assigneeName)) {
+      const name = task.assigneeName?.trim() || 'Member';
+      list.push({ id: task.assigneeId || name.toLowerCase(), name });
+    }
+    return list;
+  }
+
+  private formatHms(totalSeconds: number): string {
+    const safe = Math.max(0, Math.floor(totalSeconds));
+    const h = Math.floor(safe / 3600);
+    const m = Math.floor((safe % 3600) / 60);
+    const s = safe % 60;
+    return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
+  }
+
+  private async resolveScopedProjectIds(
+    projectIdArg: unknown,
+    actor: AuthActor,
+  ): Promise<string[]> {
+    if (projectIdArg !== undefined && projectIdArg !== null && projectIdArg !== '') {
+      const pid = this.assertUuid(projectIdArg, 'projectId');
+      await this.projectAccess.assertProjectAccess(pid, actor);
+      return [pid];
+    }
+    return this.projectAccess.getAccessibleProjectIds(actor);
+  }
+
+  private async listTasks(args: Record<string, unknown>, actor: AuthActor) {
+    const projectIds = await this.resolveScopedProjectIds(args.projectId, actor);
+    if (projectIds.length === 0) return { tasks: [], totalReturned: 0 };
+
+    const limit = this.clampInt(args.limit, 40, 1, 100);
+    const where: Record<string, unknown> = { projectId: { in: projectIds } };
+    if (args.storyId) where.storyId = this.assertUuid(args.storyId, 'storyId');
+    if (
+      typeof args.status === 'string' &&
+      ['todo', 'in_progress', 'blocked', 'in_review', 'done'].includes(args.status)
+    ) {
+      where.status = args.status;
+    }
+    if (
+      typeof args.priority === 'string' &&
+      ['low', 'medium', 'high', 'urgent'].includes(args.priority)
+    ) {
+      where.priority = args.priority;
+    }
+    const search = typeof args.search === 'string' ? args.search.trim().slice(0, 200) : '';
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+        { trackingCode: { contains: search.replace(/^#/, ''), mode: 'insensitive' } },
+      ];
+    }
+
+    const tasks = await this.prisma.task.findMany({
+      where: where as any,
+      include: {
+        project: { select: { name: true } },
+        story: { select: { title: true, trackingCode: true, epic: { select: { name: true } } } },
+        timeLogs: { select: { durationSeconds: true, startedAt: true, endedAt: true } },
+      },
+      orderBy: [{ updatedAt: 'desc' }],
+      take: 250,
+    });
+
+    const nowMs = Date.now();
+    const assigneeFilter =
+      typeof args.assigneeName === 'string' ? args.assigneeName.trim().toLowerCase() : '';
+    const staleDays =
+      args.staleDays !== undefined ? this.clampInt(args.staleDays, 3, 1, 90) : null;
+    const staleThresholdMs = staleDays ? staleDays * 24 * 60 * 60 * 1000 : null;
+    const wantActiveTimer =
+      typeof args.hasActiveTimer === 'boolean' ? args.hasActiveTimer : null;
+
+    const mapped = tasks
+      .map((t) => {
+        const assignees = this.extractTaskAssignees(t);
+        const completedSeconds = (t.timeLogs ?? []).reduce(
+          (sum, l) => sum + (l.endedAt ? l.durationSeconds ?? 0 : 0),
+          0,
+        );
+        const activeLog = (t.timeLogs ?? []).find((l) => !l.endedAt);
+        const activeElapsedSeconds = activeLog
+          ? Math.max(0, Math.floor((nowMs - activeLog.startedAt.getTime()) / 1000))
+          : 0;
+        const totalLoggedSeconds = completedSeconds + activeElapsedSeconds;
+        const isOverdue = Boolean(
+          t.dueDate && t.dueDate.getTime() < nowMs && t.status !== 'done',
+        );
+        const idleMs = nowMs - t.updatedAt.getTime();
+        const isStale = t.status === 'in_progress' && !activeLog && idleMs > 3 * 24 * 60 * 60 * 1000;
+
+        return {
+          id: t.id,
+          trackingCode: t.trackingCode ? `#${t.trackingCode}` : null,
+          projectId: t.projectId,
+          projectName: t.project?.name ?? null,
+          storyTitle: t.story?.title ?? null,
+          epicName: t.story?.epic?.name ?? null,
+          title: t.title,
+          status: t.status,
+          priority: t.priority,
+          blockerReason: t.blockerReason ?? null,
+          assignees: assignees.map((a) => a.name),
+          dueDate: t.dueDate ? t.dueDate.toISOString().slice(0, 10) : null,
+          isOverdue,
+          isStale,
+          hasActiveTimer: Boolean(activeLog),
+          activeTimerStartedAt: activeLog ? activeLog.startedAt.toISOString() : null,
+          activeElapsedFormatted: activeLog ? this.formatHms(activeElapsedSeconds) : null,
+          loggedHours: Number((totalLoggedSeconds / 3600).toFixed(2)),
+          totalLoggedFormatted: this.formatHms(totalLoggedSeconds),
+          updatedAt: t.updatedAt.toISOString(),
+          _idleMs: idleMs,
+        };
+      })
+      .filter((t) => {
+        if (assigneeFilter && !t.assignees.some((n) => n.toLowerCase().includes(assigneeFilter))) {
+          return false;
+        }
+        if (wantActiveTimer !== null && t.hasActiveTimer !== wantActiveTimer) return false;
+        if (staleThresholdMs !== null && (t.status !== 'in_progress' || t.hasActiveTimer || t._idleMs < staleThresholdMs)) {
+          return false;
+        }
+        return true;
+      })
+      .slice(0, limit)
+      .map(({ _idleMs: _unused, ...rest }) => rest);
+
+    return { tasks: mapped, totalReturned: mapped.length };
+  }
+
+  private async getProjectAnalytics(args: Record<string, unknown>, actor: AuthActor) {
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    const project = await this.projectAccess.assertProjectAccess(projectId, actor);
+
+    const [epics, stories, tasks] = await Promise.all([
+      this.prisma.epic.findMany({
+        where: { projectId },
+        select: { id: true, name: true, status: true },
+      }),
+      this.prisma.story.findMany({
+        where: { projectId },
+        select: { id: true, title: true, status: true, storyType: true, trackingCode: true },
+      }),
+      this.prisma.task.findMany({
+        where: { projectId },
+        select: {
+          id: true,
+          trackingCode: true,
+          title: true,
+          status: true,
+          priority: true,
+          dueDate: true,
+          updatedAt: true,
+          assigneeId: true,
+          assigneeName: true,
+          assignees: true,
+          timeLogs: { select: { durationSeconds: true, startedAt: true, endedAt: true } },
+        },
+      }),
+    ]);
+
+    const nowMs = Date.now();
+    const staleMs = 3 * 24 * 60 * 60 * 1000;
+    const tasksByStatus: Record<string, number> = {};
+    const storiesByStatus: Record<string, number> = {};
+    let totalLoggedSeconds = 0;
+    let overdueTasks = 0;
+    let unassignedTasks = 0;
+    const staleTasks: Array<{ code: string | null; title: string; idleDays: number }> = [];
+    const activeTimers: Array<{ code: string | null; title: string; assignees: string[]; elapsedMinutes: number }> = [];
+
+    for (const s of stories) {
+      storiesByStatus[s.status] = (storiesByStatus[s.status] ?? 0) + 1;
+    }
+
+    const doneTaskCount = tasks.filter((t) => t.status === 'done').length;
+    const doneStoryCount = stories.filter((s) => ['done', 'completed', 'approved'].includes(s.status)).length;
+    const openBugs = stories.filter(
+      (s) => s.storyType === 'bug' && !['done', 'completed', 'approved'].includes(s.status),
+    );
+
+    for (const t of tasks) {
+      tasksByStatus[t.status] = (tasksByStatus[t.status] ?? 0) + 1;
+      const assignees = this.extractTaskAssignees(t);
+      if (assignees.length === 0) unassignedTasks++;
+      if (t.dueDate && t.dueDate.getTime() < nowMs && t.status !== 'done') overdueTasks++;
+
+      let activeLog: { startedAt: Date } | null = null;
+      for (const l of t.timeLogs ?? []) {
+        if (l.endedAt) totalLoggedSeconds += l.durationSeconds ?? 0;
+        else activeLog = l;
+      }
+      if (activeLog) {
+        const elapsedSec = Math.max(0, Math.floor((nowMs - activeLog.startedAt.getTime()) / 1000));
+        totalLoggedSeconds += elapsedSec;
+        activeTimers.push({
+          code: t.trackingCode ? `#${t.trackingCode}` : null,
+          title: t.title,
+          assignees: assignees.map((a) => a.name),
+          elapsedMinutes: Math.round(elapsedSec / 60),
+        });
+      } else if (t.status === 'in_progress' && nowMs - t.updatedAt.getTime() > staleMs) {
+        staleTasks.push({
+          code: t.trackingCode ? `#${t.trackingCode}` : null,
+          title: t.title,
+          idleDays: Math.floor((nowMs - t.updatedAt.getTime()) / (24 * 60 * 60 * 1000)),
+        });
+      }
+    }
+
+    const taskCompletionPercent =
+      tasks.length > 0 ? Math.round((doneTaskCount / tasks.length) * 100) : 0;
+    const storyCompletionPercent =
+      stories.length > 0 ? Math.round((doneStoryCount / stories.length) * 100) : 0;
+
+    return {
+      project: { id: project.id, name: project.name, status: project.status },
+      epicsCount: epics.length,
+      storiesCount: stories.length,
+      storiesByStatus,
+      storyCompletionPercent,
+      openBugsCount: openBugs.length,
+      openBugs: openBugs.slice(0, 15).map((b) => ({
+        code: b.trackingCode ? `#${b.trackingCode}` : null,
+        title: b.title,
+        status: b.status,
+      })),
+      tasksCount: tasks.length,
+      tasksByStatus,
+      taskCompletionPercent,
+      overdueTasksCount: overdueTasks,
+      unassignedTasksCount: unassignedTasks,
+      staleInProgressTasks: staleTasks.slice(0, 15),
+      activeTimers,
+      totalLoggedHours: Number((totalLoggedSeconds / 3600).toFixed(2)),
+    };
+  }
+
+  private async getTeamWorkload(args: Record<string, unknown>, actor: AuthActor) {
+    const projectIds = await this.resolveScopedProjectIds(args.projectId, actor);
+    if (projectIds.length === 0) return { members: [], unassignedTasks: [] };
+
+    const includeItems = args.includeItems !== false;
+    const statusFilter =
+      typeof args.status === 'string' &&
+      ['todo', 'in_progress', 'blocked', 'in_review', 'done'].includes(args.status)
+        ? args.status
+        : null;
+
+    const [tasks, bugReviewers] = await Promise.all([
+      this.prisma.task.findMany({
+        where: {
+          projectId: { in: projectIds },
+          ...(statusFilter ? { status: statusFilter } : {}),
+        },
+        select: {
+          id: true,
+          trackingCode: true,
+          title: true,
+          status: true,
+          priority: true,
+          dueDate: true,
+          assigneeId: true,
+          assigneeName: true,
+          assignees: true,
+          project: { select: { name: true } },
+          timeLogs: { select: { durationSeconds: true, startedAt: true, endedAt: true } },
+        },
+        orderBy: [{ updatedAt: 'desc' }],
+        take: 500,
+      }),
+      this.prisma.storyReviewer.findMany({
+        where: {
+          story: {
+            projectId: { in: projectIds },
+            storyType: 'bug',
+            status: { notIn: ['done', 'completed', 'approved'] },
+          },
+        },
+        select: {
+          story: {
+            select: {
+              trackingCode: true,
+              title: true,
+              status: true,
+              project: { select: { name: true } },
+            },
+          },
+          teamUser: { select: { name: true, username: true } },
+        },
+      }),
+    ]);
+
+    type MemberTaskItem = {
+      code: string | null;
+      title: string;
+      status: string;
+      priority: string;
+      projectName: string | null;
+      hasActiveTimer: boolean;
+      activeElapsedFormatted: string | null;
+      totalLoggedFormatted: string;
+      isOverdue: boolean;
+    };
+    type MemberBugItem = {
+      code: string | null;
+      title: string;
+      status: string;
+      projectName: string | null;
+    };
+    type WorkloadRow = {
+      name: string;
+      totalTasks: number;
+      todo: number;
+      inProgress: number;
+      blocked: number;
+      inReview: number;
+      done: number;
+      overdue: number;
+      openBugs: number;
+      activeTimers: number;
+      loggedSeconds: number;
+      tasks: MemberTaskItem[];
+      bugs: MemberBugItem[];
+    };
+    const byName = new Map<string, WorkloadRow>();
+    const ensure = (displayName: string) => {
+      const key = displayName.trim().toLowerCase();
+      let row = byName.get(key);
+      if (!row) {
+        row = {
+          name: displayName.trim(),
+          totalTasks: 0,
+          todo: 0,
+          inProgress: 0,
+          blocked: 0,
+          inReview: 0,
+          done: 0,
+          overdue: 0,
+          openBugs: 0,
+          activeTimers: 0,
+          loggedSeconds: 0,
+          tasks: [],
+          bugs: [],
+        };
+        byName.set(key, row);
+      }
+      return row;
+    };
+
+    const unassignedTasks: MemberTaskItem[] = [];
+    const nowMs = Date.now();
+    for (const t of tasks) {
+      const assignees = this.extractTaskAssignees(t);
+      let secs = 0;
+      let activeElapsed = 0;
+      let hasActive = false;
+      for (const l of t.timeLogs ?? []) {
+        if (l.endedAt) secs += l.durationSeconds ?? 0;
+        else {
+          hasActive = true;
+          activeElapsed = Math.max(0, Math.floor((nowMs - l.startedAt.getTime()) / 1000));
+          secs += activeElapsed;
+        }
+      }
+      const isOverdue = Boolean(t.dueDate && t.dueDate.getTime() < nowMs && t.status !== 'done');
+      const taskItem: MemberTaskItem = {
+        code: t.trackingCode ? `#${t.trackingCode}` : null,
+        title: t.title,
+        status: t.status,
+        priority: t.priority,
+        projectName: t.project?.name ?? null,
+        hasActiveTimer: hasActive,
+        activeElapsedFormatted: hasActive ? this.formatHms(activeElapsed) : null,
+        totalLoggedFormatted: this.formatHms(secs),
+        isOverdue,
+      };
+      if (assignees.length === 0) {
+        if (includeItems && unassignedTasks.length < 30) unassignedTasks.push(taskItem);
+        continue;
+      }
+      for (const a of assignees) {
+        const row = ensure(a.name);
+        row.totalTasks++;
+        if (t.status === 'todo') row.todo++;
+        else if (t.status === 'in_progress') row.inProgress++;
+        else if (t.status === 'blocked') row.blocked++;
+        else if (t.status === 'in_review') row.inReview++;
+        else if (t.status === 'done') row.done++;
+        if (isOverdue) row.overdue++;
+        if (hasActive) row.activeTimers++;
+        row.loggedSeconds += secs;
+        if (includeItems && row.tasks.length < 30) row.tasks.push(taskItem);
+      }
+    }
+
+    for (const rev of bugReviewers) {
+      const name = rev.teamUser?.name?.trim() || rev.teamUser?.username?.trim();
+      if (!name) continue;
+      const row = ensure(name);
+      row.openBugs++;
+      if (includeItems && rev.story && row.bugs.length < 30) {
+        row.bugs.push({
+          code: rev.story.trackingCode ? `#${rev.story.trackingCode}` : null,
+          title: rev.story.title,
+          status: rev.story.status,
+          projectName: rev.story.project?.name ?? null,
+        });
+      }
+    }
+
+    const members = [...byName.values()]
+      .sort((a, b) => b.inProgress + b.blocked + b.openBugs - (a.inProgress + a.blocked + a.openBugs))
+      .map(({ loggedSeconds, tasks: memberTasks, bugs: memberBugs, ...rest }) => ({
+        ...rest,
+        loggedHours: Number((loggedSeconds / 3600).toFixed(2)),
+        ...(includeItems ? { tasks: memberTasks, bugs: memberBugs } : {}),
+      }));
+
+    return { members, ...(includeItems ? { unassignedTasks } : {}) };
+  }
+
+  private async listMeetings(args: Record<string, unknown>, actor: AuthActor) {
+    const projectIds = await this.resolveScopedProjectIds(args.projectId, actor);
+    if (projectIds.length === 0) return { meetings: [] };
+    const limit = this.clampInt(args.limit, 12, 1, 30);
+    const where: Record<string, unknown> = { projectId: { in: projectIds } };
+    if (
+      typeof args.status === 'string' &&
+      ['scheduled', 'completed', 'cancelled'].includes(args.status)
+    ) {
+      where.status = args.status;
+    }
+
+    const rows = await this.prisma.projectMeeting.findMany({
+      where: where as any,
+      include: { project: { select: { name: true } } },
+      orderBy: { startAt: 'desc' },
+      take: limit,
+    });
+
+    const isClient = actor.actorType === 'client';
+    return {
+      meetings: rows.map((m) => ({
+        id: m.id,
+        projectName: m.project?.name ?? null,
+        title: m.title,
+        meetingType: m.meetingType,
+        platform: m.platform,
+        status: m.status,
+        startAt: m.startAt.toISOString(),
+        endAt: m.endAt.toISOString(),
+        agenda: m.agenda.slice(0, 600),
+        internalNote: isClient ? null : (m.internalNote?.slice(0, 600) ?? null),
+      })),
+    };
+  }
+
+  private async getOrgExpensesSummary(args: Record<string, unknown>, actor: AuthActor) {
+    if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
+      throw new BadRequestException('Organization expenses are available only to organization members.');
+    }
+
+    let orgIds: string[] = [];
+    if (args.organizationId !== undefined && args.organizationId !== null && args.organizationId !== '') {
+      const targetOrgId = this.assertUuid(args.organizationId, 'organizationId');
+      if (!this.isSuperAdmin(actor)) {
+        const member = await this.prisma.organizationMember.findFirst({
+          where: { organizationId: targetOrgId, userId: actor.id, status: 'active' },
+          select: { id: true },
+        });
+        if (!member) {
+          throw new BadRequestException('You do not have access to this organization.');
+        }
+      }
+      orgIds = [targetOrgId];
+    } else if (this.isSuperAdmin(actor)) {
+      const orgs = await this.prisma.organization.findMany({ select: { id: true } });
+      orgIds = orgs.map((o) => o.id);
+    } else {
+      const memberships = await this.prisma.organizationMember.findMany({
+        where: { userId: actor.id, status: 'active' },
+        select: { organizationId: true },
+      });
+      orgIds = memberships.map((m) => m.organizationId);
+    }
+
+    if (orgIds.length === 0) return { organizations: [], totalsByCurrency: [], expenses: [] };
+
+    const limit = this.clampInt(args.limit, 15, 1, 50);
+    const where: Record<string, unknown> = { organizationId: { in: orgIds } };
+    if (
+      typeof args.category === 'string' &&
+      ['domain', 'vps', 'hosting', 'saas', 'travel', 'hardware', 'marketing', 'office', 'legal', 'other'].includes(args.category)
+    ) {
+      where.category = args.category;
+    }
+
+    const rows = await this.prisma.organizationExpense.findMany({
+      where: where as any,
+      include: { organization: { select: { id: true, name: true } } },
+      orderBy: [{ expenseDate: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    const now = new Date();
+    const currentYear = now.getUTCFullYear();
+    const currentMonth = now.getUTCMonth();
+    const todayUtcMs = Date.UTC(currentYear, currentMonth, now.getUTCDate());
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    const totalsCents = new Map<string, number>();
+    const monthCents = new Map<string, number>();
+    const pendingCents = new Map<string, number>();
+    const categoryCents = new Map<string, { category: string; currency: string; cents: number; count: number }>();
+    const upcomingRenewals: Array<{
+      orgName: string;
+      title: string;
+      category: string;
+      renewalDate: string;
+      daysUntil: number;
+      amount: string;
+      currency: string;
+    }> = [];
+
+    for (const r of rows) {
+      const cents = Math.round(Number(r.amount) * 100);
+      totalsCents.set(r.currency, (totalsCents.get(r.currency) ?? 0) + cents);
+      if (r.expenseDate.getUTCFullYear() === currentYear && r.expenseDate.getUTCMonth() === currentMonth) {
+        monthCents.set(r.currency, (monthCents.get(r.currency) ?? 0) + cents);
+      }
+      if (r.reimbursementStatus === 'pending') {
+        pendingCents.set(r.currency, (pendingCents.get(r.currency) ?? 0) + cents);
+      }
+      const key = `${r.category}::${r.currency}`;
+      const bucket = categoryCents.get(key) ?? { category: r.category, currency: r.currency, cents: 0, count: 0 };
+      bucket.cents += cents;
+      bucket.count++;
+      categoryCents.set(key, bucket);
+
+      if (r.billingCycle !== 'one_time' && r.renewalDate) {
+        const daysUntil = Math.round((r.renewalDate.getTime() - todayUtcMs) / dayMs);
+        if (daysUntil >= 0 && daysUntil <= 30) {
+          upcomingRenewals.push({
+            orgName: r.organization?.name ?? 'Org',
+            title: r.title,
+            category: r.category,
+            renewalDate: r.renewalDate.toISOString().slice(0, 10),
+            daysUntil,
+            amount: (cents / 100).toFixed(2),
+            currency: r.currency,
+          });
+        }
+      }
+    }
+
+    const fmtMap = (m: Map<string, number>) =>
+      [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, cents]) => ({
+        currency,
+        amount: (cents / 100).toFixed(2),
+      }));
+
+    return {
+      totalsByCurrency: fmtMap(totalsCents),
+      thisMonthByCurrency: fmtMap(monthCents),
+      pendingReimbursementByCurrency: fmtMap(pendingCents),
+      byCategory: [...categoryCents.values()]
+        .sort((a, b) => b.cents - a.cents)
+        .map(({ cents, ...rest }) => ({ ...rest, amount: (cents / 100).toFixed(2) })),
+      upcomingRenewals: upcomingRenewals.sort((a, b) => a.daysUntil - b.daysUntil),
+      recentExpenses: rows.slice(0, limit).map((r) => ({
+        orgName: r.organization?.name ?? 'Org',
+        title: r.title,
+        category: r.category,
+        vendor: r.vendor ?? null,
+        amount: (Math.round(Number(r.amount) * 100) / 100).toFixed(2),
+        currency: r.currency,
+        expenseDate: r.expenseDate.toISOString().slice(0, 10),
+        billingCycle: r.billingCycle,
+        renewalDate: r.renewalDate ? r.renewalDate.toISOString().slice(0, 10) : null,
+        paidByName: r.paidByName ?? null,
+        reimbursementStatus: r.reimbursementStatus,
+      })),
     };
   }
 }

@@ -18,6 +18,7 @@ import {
   Server,
   Sparkles,
   Trash2,
+  Upload,
   Wallet,
   Building2,
   X,
@@ -278,6 +279,9 @@ export function OrganizationExpensesPanel({
   // Import Gmail .eml via AI + Receipt attachment
   const emlInputRef = useRef<HTMLInputElement>(null);
   const receiptInputRef = useRef<HTMLInputElement>(null);
+  const tileFileInputRef = useRef<HTMLInputElement>(null);
+  const tileUploadTargetRef = useRef<string | null>(null);
+  const [tileUploadingId, setTileUploadingId] = useState<string | null>(null);
   const [pendingReceiptFile, setPendingReceiptFile] = useState<File | null>(null);
   const [removingReceipt, setRemovingReceipt] = useState(false);
   const [parsingEml, setParsingEml] = useState(false);
@@ -578,6 +582,44 @@ export function OrganizationExpensesPanel({
     }
   };
 
+  const handleTileFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetExpenseId = tileUploadTargetRef.current;
+    e.target.value = "";
+    tileUploadTargetRef.current = null;
+    if (!file || !targetExpenseId) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File must be 5 MB or smaller");
+      return;
+    }
+
+    setTileUploadingId(targetExpenseId);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(
+        `/api/organizations/${encodeURIComponent(orgId)}/expenses/${encodeURIComponent(targetExpenseId)}/receipt`,
+        { method: "POST", body: fd },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data.message)
+          ? data.message.join(", ")
+          : data.message || data.error || "Failed to upload receipt";
+        throw new Error(msg);
+      }
+      toast.success("Receipt uploaded");
+      await fetchExpenses();
+    } catch (err) {
+      toast.error(
+        "Could not upload receipt",
+        err instanceof Error ? err.message : undefined,
+      );
+    } finally {
+      setTileUploadingId(null);
+    }
+  };
+
   const handleRemoveExistingReceipt = async () => {
     if (!editingExpense) return;
     setRemovingReceipt(true);
@@ -867,6 +909,14 @@ export function OrganizationExpensesPanel({
         />
       </div>
 
+      {/* Shared hidden file input for inline tile receipt add/update */}
+      <input
+        ref={tileFileInputRef}
+        type="file"
+        className="hidden"
+        onChange={(e) => void handleTileFileSelected(e)}
+      />
+
       {/* Separate Row Tiles */}
       <div className="w-full overflow-x-auto pb-1">
         {loading ? (
@@ -946,6 +996,37 @@ export function OrganizationExpensesPanel({
                               : "Receipt"}
                           </span>
                         </a>
+                      )}
+                      {item.canEdit && (
+                        <button
+                          type="button"
+                          disabled={tileUploadingId === item.id}
+                          onClick={() => {
+                            tileUploadTargetRef.current = item.id;
+                            tileFileInputRef.current?.click();
+                          }}
+                          title={
+                            item.receipt
+                              ? "Replace receipt file (max 5 MB)"
+                              : "Upload receipt file (max 5 MB)"
+                          }
+                          className="inline-flex items-center gap-1 rounded border border-[#26211D] bg-[#12100E] px-1.5 py-0 text-[10px] font-medium text-zinc-300 hover:border-[#F97316]/50 hover:text-[#FB923C] cursor-pointer disabled:opacity-60 transition"
+                        >
+                          {tileUploadingId === item.id ? (
+                            <Loader2 size={9} className="animate-spin" />
+                          ) : item.receipt ? (
+                            <Upload size={9} />
+                          ) : (
+                            <Paperclip size={9} />
+                          )}
+                          <span>
+                            {tileUploadingId === item.id
+                              ? "Uploading..."
+                              : item.receipt
+                                ? "Update file"
+                                : "Add file"}
+                          </span>
+                        </button>
                       )}
                     </div>
                   </div>

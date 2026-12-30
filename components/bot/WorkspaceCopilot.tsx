@@ -86,7 +86,7 @@ export interface RecordedConversation {
 
 function renderInlineMarkdown(text: string, onLinkClick?: () => void): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
-  const regex = /(\[.*?\]\(.*?\)|\*\*.*?\*\*|`.*?`)/g;
+  const regex = /(\[.*?\]\(.*?\)|\*\*.*?\*\*|\*[^*\n]+\*|`.*?`)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -118,6 +118,12 @@ function renderInlineMarkdown(text: string, onLinkClick?: () => void): React.Rea
         <strong key={match.index} className="font-semibold text-white">
           {token.slice(2, -2)}
         </strong>
+      );
+    } else if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
+      tokens.push(
+        <em key={match.index} className="italic text-slate-300">
+          {token.slice(1, -1)}
+        </em>
       );
     } else if (token.startsWith("`") && token.endsWith("`")) {
       tokens.push(
@@ -399,85 +405,205 @@ function SmartVisualTable({
     );
   }
 
-  // Fallback: General Table with smart UUID & status badges
+  // General Table — defaults to crisp zero-overflow Cards when 4+ columns, with Cards/Table toggle
+  const isWideTable = headers.length >= 4;
+  const renderCellBadge = (cell: string) => {
+    const clean = cell.replace(/^\*+|\*+$/g, "").trim();
+    const lower = clean.toLowerCase();
+    if (lower === "urgent" || lower === "high" || lower === "blocked") {
+      return (
+        <span className="rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 text-[10px] font-semibold">
+          {clean}
+        </span>
+      );
+    }
+    if (
+      lower === "medium" ||
+      lower === "in_progress" ||
+      lower === "in progress" ||
+      lower === "active" ||
+      lower === "pending"
+    ) {
+      return (
+        <span className="rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold">
+          {clean}
+        </span>
+      );
+    }
+    if (lower === "done" || lower === "completed" || lower === "reimbursed") {
+      return (
+        <span className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-semibold">
+          {clean}
+        </span>
+      );
+    }
+    if (lower === "low" || lower === "todo" || lower === "draft" || lower === "new") {
+      return (
+        <span className="rounded-full bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 text-[10px] font-medium">
+          {clean}
+        </span>
+      );
+    }
+    return null;
+  };
+
+  const renderRichCell = (cell: string) => {
+    const uuidMatch = cell.match(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+    );
+    if (uuidMatch) {
+      const uuid = uuidMatch[0];
+      return (
+        <button
+          type="button"
+          onClick={(e) => handleCopyId(e, uuid)}
+          className="font-mono text-[10px] text-slate-400 hover:text-[#FB923C] bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 inline-flex items-center gap-1 cursor-pointer"
+          title={`Click to copy: ${uuid}`}
+        >
+          <span>#{uuid.slice(0, 8)}</span>
+          <Copy size={10} />
+        </button>
+      );
+    }
+    return renderCellBadge(cell) || renderInlineMarkdown(cell, onLinkClick);
+  };
+
+  // Detect semantic columns for clean card layout
+  const codeIdx = headers.findIndex((h) => /\b(code|id)\b/i.test(h));
+  const titleIdx = headers.findIndex(
+    (h, idx) => idx !== codeIdx && /(title|name|task|story|bug|expense|item|subject|meeting)/i.test(h)
+  );
+  const effectiveTitleIdx =
+    titleIdx >= 0 ? titleIdx : headers.findIndex((_, idx) => idx !== codeIdx);
+  const metricIdx = headers.findIndex(
+    (h, idx) =>
+      idx !== codeIdx &&
+      idx !== effectiveTitleIdx &&
+      /(logged|elapsed|duration|time|amount|total|spend|cost|hours)/i.test(h)
+  );
+  const effectiveViewMode = isWideTable ? viewMode : "table";
+
   return (
-    <div className="my-3 overflow-x-auto rounded-xl border border-slate-800 bg-[#12101B]/90 shadow-inner">
-      <table className="w-full text-xs text-left border-collapse">
-        <thead>
-          <tr className="border-b border-[#F97316]/20 bg-[#181525]">
-            {headers.map((h, hIdx) => (
-              <th key={hIdx} className="px-3 py-2 font-semibold text-[#FB923C]">
-                {renderInlineMarkdown(h, onLinkClick)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800/60">
-          {rows.map((row, rIdx) => (
-            <tr key={rIdx} className="hover:bg-slate-800/30 transition-colors">
-              {row.map((cell, cIdx) => {
-                const uuidMatch = cell.match(
-                  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
-                );
-                if (uuidMatch) {
-                  const uuid = uuidMatch[0];
-                  return (
+    <div className="my-3 space-y-2">
+      {isWideTable && (
+        <div className="flex items-center justify-between gap-2 text-[11px] px-0.5">
+          <span className="font-medium text-slate-400 tabular-nums">
+            {rows.length} {rows.length === 1 ? "item" : "items"}
+          </span>
+          <div className="flex items-center gap-1 bg-slate-900/80 border border-slate-800 rounded-lg p-0.5 text-[10px]">
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${
+                viewMode === "cards"
+                  ? "bg-[#F97316] text-white font-semibold"
+                  : "text-slate-400 hover:text-white"
+              }`}
+              title="Card View"
+            >
+              <LayoutGrid size={11} />
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-md transition cursor-pointer ${
+                viewMode === "table"
+                  ? "bg-[#F97316] text-white font-semibold"
+                  : "text-slate-400 hover:text-white"
+              }`}
+              title="Table View"
+            >
+              <List size={11} />
+              <span>Table</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {effectiveViewMode === "cards" ? (
+        <div className="space-y-1.5">
+          {rows.map((row, rIdx) => {
+            const codeVal = codeIdx >= 0 ? row[codeIdx] ?? "" : "";
+            const titleVal = effectiveTitleIdx >= 0 ? row[effectiveTitleIdx] ?? "" : "";
+            const metricVal = metricIdx >= 0 ? row[metricIdx] ?? "" : "";
+            const metaEntries = headers
+              .map((h, idx) => ({ label: h, value: row[idx] ?? "", idx }))
+              .filter(
+                (e) =>
+                  e.idx !== codeIdx &&
+                  e.idx !== effectiveTitleIdx &&
+                  e.idx !== metricIdx &&
+                  e.value.trim() !== ""
+              );
+
+            return (
+              <div
+                key={rIdx}
+                className="rounded-xl border border-slate-800/90 bg-gradient-to-br from-[#161423] to-[#110F1B] hover:border-[#F97316]/45 px-3 py-2.5 space-y-2 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    {codeVal && (
+                      <div className="inline-flex items-center rounded border border-slate-700/70 bg-slate-900/90 px-1.5 py-0 font-mono text-[10px] font-semibold text-[#FB923C]">
+                        {renderRichCell(codeVal)}
+                      </div>
+                    )}
+                    <div className="text-xs font-semibold text-white leading-snug break-words">
+                      {renderInlineMarkdown(titleVal, onLinkClick)}
+                    </div>
+                  </div>
+                  {metricVal && (
+                    <div className="shrink-0 rounded-lg border border-slate-700/70 bg-slate-900/80 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-slate-100 whitespace-nowrap">
+                      {renderInlineMarkdown(metricVal, onLinkClick)}
+                    </div>
+                  )}
+                </div>
+
+                {metaEntries.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-slate-800/70 pt-2 text-[11px]">
+                    {metaEntries.map((entry) => (
+                      <div key={entry.idx} className="inline-flex items-center gap-1 min-w-0">
+                        <span className="text-[10px] text-slate-500 uppercase tracking-wide shrink-0">
+                          {entry.label.replace(/\(s\)/i, "")}:
+                        </span>
+                        <span className="text-slate-200 truncate max-w-[180px]">
+                          {renderRichCell(entry.value)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#12101B]/90 shadow-inner">
+          <table className="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[#F97316]/20 bg-[#181525]">
+                {headers.map((h, hIdx) => (
+                  <th key={hIdx} className="px-3 py-2 font-semibold text-[#FB923C] whitespace-nowrap">
+                    {renderInlineMarkdown(h, onLinkClick)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/60">
+              {rows.map((row, rIdx) => (
+                <tr key={rIdx} className="hover:bg-slate-800/30 transition-colors">
+                  {row.map((cell, cIdx) => (
                     <td key={cIdx} className="px-3 py-2 text-slate-300">
-                      <button
-                        type="button"
-                        onClick={(e) => handleCopyId(e, uuid)}
-                        className="font-mono text-[10px] text-slate-400 hover:text-[#FB923C] bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 inline-flex items-center gap-1 cursor-pointer"
-                        title={`Click to copy: ${uuid}`}
-                      >
-                        <span>#{uuid.slice(0, 8)}</span>
-                        <Copy size={10} />
-                      </button>
+                      {renderRichCell(cell)}
                     </td>
-                  );
-                }
-
-                const lower = cell.toLowerCase().trim();
-                let statusBadge = null;
-                if (lower === "urgent" || lower === "high") {
-                  statusBadge = (
-                    <span className="rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 text-[10px] font-semibold">
-                      {cell}
-                    </span>
-                  );
-                } else if (
-                  lower === "medium" ||
-                  lower === "in_progress" ||
-                  lower === "in progress"
-                ) {
-                  statusBadge = (
-                    <span className="rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 text-[10px] font-semibold">
-                      {cell}
-                    </span>
-                  );
-                } else if (lower === "done" || lower === "completed") {
-                  statusBadge = (
-                    <span className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-semibold">
-                      {cell}
-                    </span>
-                  );
-                } else if (lower === "low" || lower === "todo" || lower === "draft") {
-                  statusBadge = (
-                    <span className="rounded-full bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 text-[10px] font-medium">
-                      {cell}
-                    </span>
-                  );
-                }
-
-                return (
-                  <td key={cIdx} className="px-3 py-2 text-slate-300">
-                    {statusBadge || renderInlineMarkdown(cell, onLinkClick)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

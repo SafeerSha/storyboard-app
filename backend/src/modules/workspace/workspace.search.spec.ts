@@ -141,6 +141,21 @@ describe('WorkspaceController semantic search & RAG', () => {
     expect(fallbackRes.sources).toEqual([]);
   });
 
+  it('skips upfront RAG embedding call on direct live-data queries while keeping it for conceptual questions', async () => {
+    const searchSimilar = vi.fn().mockResolvedValue([]);
+    const { controller } = createController({
+      embeddings: { searchSimilar },
+    });
+    const actor: AuthActor = { id: 'u1', actorType: 'freelancer', role: 'freelancer' };
+
+    await controller.botChat({ message: 'list active tasks running', projectId: 'p1' }, actor);
+    await controller.botChat({ message: 'list tasks under users', projectId: 'p1' }, actor);
+    expect(searchSimilar).not.toHaveBeenCalled();
+
+    await controller.botChat({ message: 'why did we choose Cashfree?', projectId: 'p1' }, actor);
+    expect(searchSimilar).toHaveBeenCalledTimes(1);
+  });
+
   it('uses runAgentWithTools and returns confirmation_required for pending write actions', async () => {
     const executeTool = vi.fn();
     const runAgentWithTools = vi.fn().mockResolvedValue({
@@ -168,7 +183,7 @@ describe('WorkspaceController semantic search & RAG', () => {
     );
 
     expect(runAgentWithTools).toHaveBeenCalledWith(
-      expect.objectContaining({ allowWrites: false, maxSteps: 5 }),
+      expect.objectContaining({ allowWrites: false, maxSteps: 8, temperature: 0.2 }),
     );
     expect(res.status).toBe('confirmation_required');
     expect(res.pendingActions).toEqual([

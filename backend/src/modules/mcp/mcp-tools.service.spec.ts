@@ -60,8 +60,8 @@ describe('McpToolsService', () => {
     );
   });
 
-  it('registers all 12 expected MCP tools', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(12);
+  it('registers all 17 expected MCP tools', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(17);
     const names = MCP_TOOL_DEFINITIONS.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([
@@ -77,6 +77,11 @@ describe('McpToolsService', () => {
         'update_story',
         'add_acceptance_criteria',
         'semantic_search',
+        'list_tasks',
+        'get_project_analytics',
+        'get_team_workload',
+        'list_meetings',
+        'get_org_expenses_summary',
       ]),
     );
   });
@@ -297,5 +302,105 @@ describe('McpToolsService', () => {
     expect(res.requiresSelection).toBe(true);
     expect(res.stories).toHaveLength(1);
     expect(res.stories[0].title).toBe('User login');
+  });
+
+  it('computes accurate project analytics and team workload metrics', async () => {
+    const projectId = '55555555-5555-5555-5555-555555555555';
+    const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    projectAccessMock.assertProjectAccess.mockResolvedValue({
+      id: projectId,
+      name: 'Stall Spot',
+      status: 'active',
+    });
+    (prismaMock as any).epic = { findMany: vi.fn().mockResolvedValue([{ id: 'e1', name: 'Chat', status: 'active' }]) };
+    (prismaMock as any).story = {
+      findMany: vi.fn().mockResolvedValue([
+        { id: 's1', title: 'Map', status: 'done', storyType: 'feature', trackingCode: '111111' },
+        { id: 'b1', title: 'Filter wrong', status: 'new', storyType: 'bug', trackingCode: '222222' },
+      ]),
+    };
+    (prismaMock as any).task = {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          id: 't1',
+          trackingCode: '333333',
+          title: 'Stale task',
+          status: 'in_progress',
+          priority: 'high',
+          dueDate: twoDaysAgo,
+          updatedAt: fiveDaysAgo,
+          assigneeId: 'u-vivek',
+          assigneeName: 'Vivek Babu',
+          assignees: [],
+          timeLogs: [{ durationSeconds: 3600, startedAt: fiveDaysAgo, endedAt: fiveDaysAgo }],
+        },
+        {
+          id: 't2',
+          trackingCode: '444444',
+          title: 'Done task',
+          status: 'done',
+          priority: 'medium',
+          dueDate: null,
+          updatedAt: twoDaysAgo,
+          assigneeId: 'u-safeer',
+          assigneeName: 'Safeer',
+          assignees: [],
+          timeLogs: [],
+        },
+      ]),
+    };
+    (prismaMock as any).storyReviewer = {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          story: { trackingCode: '222222', title: 'Filter wrong', status: 'new', project: { name: 'Stall Spot' } },
+          teamUser: { name: 'Vivek Babu', username: 'vivek' },
+        },
+      ]),
+    };
+
+    const analytics: any = await service.executeTool('get_project_analytics', { projectId }, freelancer);
+    expect(analytics.taskCompletionPercent).toBe(50);
+    expect(analytics.openBugsCount).toBe(1);
+    expect(analytics.overdueTasksCount).toBe(1);
+    expect(analytics.staleInProgressTasks).toHaveLength(1);
+    expect(analytics.totalLoggedHours).toBe(1);
+
+    const workload: any = await service.executeTool('get_team_workload', { projectId }, freelancer);
+    expect(workload.members[0]).toMatchObject({
+      name: 'Vivek Babu',
+      inProgress: 1,
+      overdue: 1,
+      openBugs: 1,
+      loggedHours: 1,
+    });
+    expect(workload.members[0].tasks[0]).toMatchObject({
+      code: '#333333',
+      title: 'Stale task',
+      status: 'in_progress',
+    });
+    expect(workload.members[0].bugs[0]).toMatchObject({
+      code: '#222222',
+      title: 'Filter wrong',
+      status: 'new',
+    });
+  });
+
+  it('blocks client and team_user actors from get_org_expenses_summary', async () => {
+    await expect(
+      service.executeTool(
+        'get_org_expenses_summary',
+        {},
+        { id: 'c1', actorType: 'client', role: 'client' },
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.executeTool(
+        'get_org_expenses_summary',
+        {},
+        { id: 't1', actorType: 'team_user', role: 'member' },
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 });

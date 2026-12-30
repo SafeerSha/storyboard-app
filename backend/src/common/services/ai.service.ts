@@ -95,6 +95,7 @@ export class AiService {
     isWriteTool: (name: string) => boolean;
     allowWrites?: boolean;
     maxSteps?: number;
+    temperature?: number;
   }): Promise<AgentRunResult> {
     if (!this.isConfigured()) {
       this.logger.warn('GEMINI_API_KEY not configured; returning null agent reply');
@@ -108,7 +109,11 @@ export class AiService {
       parametersJsonSchema: tool.inputSchema,
     }));
     const allowedToolNames = new Set(options.tools.map((t) => t.name));
-    const maxSteps = Math.min(Math.max(1, options.maxSteps ?? 4), 6);
+    const maxSteps = Math.min(Math.max(1, options.maxSteps ?? 6), 8);
+    const temperature =
+      typeof options.temperature === 'number' && Number.isFinite(options.temperature)
+        ? Math.min(Math.max(0, options.temperature), 1)
+        : 0.2;
     const allowWrites = options.allowWrites === true;
 
     const contents: Content[] = [
@@ -127,6 +132,7 @@ export class AiService {
         config: {
           systemInstruction: options.systemInstruction,
           tools: [{ functionDeclarations }],
+          temperature,
         },
       });
 
@@ -232,6 +238,7 @@ export class AiService {
       ],
       config: {
         systemInstruction: options.systemInstruction,
+        temperature,
       },
     });
 

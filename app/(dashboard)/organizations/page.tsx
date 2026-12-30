@@ -638,7 +638,7 @@ export default function OrganizationsPage() {
         }
       />
 
-      <main className="mx-auto max-w-[1720px] px-4 py-5 pb-28 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-[1720px] px-4 py-3 pb-28 sm:px-6 lg:px-8">
 
       {loading ? (
         <div className="flex items-center justify-center py-20 text-zinc-400 gap-2 text-sm">
@@ -666,7 +666,7 @@ export default function OrganizationsPage() {
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col lg:flex-row lg:items-start gap-5 min-w-0">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-2.5 min-w-0">
           {/* Left Sticky Sidebar Org List */}
           <aside className="w-full lg:w-64 xl:w-72 shrink-0 rounded-2xl border border-[#26211D] bg-[#12100E] p-3 space-y-1.5 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
             <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
@@ -725,7 +725,7 @@ export default function OrganizationsPage() {
           </aside>
 
           {/* Center + Right Container: tabbed between Overview (Members/Projects) and Expenses */}
-          <div className="flex-1 min-w-0 space-y-4">
+          <div className="flex-1 min-w-0 space-y-2.5">
             {selectedOrg && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#26211D] bg-[#12100E] px-4 py-3">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -775,7 +775,7 @@ export default function OrganizationsPage() {
             )}
 
             {selectedOrg && orgTab === "expenses" ? (
-              <section className="w-full min-w-0 max-w-full overflow-x-auto rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6">
+              <section className="w-full min-w-0 max-w-full overflow-x-auto rounded-2xl border border-[#26211D] bg-[#12100E] p-4 sm:p-5">
                 <OrganizationExpensesPanel
                   key={selectedOrg.id}
                   orgId={selectedOrg.id}
@@ -792,10 +792,10 @@ export default function OrganizationsPage() {
                 />
               </section>
             ) : (
-            <div className="flex flex-col xl:flex-row xl:items-start gap-5">
+            <div className="flex flex-col xl:flex-row xl:items-start gap-2.5">
           {/* Selected Org Members & Invites */}
           {selectedOrg && (
-            <section className="flex-1 min-w-0 w-full rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 space-y-6">
+            <section className="flex-1 min-w-0 w-full rounded-2xl border border-[#26211D] bg-[#12100E] p-4 sm:p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div
