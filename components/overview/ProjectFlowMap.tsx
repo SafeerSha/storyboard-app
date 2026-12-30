@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { DevStickerAvatar } from "@/components/ui/DevStickerAvatar";
 import {
   ArrowRight,
   Bug,
@@ -57,6 +58,7 @@ interface FlowStory {
 interface FlowAssignee {
   id: string;
   name: string;
+  avatarSticker?: number | null;
 }
 
 interface FlowTask {
@@ -110,6 +112,7 @@ interface FlowNode {
   loggedSeconds?: number;
   activeTimerStartedAt?: string | null;
   initials?: string;
+  avatarSticker?: number | null;
   color?: string;
   taskCount?: number;
   doneCount?: number;
@@ -847,6 +850,12 @@ export function ProjectFlowMap({
         activeCount: 0,
         blockedCount: 0,
       };
+      if (
+        typeof a.avatarSticker === "number" &&
+        typeof existing.assignee.avatarSticker !== "number"
+      ) {
+        existing.assignee = { ...existing.assignee, avatarSticker: a.avatarSticker };
+      }
       existing.yList.push(centerY);
       if (edgeKind === "bug") existing.bugCount++;
       else existing.taskCount++;
@@ -1149,6 +1158,7 @@ export function ProjectFlowMap({
           label: info.assignee.name,
           sub: countParts.join(" · ") || "0 tasks",
           initials: getInitials(info.assignee.name),
+          avatarSticker: info.assignee.avatarSticker ?? null,
           color: getPersonColor(info.assignee.id),
           taskCount: info.taskCount + info.bugCount,
           doneCount: info.doneCount,
@@ -2411,12 +2421,23 @@ export function ProjectFlowMap({
                           />
                         )}
                       </svg>
-                      <div
-                        className="relative grid h-8 w-8 place-items-center rounded-full text-[11px] font-bold text-white shadow-sm"
-                        style={{ backgroundColor: node.color ?? "#F97316" }}
-                      >
-                        {node.initials}
-                      </div>
+                      {typeof node.avatarSticker === "number" ? (
+                        <div className="relative h-8 w-8 overflow-hidden rounded-full shadow-sm">
+                          <DevStickerAvatar
+                            stickerIndex={node.avatarSticker}
+                            seed={node.label}
+                            size={32}
+                            className="h-full w-full scale-[1.12]"
+                          />
+                        </div>
+                      ) : (
+                        <div
+                          className="relative grid h-8 w-8 place-items-center rounded-full text-[11px] font-bold text-white shadow-sm"
+                          style={{ backgroundColor: node.color ?? "#F97316" }}
+                        >
+                          {node.initials}
+                        </div>
+                      )}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-xs font-semibold text-stone-100">

@@ -84,3 +84,11 @@ export class BotChatDto {
   @IsBoolean()
   allowWrites?: boolean;
 }
+
+export class UpdateAvatarStickerDto {
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(7)
+  avatarSticker!: number | null;
+}

@@ -3,9 +3,14 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { LogOut, Moon, PanelLeft, Sun } from "lucide-react";
+import { LogOut, Moon, PanelLeft, Shuffle, Sun } from "lucide-react";
 import { StoryBoardLogoMark } from "@/components/brand/StoryBoardLogo";
 import { useTheme } from "@/components/ThemeProvider";
+import {
+  DEV_STICKER_NAMES,
+  DevStickerAvatar,
+  useAvatarSticker,
+} from "@/components/ui/DevStickerAvatar";
 
 export interface DockItemConfig {
   id: string;
@@ -70,6 +75,10 @@ export function AppDock({
   } | null>(null);
   const { theme, toggleTheme } = useTheme();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const { stickerIndex, resolvedIndex, shuffleSticker: handleShuffleSticker } = useAvatarSticker(
+    user?.email || user?.name || "reqly",
+    { syncServer: user?.roleDisplay !== "Client Reviewer" }
+  );
   const [mounted, setMounted] = useState(false);
   const [menuCoords, setMenuCoords] = useState<{ bottom: number; right: number } | null>(null);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -411,9 +420,14 @@ export function AppDock({
                 aria-expanded={showAccountMenu}
                 aria-haspopup="menu"
                 aria-label={`Account menu for ${user.name}`}
-                className="grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#F97316] to-[#7A5B20] text-white font-bold text-xs tracking-wider border border-[#FB923C]/60 shadow-[0_3px_12px_rgba(249,115,22,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.4)] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-115 active:scale-95 focus-visible:outline-none cursor-pointer"
+                className="relative grid h-10 w-10 sm:h-11 sm:w-11 shrink-0 aspect-square place-items-center rounded-xl sm:rounded-2xl bg-transparent transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-110 hover:-rotate-3 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] cursor-pointer"
               >
-                {user.initials}
+                <DevStickerAvatar
+                  seed={user.email || user.name || "reqly"}
+                  stickerIndex={stickerIndex}
+                  size={44}
+                  className="h-full w-full drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
+                />
               </button>
 
               {/* Account Popover Menu Rendered in Body Portal */}
@@ -444,6 +458,20 @@ export function AppDock({
                       </p>
                     )}
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={handleShuffleSticker}
+                    className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 transition cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Shuffle size={14} className="text-[#F97316]" />
+                      <span>Shuffle sticker</span>
+                    </span>
+                    <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-medium text-[#EA580C]">
+                      {DEV_STICKER_NAMES[resolvedIndex]}
+                    </span>
+                  </button>
 
                   {onToggleLayout && (
                     <button

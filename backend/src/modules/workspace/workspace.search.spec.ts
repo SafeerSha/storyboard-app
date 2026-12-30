@@ -428,7 +428,9 @@ describe('WorkspaceController semantic search & RAG', () => {
 
     const actor: AuthActor = { id: 'u1', actorType: 'freelancer', role: 'freelancer' };
     const flow = await controller.getOverviewFlow(projectId, actor);
-    expect(flow.stories[0]?.assignees).toEqual([{ id: 'prof-vivek', name: 'Vivek Babu' }]);
+    expect(flow.stories[0]?.assignees).toEqual([
+      { id: 'prof-vivek', name: 'Vivek Babu', avatarSticker: null },
+    ]);
     expect(flow.stories[0]?.assignees[0]).not.toHaveProperty('email');
     expect(flow.stories[0]?.assignees[0]).not.toHaveProperty('username');
   });
@@ -470,5 +472,80 @@ describe('WorkspaceController semantic search & RAG', () => {
     expect(res.setHeader).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff');
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, max-age=86400');
     expect(res.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('scopes updateAvatarSticker strictly to the authenticated actor and returns avatarSticker in getOverviewFlow', async () => {
+    const fpUpdate = vi.fn().mockResolvedValue({ avatarSticker: 3 });
+    const tuUpdate = vi.fn().mockResolvedValue({ avatarSticker: 5 });
+    const projectId = '00000000-0000-0000-0000-000000000010';
+    const userA = '00000000-0000-0000-0000-0000000000a1';
+    const userB = '00000000-0000-0000-0000-0000000000b2';
+
+    const { controller } = createController({
+      projectAccess: {
+        assertProjectAccess: vi.fn().mockResolvedValue({ id: projectId, name: 'Flow', status: 'active', description: '' }),
+      },
+      prisma: {
+        freelancerProfile: {
+          update: fpUpdate,
+          findMany: vi.fn().mockResolvedValue([{ id: userA, avatarSticker: 3 }]),
+        },
+        teamUser: {
+          update: tuUpdate,
+          findMany: vi.fn().mockResolvedValue([]),
+        },
+        epic: { findMany: vi.fn().mockResolvedValue([]) },
+        story: { findMany: vi.fn().mockResolvedValue([]) },
+        task: {
+          findMany: vi.fn().mockResolvedValue([
+            {
+              id: 't1',
+              storyId: null,
+              trackingCode: '111111',
+              title: 'Task A',
+              status: 'in_progress',
+              priority: 'medium',
+              assigneeId: userA,
+              assigneeName: 'Safeer',
+              assignees: [{ id: userA, name: 'Safeer' }, { id: userB, name: 'Vivek' }],
+              updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          ]),
+        },
+        taskTimeLog: { findMany: vi.fn().mockResolvedValue([]) },
+      } as unknown as Partial<PrismaService>,
+    });
+
+    const fpRes = await controller.updateAvatarSticker(
+      { avatarSticker: 3 },
+      { id: userA, actorType: 'freelancer', role: 'freelancer' },
+    );
+    expect(fpRes).toEqual({ avatarSticker: 3 });
+    expect(fpUpdate).toHaveBeenCalledWith({
+      where: { id: userA },
+      data: { avatarSticker: 3 },
+      select: { avatarSticker: true },
+    });
+
+    const tuRes = await controller.updateAvatarSticker(
+      { avatarSticker: 5 },
+      { id: userB, actorType: 'team_user', role: 'member' },
+    );
+    expect(tuRes).toEqual({ avatarSticker: 5 });
+    expect(tuUpdate).toHaveBeenCalledWith({
+      where: { id: userB },
+      data: { avatarSticker: 5 },
+      select: { avatarSticker: true },
+    });
+
+    const flow = await controller.getOverviewFlow(projectId, {
+      id: userA,
+      actorType: 'freelancer',
+      role: 'freelancer',
+    });
+    expect(flow.tasks[0]?.assignees).toEqual([
+      { id: userA, name: 'Safeer', avatarSticker: 3 },
+      { id: userB, name: 'Vivek', avatarSticker: null },
+    ]);
   });
 });

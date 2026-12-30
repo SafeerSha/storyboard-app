@@ -23,6 +23,7 @@ import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
 import { MobileNavigationSheet, NavSheetItem, NavSheetSection } from "./MobileNavigationSheet";
 import { MobileBottomDock, MobileDockItem } from "./MobileBottomDock";
 import { AppDock, DockSectionConfig } from "./AppDock";
+import { DevStickerAvatar, useAvatarSticker } from "@/components/ui/DevStickerAvatar";
 
 export interface AssignedProjectItem {
   id: string;
@@ -53,6 +54,7 @@ export function TeamSidebar({
   onToggleLayout,
 }: TeamSidebarProps) {
   const pathname = usePathname();
+  const { stickerIndex } = useAvatarSticker(userName || "reqly");
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTabParam = searchParams.get("tab");
@@ -751,9 +753,12 @@ export function TeamSidebar({
 
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#F97316] text-[11px] font-semibold text-white">
-              {initials}
-            </div>
+            <DevStickerAvatar
+              seed={userName || "reqly"}
+              stickerIndex={stickerIndex}
+              size={32}
+              className="h-8 w-8 shrink-0"
+            />
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-[#0F172A]">{userName}</p>
               <p className="text-[10px] text-[#059669] font-medium bg-[rgba(5,150,105,0.08)] px-1.5 py-0.2 rounded border border-[rgba(5,150,105,0.14)] inline-block">Team Member</p>

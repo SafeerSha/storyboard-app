@@ -19,6 +19,7 @@ import {
   Receipt,
   Settings,
   ShieldCheck,
+  Shuffle,
   Sun,
   Users,
   BotMessageSquare,
@@ -31,6 +32,11 @@ import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
 import { MobileNavigationSheet, NavSheetItem, NavSheetSection } from "./MobileNavigationSheet";
 import { MobileBottomDock, MobileDockItem } from "./MobileBottomDock";
 import { AppDock, DockSectionConfig } from "./AppDock";
+import {
+  DEV_STICKER_NAMES,
+  DevStickerAvatar,
+  useAvatarSticker,
+} from "@/components/ui/DevStickerAvatar";
 
 interface FreelancerSidebarProps {
   mobileOpen: boolean;
@@ -51,7 +57,9 @@ export function FreelancerSidebar({
   const [userEmail, setUserEmail] = useState<string | null>(initialUser?.email || null);
   const [userRole, setUserRole] = useState<string>(initialUser?.role || "freelancer");
   const [userNameState, setUserNameState] = useState<string>(initialUser?.name || "");
+  const userSeed = userEmail || userNameState || initialUser?.name || "reqly";
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const { stickerIndex, resolvedIndex, shuffleSticker } = useAvatarSticker(userSeed);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1035,6 +1043,19 @@ export function FreelancerSidebar({
             </div>
             <button
               type="button"
+              onClick={shuffleSticker}
+              className="mt-1 flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-[#F97316]/12 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <Shuffle size={14} className="text-[#F97316]" />
+                <span>Shuffle sticker</span>
+              </span>
+              <span className="rounded-md bg-[#F97316]/15 px-1.5 py-0.5 text-[10px] font-medium text-[#FB923C]">
+                {DEV_STICKER_NAMES[resolvedIndex]}
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={handleSignOut}
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/15 transition cursor-pointer"
             >
@@ -1049,9 +1070,14 @@ export function FreelancerSidebar({
           onClick={() => setShowUserMenu((prev) => !prev)}
           className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-[#1A1614] cursor-pointer"
         >
-          <div className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FB923C] to-[#EA580C] text-[11px] font-semibold text-white shadow-[0_0_10px_rgba(249,115,22,0.35)]">
-            {userInitials}
-            <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[#12100E] shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
+          <div className="relative h-8 w-8 shrink-0">
+            <DevStickerAvatar
+              seed={userSeed}
+              stickerIndex={stickerIndex}
+              size={32}
+              className="h-8 w-8 drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+            />
+            <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#12100E] shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium text-zinc-100">{userName}</p>

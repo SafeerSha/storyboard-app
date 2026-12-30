@@ -20,6 +20,7 @@ model FreelancerProfile {
   role         String   @default("freelancer") // 'super_admin' | 'freelancer'
   status       String   @default("active")     // 'active' | 'disabled' | 'pending_verification'
   emailFrom    String?  @map("email_from")
+  avatarSticker Int?    @map("avatar_sticker")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -494,6 +495,7 @@ model TeamUser {
   role         String   @default("member")
   passwordHash String   @map("password_hash")
   status       String   @default("active") // 'active' | 'disabled'
+  avatarSticker Int?    @map("avatar_sticker")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
 

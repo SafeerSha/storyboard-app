@@ -24,6 +24,7 @@ import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
 import { MobileNavigationSheet, NavSheetItem, NavSheetSection } from "./MobileNavigationSheet";
 import { MobileBottomDock, MobileDockItem } from "./MobileBottomDock";
 import { AppDock, DockSectionConfig } from "./AppDock";
+import { DevStickerAvatar, useAvatarSticker } from "@/components/ui/DevStickerAvatar";
 
 interface EpicItem {
   id: string;
@@ -60,6 +61,9 @@ export function ClientSidebar({
   onToggleLayout,
 }: ClientSidebarProps) {
   const pathname = usePathname();
+  const { stickerIndex } = useAvatarSticker(clientName || "reqly", {
+    syncServer: false,
+  });
   const [counts, setCounts] = useState<{
     allStories: number;
     approved: number;
@@ -593,9 +597,12 @@ export function ClientSidebar({
 
         <div className="flex items-center justify-between gap-2 rounded-xl p-2 bg-white/70 border border-[rgba(15,23,42,0.06)] shadow-2xs">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[rgba(249,115,22,0.14)] text-xs font-bold text-[#C2410C] border border-[rgba(249,115,22,0.22)]">
-              {initials}
-            </div>
+            <DevStickerAvatar
+              seed={clientName || "reqly"}
+              stickerIndex={stickerIndex}
+              size={32}
+              className="h-8 w-8 shrink-0"
+            />
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-[#0F172A]">
                 {clientName}

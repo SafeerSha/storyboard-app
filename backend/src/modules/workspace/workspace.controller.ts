@@ -36,7 +36,12 @@ import {
 } from '../mcp/mcp-tools.service.js';
 import { AllowedActors, CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
-import { BotChatDto, GenerateStoriesDto, SemanticSearchDto } from './workspace.dto.js';
+import {
+  BotChatDto,
+  GenerateStoriesDto,
+  SemanticSearchDto,
+  UpdateAvatarStickerDto,
+} from './workspace.dto.js';
 
 const WRITE_MCP_TOOLS = new Set([
   'create_epic',
@@ -442,6 +447,56 @@ export class WorkspaceController {
       return out;
     };
 
+    const resolvedStoryAssigneesById = new Map<string, Array<{ id: string; name: string }>>();
+    const allAssigneeIds = new Set<string>(taskAssigneeIds);
+    for (const s of stories) {
+      const list = resolveStoryAssignees(s as { reviewers?: RawReviewer[] });
+      resolvedStoryAssigneesById.set(s.id, list);
+      for (const a of list) allAssigneeIds.add(a.id);
+    }
+
+    const avatarStickerById = new Map<string, number>();
+    const uuidAssigneeIds = [...allAssigneeIds].filter((id) => uuidRe.test(id));
+    if (uuidAssigneeIds.length > 0) {
+      try {
+        const [fpAvatars, tuAvatars] = await Promise.all([
+          typeof this.prisma.freelancerProfile?.findMany === 'function'
+            ? this.prisma.freelancerProfile.findMany({
+                where: { id: { in: uuidAssigneeIds } },
+                select: { id: true, avatarSticker: true },
+              })
+            : Promise.resolve([]),
+          typeof this.prisma.teamUser?.findMany === 'function'
+            ? this.prisma.teamUser.findMany({
+                where: { id: { in: uuidAssigneeIds } },
+                select: { id: true, avatarSticker: true },
+              })
+            : Promise.resolve([]),
+        ]);
+        for (const row of fpAvatars) {
+          if (typeof row.avatarSticker === 'number') {
+            avatarStickerById.set(row.id, row.avatarSticker);
+          }
+        }
+        for (const row of tuAvatars) {
+          if (
+            typeof row.avatarSticker === 'number' &&
+            !avatarStickerById.has(row.id)
+          ) {
+            avatarStickerById.set(row.id, row.avatarSticker);
+          }
+        }
+      } catch {
+        // Gracefully fall back to letter initials if avatar_sticker column isn't migrated yet
+      }
+    }
+
+    const attachAvatar = (list: Array<{ id: string; name: string }>) =>
+      list.map((a) => ({
+        ...a,
+        avatarSticker: avatarStickerById.get(a.id) ?? null,
+      }));
+
     return {
       project: {
         id: project.id,
@@ -460,7 +515,7 @@ export class WorkspaceController {
         clientReviewStatus: s.clientReviewStatus,
         teamReviewStatus: s.teamReviewStatus,
         sourceTaskId: resolveSourceTaskId(s),
-        assignees: resolveStoryAssignees(s as { reviewers?: RawReviewer[] }),
+        assignees: attachAvatar(resolvedStoryAssigneesById.get(s.id) ?? []),
       })),
       tasks: tasks.map((t) => {
         const activeStartedAt = activeTimerByTask.get(t.id) ?? null;
@@ -471,7 +526,7 @@ export class WorkspaceController {
           title: t.title,
           status: t.status,
           priority: t.priority,
-          assignees: normalizedTaskAssignees.get(t.id) ?? [],
+          assignees: attachAvatar(normalizedTaskAssignees.get(t.id) ?? []),
           totalLoggedSeconds: loggedByTask.get(t.id) ?? 0,
           hasActiveTimer: Boolean(activeStartedAt),
           activeTimerStartedAt: activeStartedAt,
@@ -528,6 +583,51 @@ export class WorkspaceController {
       });
     }
     throw new BadRequestException('markAllRead or notificationId is required.');
+  }
+
+  @Get('settings/avatar-sticker')
+  @AllowedActors('freelancer', 'super_admin', 'team_user')
+  async getAvatarSticker(@CurrentActor() actor: AuthActor) {
+    try {
+      if (actor.actorType === 'team_user') {
+        const row = await this.prisma.teamUser.findUnique({
+          where: { id: actor.id },
+          select: { avatarSticker: true },
+        });
+        return { avatarSticker: row?.avatarSticker ?? null };
+      }
+      const row = await this.prisma.freelancerProfile.findUnique({
+        where: { id: actor.id },
+        select: { avatarSticker: true },
+      });
+      return { avatarSticker: row?.avatarSticker ?? null };
+    } catch {
+      return { avatarSticker: null };
+    }
+  }
+
+  @Patch('settings/avatar-sticker')
+  @AllowedActors('freelancer', 'super_admin', 'team_user')
+  async updateAvatarSticker(
+    @Body() dto: UpdateAvatarStickerDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    const value =
+      dto.avatarSticker === undefined ? null : dto.avatarSticker;
+    if (actor.actorType === 'team_user') {
+      const row = await this.prisma.teamUser.update({
+        where: { id: actor.id },
+        data: { avatarSticker: value },
+        select: { avatarSticker: true },
+      });
+      return { avatarSticker: row.avatarSticker ?? null };
+    }
+    const row = await this.prisma.freelancerProfile.update({
+      where: { id: actor.id },
+      data: { avatarSticker: value },
+      select: { avatarSticker: true },
+    });
+    return { avatarSticker: row.avatarSticker ?? null };
   }
 
   @Get('settings')
