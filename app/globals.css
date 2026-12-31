@@ -2484,6 +2484,15 @@ html.light .reqly-halo-stage .bg-\[\#1A1614\]:hover {
   }
 }
 
+@keyframes reqly-flow-dash-reverse {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 28;
+  }
+}
+
 @keyframes reqly-flow-beacon {
   0%, 100% {
     transform: scale(1);
@@ -2532,6 +2541,11 @@ html.light .reqly-halo-stage .bg-\[\#1A1614\]:hover {
   animation: reqly-flow-dash 0.95s linear infinite;
 }
 
+.reqly-flow-edge-active-reverse {
+  stroke-dasharray: 8 6;
+  animation: reqly-flow-dash-reverse 0.95s linear infinite;
+}
+
 .reqly-flow-edge-blocked {
   stroke-dasharray: 5 5;
   animation: reqly-flow-dash 0.65s linear infinite;
@@ -2567,11 +2581,28 @@ html.light .reqly-halo-stage .bg-\[\#1A1614\]:hover {
   transition: opacity 200ms ease, stroke-width 200ms ease;
 }
 
+@keyframes reqly-flow-task-glow {
+  0%, 100% {
+    border-color: rgba(249, 115, 22, 0.55);
+    box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.35), 0 0 14px rgba(249, 115, 22, 0.22);
+  }
+  50% {
+    border-color: rgba(251, 146, 60, 0.95);
+    box-shadow: 0 0 0 2.5px rgba(249, 115, 22, 0.8), 0 0 36px rgba(249, 115, 22, 0.55), 0 0 64px rgba(249, 115, 22, 0.28);
+  }
+}
+
+.reqly-flow-task-running {
+  animation: reqly-flow-task-glow 2.6s ease-in-out infinite !important;
+}
+
 .reqly-flow-paused .reqly-flow-edge-active,
+.reqly-flow-paused .reqly-flow-edge-active-reverse,
 .reqly-flow-paused .reqly-flow-edge-blocked,
 .reqly-flow-paused .reqly-flow-edge-qa,
 .reqly-flow-paused .reqly-flow-particle,
-.reqly-flow-paused .reqly-flow-beacon {
+.reqly-flow-paused .reqly-flow-beacon,
+.reqly-flow-paused .reqly-flow-task-running {
   animation-play-state: paused !important;
 }
 
@@ -2581,11 +2612,13 @@ html.light .reqly-halo-stage .bg-\[\#1A1614\]:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .reqly-flow-edge-active,
+  .reqly-flow-edge-active-reverse,
   .reqly-flow-edge-blocked,
   .reqly-flow-edge-qa,
   .reqly-flow-beacon,
   .reqly-flow-node,
-  .reqly-flow-node-flip {
+  .reqly-flow-node-flip,
+  .reqly-flow-task-running {
     animation: none !important;
   }
   .reqly-flow-particle {
@@ -2721,6 +2754,18 @@ html.light .reqly-flow-node-project {
   background-color: #FFFFFF !important;
   border-color: rgba(249, 115, 22, 0.7) !important;
   box-shadow: 0 10px 30px rgba(249, 115, 22, 0.18) !important;
+}
+
+html.light .reqly-flow-type-module {
+  color: #B45309 !important;
+}
+
+html.light .reqly-flow-type-story {
+  color: #0369A1 !important;
+}
+
+html.light .reqly-flow-type-task {
+  color: #0F766E !important;
 }
 
 html.light .reqly-flow-node-bug {

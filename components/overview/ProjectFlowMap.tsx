@@ -1949,7 +1949,17 @@ export function ProjectFlowMap({
                 viewBox={`0 0 ${layout.width} ${layout.height}`}
                 className="pointer-events-none absolute inset-0 overflow-visible"
               >
-                {layout.edges.map((edge, idx) => {
+                {(() => {
+                  const activeTimerStories = new Set<string>();
+                  for (const edge of layout.edges) {
+                    const a = layout.nodeMap.get(edge.from);
+                    const b = layout.nodeMap.get(edge.to);
+                    if (a?.type === "story" && b?.type === "task" && b.timerOn) {
+                      activeTimerStories.add(a.id);
+                    }
+                  }
+
+                  return layout.edges.map((edge, idx) => {
                   const a = layout.nodeMap.get(edge.from);
                   const b = layout.nodeMap.get(edge.to);
                   if (!a || !b) return null;
@@ -1964,18 +1974,45 @@ export function ProjectFlowMap({
                   const isBugLinkActive =
                     isBugLink &&
                     (norm === "in_progress" || norm === "blocked" || norm === "qa_review");
+                  // Running timer flows upward: person -> task -> story -> module (epic)
+                  const timerStage =
+                    a.type === "task" && a.timerOn && b.type === "person"
+                      ? 0
+                      : a.type === "story" && b.type === "task" && b.timerOn
+                        ? 1
+                        : a.type === "epic" && b.type === "story" && activeTimerStories.has(b.id)
+                          ? 2
+                          : -1;
+                  const isTimerFlow = !isBugLink && timerStage >= 0;
                   const strokeColor =
-                    isBugLink && norm !== "done" ? "#F43F5E" : meta.stroke;
+                    isBugLink && norm !== "done"
+                      ? "#F43F5E"
+                      : isTimerFlow
+                        ? "#F97316"
+                        : meta.stroke;
                   const edgeClass = isBugLink
                     ? isBugLinkActive
                       ? "reqly-flow-edge-blocked"
                       : ""
-                    : meta.edgeClass;
+                    : isTimerFlow
+                      ? "reqly-flow-edge-active-reverse"
+                      : norm === "in_progress"
+                        ? ""
+                        : meta.edgeClass;
                   const showParticle = isBugLink
                     ? isBugLinkActive
-                    : norm === "in_progress" || norm === "blocked" || norm === "qa_review";
+                    : isTimerFlow || norm === "blocked" || norm === "qa_review";
                   const dur =
-                    norm === "blocked" ? "1.8s" : norm === "qa_review" ? "3.2s" : "2.4s";
+                    norm === "blocked"
+                      ? "1.8s"
+                      : norm === "qa_review"
+                        ? "3.2s"
+                        : isTimerFlow
+                          ? "2.0s"
+                          : "2.4s";
+                  const particleBegin = isTimerFlow
+                    ? `${timerStage * 0.55}s`
+                    : `${(idx % 5) * 0.35}s`;
 
                   return (
                     <g
@@ -2005,7 +2042,10 @@ export function ProjectFlowMap({
                           <animateMotion
                             dur={dur}
                             repeatCount="indefinite"
-                            begin={`${(idx % 5) * 0.35}s`}
+                            begin={particleBegin}
+                            {...(isTimerFlow
+                              ? { keyPoints: "1;0", keyTimes: "0;1", calcMode: "linear" }
+                              : {})}
                           >
                             <mpath href={`#${pathId}`} />
                           </animateMotion>
@@ -2041,7 +2081,8 @@ export function ProjectFlowMap({
                       )}
                     </g>
                   );
-                })}
+                });
+                })()}
               </svg>
 
               {/* Node Cards */}
@@ -2156,13 +2197,18 @@ export function ProjectFlowMap({
                           className={`absolute inset-y-2 left-0 w-[3px] rounded-r-full ${priorityStripe}`}
                         />
                       )}
-                      <div className="flex items-center justify-between gap-2 pl-1">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-                          {meta.label}
-                        </span>
+                      <div className="flex items-center justify-between gap-1.5 pl-1">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="reqly-flow-type-module font-mono text-[10px] font-bold tracking-wider text-amber-400">
+                            MODULE
+                          </span>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${meta.badgeClass}`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
+                            {meta.label}
+                          </span>
+                        </div>
                         {(node.childCount ?? 0) > 0 && (
                           <button
                             type="button"
@@ -2223,11 +2269,18 @@ export function ProjectFlowMap({
                       <div className="flex items-center justify-between gap-1.5">
                         <span
                           className={`inline-flex items-center gap-1 font-mono text-[10px] font-semibold ${
-                            isBug ? "text-rose-400" : "text-stone-400"
+                            isBug ? "text-rose-400" : "reqly-flow-type-story text-sky-400"
                           }`}
                         >
                           {isBug ? <Bug size={11} /> : <Layers size={11} />}
-                          {isBug ? "BUG" : "STORY"} {node.code ?? ""}
+                          <span className={isBug ? undefined : "font-bold tracking-wider"}>
+                            {isBug ? "BUG" : "STORY"}
+                          </span>
+                          {node.code ? (
+                            <span className={isBug ? undefined : "font-semibold"}>
+                              {node.code}
+                            </span>
+                          ) : null}
                         </span>
                         {(node.childCount ?? 0) > 0 && (
                           <button
@@ -2285,7 +2338,7 @@ export function ProjectFlowMap({
                         node.isLongTimer
                           ? "border-rose-500/75 shadow-[0_0_0_1px_rgba(244,63,94,0.28)]"
                           : node.timerOn
-                            ? "border-[#F97316]/70 shadow-[0_0_0_1px_rgba(249,115,22,0.2)]"
+                            ? "reqly-flow-task-running border-[#F97316]/75"
                             : node.isStale
                               ? "border-amber-500/55"
                               : "border-[#2C2520]"
@@ -2295,8 +2348,9 @@ export function ProjectFlowMap({
                     >
                       <div className="flex items-center justify-between gap-1.5">
                         <div className="flex items-center gap-1 min-w-0">
-                          <span className="font-mono text-[10px] text-stone-400">
-                            {node.code ?? "TASK"}
+                          <span className="reqly-flow-type-task inline-flex items-center gap-1 font-mono text-[10px] text-teal-400">
+                            <span className="font-bold tracking-wider">TASK</span>
+                            {node.code && <span className="font-semibold">{node.code}</span>}
                           </span>
                           {node.raisedBugIds && node.raisedBugIds.length > 0 && (
                             <span
