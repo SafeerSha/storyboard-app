@@ -315,8 +315,31 @@ export function useGeminiLiveVoice(options: UseGeminiLiveVoiceOptions) {
     }
     micStreamRef.current = stream;
 
+    // Fetch a short-lived (2m) auth token via same-origin /api proxy so cross-subdomain
+    // WebSocket upgrades (e.g. reqly.xmiravo.com -> reqly-api.xmiravo.com) authenticate cleanly.
+    let authToken: string | undefined;
+    try {
+      const tokenRes = await fetch("/api/bot/voice-token", {
+        headers: { "x-skip-loader": "1" },
+      });
+      if (tokenRes.ok) {
+        const data = (await tokenRes.json()) as { token?: string };
+        if (typeof data?.token === "string" && data.token) {
+          authToken = data.token;
+        }
+      }
+    } catch {
+      // Fall back to cookie-based auth (works when frontend and backend share an origin)
+    }
+
+    if (!activeRef.current) {
+      for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+
     const socket = io(resolveVoiceLiveUrl(), {
       withCredentials: true,
+      ...(authToken ? { auth: { token: authToken } } : {}),
       transports: ["websocket"],
       reconnection: false,
       timeout: 10000,

@@ -20,6 +20,7 @@ import {
 import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { randomUUID } from 'node:crypto';
+import { SignJWT } from 'jose';
 import path from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
@@ -970,6 +971,28 @@ export class WorkspaceController {
       throw new ServiceUnavailableException(result.message);
     }
     return { text: result.text };
+  }
+
+  @Get('bot/voice-token')
+  async getVoiceLiveToken(@CurrentActor() actor: AuthActor) {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      throw new ServiceUnavailableException('Voice authentication is not configured.');
+    }
+    const token = await new SignJWT({
+      sub: actor.id,
+      actorType: actor.actorType,
+      role: actor.role,
+      name: actor.name ?? 'User',
+      email: actor.email ?? null,
+      ...(actor.projectId ? { projectId: actor.projectId } : {}),
+      scope: 'voice_live',
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('2m')
+      .sign(new TextEncoder().encode(secret));
+    return { token };
   }
 
   @Post('bot/chat')
