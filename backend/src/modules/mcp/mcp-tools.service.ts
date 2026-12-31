@@ -137,7 +137,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   {
     name: 'get_story_details',
     description:
-      'Retrieve full specification for a single story: acceptance criteria list, assumptions, clarifications, review approvals, and revision count. If storyId is omitted, returns accessible stories so the user can pick one first.',
+      "Retrieve full specification for a single story: acceptance criteria list, assumptions, clarifications, review approvals, and revision count. If storyId is omitted, returns accessible stories so the user can pick one first. When implementing a story, follow the module -> story -> task workflow: check existing tasks with list_tasks, set story to in_development (and parent module to in_progress if needed), create one or more tasks with create_task as needed, run start_task_timer + update_task(status: 'in_progress') while coding each task, stop_task_timer + update_task(status: 'done') once done, mark the story completed when all its tasks are done, and if all stories in the parent module are completed (via list_stories) move the module to qa_review via update_epic.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -166,7 +166,7 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
   {
     name: 'get_epic_spec',
     description:
-      'Retrieve a complete, agent-ready Spec Pack for an epic/module (overview, all stories, acceptance criteria checklists, assumptions, clarifications, readiness summary, and spec.md markdown). If epicId is omitted, returns accessible epics so the user can pick one first.',
+      "Retrieve a complete, agent-ready Spec Pack for an epic/module (overview, all stories, acceptance criteria checklists, assumptions, clarifications, readiness summary, and spec.md markdown). If epicId is omitted, returns accessible epics so the user can pick one first. When implementing a module, follow the module -> story -> task workflow: set module to in_progress via update_epic, check existing tasks with list_tasks for each story, set each story to in_development, create one or more tasks with create_task as needed, run start_task_timer + update_task(status: 'in_progress') while coding each task, stop_task_timer + update_task(status: 'done') once done, mark each story completed when all its tasks are done, and move the module to qa_review via update_epic once all stories are completed.",
     inputSchema: {
       type: 'object',
       properties: {

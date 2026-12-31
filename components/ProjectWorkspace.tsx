@@ -1630,7 +1630,18 @@ export function ProjectWorkspace({
   }
 
   async function copyEpicMcpPrompt(epicId: string, epicName?: string) {
-    const prompt = `Fetch epic ${epicId} with get_epic_spec and implement each story. Mark each story in_development when starting and completed once done and verified.`;
+    const prompt = [
+      `Fetch module/epic ${epicId} with get_epic_spec and follow the module -> story -> task workflow:`,
+      `1. Move the module to in_progress via update_epic(epicId, { status: 'in_progress' }) if not already.`,
+      `2. For each story in the module:`,
+      `   - Check existing tasks with list_tasks(projectId, storyId) so you don't create duplicates.`,
+      `   - Move the story to in_development via update_story(storyId, { status: 'in_development' }).`,
+      `   - If needed, create one or multiple tasks under the story via create_task(projectId, storyId, ...).`,
+      `   - For each task: call start_task_timer(taskId) and update_task(taskId, { status: 'in_progress' }) while making the code changes.`,
+      `   - Once the task's code changes are done and verified: call stop_task_timer(taskId) and update_task(taskId, { status: 'done' }).`,
+      `   - Once all tasks in the story are done: call update_story(storyId, { status: 'completed' }).`,
+      `3. Once all stories in the module are completed: call update_epic(epicId, { status: 'qa_review' }).`,
+    ].join("\n");
     try {
       await navigator.clipboard.writeText(prompt);
       toast.success(
@@ -1642,7 +1653,16 @@ export function ProjectWorkspace({
   }
 
   async function copyStoryMcpPrompt(story: Story) {
-    const prompt = `Fetch story ${story.id} with get_story_details and implement it. Mark the story in_development when starting and completed once done and verified.`;
+    const prompt = [
+      `Fetch story ${story.id} with get_story_details and follow the module -> story -> task workflow:`,
+      `1. Check existing tasks with list_tasks(projectId, storyId) so you don't create duplicates.`,
+      `2. Move the story to in_development via update_story(storyId, { status: 'in_development' }) (and move its parent module to in_progress via update_epic if not already).`,
+      `3. If needed, create one or multiple tasks under the story via create_task(projectId, storyId, ...).`,
+      `4. For each task: call start_task_timer(taskId) and update_task(taskId, { status: 'in_progress' }) while making the code changes.`,
+      `5. Once the task's code changes are done and verified: call stop_task_timer(taskId) and update_task(taskId, { status: 'done' }).`,
+      `6. Once all tasks in the story are done: call update_story(storyId, { status: 'completed' }).`,
+      `7. Check the parent module's stories with list_stories(projectId, epicId); if all stories in the module are completed, call update_epic(epicId, { status: 'qa_review' }).`,
+    ].join("\n");
     try {
       await navigator.clipboard.writeText(prompt);
       toast.success(`MCP prompt copied for "${story.title}"`);
