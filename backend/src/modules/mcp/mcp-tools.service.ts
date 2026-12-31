@@ -1,11 +1,14 @@
+import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
+import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
 import {
   type EmbeddingEntityType,
   EmbeddingsService,
@@ -361,6 +364,493 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       },
     },
   },
+  // --- Batch 1: Story / Bug Assignment & Story Actions ---
+  {
+    name: 'assign_story_reviewer',
+    description:
+      'Assign a team member or yourself ("me") to a story or bug. Accepts assigneeId (UUID) or assigneeName (fuzzy name or "me"). Replaces the previous assignee on that story/bug.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        storyId: { type: 'string', format: 'uuid' },
+        assigneeId: { type: 'string', format: 'uuid' },
+        assigneeName: { type: 'string', minLength: 1, maxLength: 120 },
+      },
+      required: ['storyId'],
+    },
+  },
+  {
+    name: 'remove_story_reviewer',
+    description: 'Remove/unassign the current assignee from a story or bug.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        storyId: { type: 'string', format: 'uuid' },
+        assigneeId: { type: 'string', format: 'uuid' },
+      },
+      required: ['storyId'],
+    },
+  },
+  {
+    name: 'bulk_assign_stories',
+    description:
+      'Assign one person (by assigneeId or assigneeName, or "me") to multiple stories or bugs at once. Either pass explicit storyIds[], or pass projectId with optional storyType ("bug"|"feature"), status (e.g. "new"), and unassignedOnly.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        storyIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+        storyType: { type: 'string', maxLength: 60 },
+        status: { type: 'string', enum: [...STORY_STATUSES] },
+        unassignedOnly: { type: 'boolean', default: false },
+        assigneeId: { type: 'string', format: 'uuid' },
+        assigneeName: { type: 'string', minLength: 1, maxLength: 120 },
+      },
+    },
+  },
+  {
+    name: 'delete_story',
+    description: 'Delete a story or bug by UUID. Freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        storyId: { type: 'string', format: 'uuid' },
+      },
+      required: ['storyId'],
+    },
+  },
+  {
+    name: 'review_story',
+    description:
+      'Approve or request changes on a story/bug. Clients update client review; team/freelancer/super_admin update team review.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        storyId: { type: 'string', format: 'uuid' },
+        decision: { type: 'string', enum: ['approved', 'changes_requested'] },
+        note: { type: 'string', maxLength: 2000 },
+      },
+      required: ['storyId', 'decision'],
+    },
+  },
+  // --- Batch 2: Tasks & Timers ---
+  {
+    name: 'create_task',
+    description:
+      'Create a new task in a project, optionally linked to a story and assigned to someone (by assigneeId, assigneeName, or "me").',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        storyId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 300 },
+        description: { type: 'string', maxLength: 5000 },
+        status: {
+          type: 'string',
+          enum: ['todo', 'in_progress', 'blocked', 'in_review', 'done'],
+          default: 'todo',
+        },
+        priority: {
+          type: 'string',
+          enum: ['low', 'medium', 'high', 'urgent'],
+          default: 'medium',
+        },
+        category: {
+          type: 'string',
+          enum: ['frontend', 'backend', 'fullstack', 'test'],
+        },
+        dueDate: { type: 'string' },
+        assigneeId: { type: 'string', format: 'uuid' },
+        assigneeName: { type: 'string', maxLength: 120 },
+      },
+      required: ['projectId', 'title'],
+    },
+  },
+  {
+    name: 'update_task',
+    description:
+      'Update a task: title, description, status, priority, blockerReason, category, dueDate, or assignee (assigneeId/assigneeName/"me").',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 300 },
+        description: { type: 'string', maxLength: 5000 },
+        status: {
+          type: 'string',
+          enum: ['todo', 'in_progress', 'blocked', 'in_review', 'done'],
+        },
+        priority: {
+          type: 'string',
+          enum: ['low', 'medium', 'high', 'urgent'],
+        },
+        blockerReason: { type: 'string', maxLength: 500 },
+        category: {
+          type: 'string',
+          enum: ['frontend', 'backend', 'fullstack', 'test'],
+        },
+        dueDate: { type: 'string' },
+        assigneeId: { type: 'string', format: 'uuid' },
+        assigneeName: { type: 'string', maxLength: 120 },
+        unassign: { type: 'boolean' },
+      },
+      required: ['taskId'],
+    },
+  },
+  {
+    name: 'bulk_assign_tasks',
+    description:
+      'Assign one person (by assigneeId, assigneeName, or "me") to multiple tasks at once. Either pass taskIds[], or pass projectId with optional status filter and unassignedOnly.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        taskIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+        status: {
+          type: 'string',
+          enum: ['todo', 'in_progress', 'blocked', 'in_review', 'done'],
+        },
+        unassignedOnly: { type: 'boolean', default: false },
+        assigneeId: { type: 'string', format: 'uuid' },
+        assigneeName: { type: 'string', minLength: 1, maxLength: 120 },
+      },
+    },
+  },
+  {
+    name: 'delete_task',
+    description: 'Delete a task by UUID. Freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', format: 'uuid' },
+      },
+      required: ['taskId'],
+    },
+  },
+  {
+    name: 'start_task_timer',
+    description:
+      'Start a live timer for the current user on a task. Automatically stops any previously running timer for the user.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', format: 'uuid' },
+      },
+      required: ['taskId'],
+    },
+  },
+  {
+    name: 'stop_task_timer',
+    description:
+      'Stop the running timer on a task (or any active timer for the current user if taskId is omitted).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', format: 'uuid' },
+        note: { type: 'string', maxLength: 500 },
+      },
+    },
+  },
+  {
+    name: 'add_task_note',
+    description: 'Add a note/comment to a task.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', format: 'uuid' },
+        content: { type: 'string', minLength: 1, maxLength: 3000 },
+      },
+      required: ['taskId', 'content'],
+    },
+  },
+  {
+    name: 'add_manual_time_log',
+    description: 'Log manual work duration (in minutes) on a task.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', format: 'uuid' },
+        durationMinutes: { type: 'number', minimum: 1, maximum: 1440 },
+        note: { type: 'string', maxLength: 500 },
+        billable: { type: 'boolean', default: true },
+      },
+      required: ['taskId', 'durationMinutes'],
+    },
+  },
+  // --- Batch 3: Epics, Notes, Meetings & Feedback ---
+  {
+    name: 'update_epic',
+    description: 'Update an epic/module name, description, status, priority, or sortOrder.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        epicId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        description: { type: 'string', maxLength: 5000 },
+        status: { type: 'string', enum: [...EPIC_STATUSES] },
+        priority: { type: 'string', enum: [...PRIORITIES] },
+        sortOrder: { type: 'integer', minimum: 0 },
+      },
+      required: ['epicId'],
+    },
+  },
+  {
+    name: 'delete_epic',
+    description: 'Delete an epic by UUID. Freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        epicId: { type: 'string', format: 'uuid' },
+      },
+      required: ['epicId'],
+    },
+  },
+  {
+    name: 'create_note',
+    description: 'Create a project note (optionally attached to an epic).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        epicId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        content: { type: 'string', maxLength: 20000 },
+        tags: { type: 'array', items: { type: 'string' } },
+        isClientVisible: { type: 'boolean', default: false },
+      },
+      required: ['projectId', 'title'],
+    },
+  },
+  {
+    name: 'update_note',
+    description: 'Update a project note title, content, tags, status, or client visibility.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        noteId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        content: { type: 'string', maxLength: 20000 },
+        tags: { type: 'array', items: { type: 'string' } },
+        status: { type: 'string', enum: ['active', 'archived'] },
+        isClientVisible: { type: 'boolean' },
+      },
+      required: ['noteId'],
+    },
+  },
+  {
+    name: 'delete_note',
+    description: 'Delete a project note by UUID. Freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        noteId: { type: 'string', format: 'uuid' },
+      },
+      required: ['noteId'],
+    },
+  },
+  {
+    name: 'create_meeting',
+    description: 'Schedule a meeting inside a project.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        agenda: { type: 'string', minLength: 1, maxLength: 3000 },
+        meetingType: {
+          type: 'string',
+          enum: ['demo', 'planning', 'discussion'],
+          default: 'discussion',
+        },
+        platform: {
+          type: 'string',
+          enum: ['whatsapp_call', 'teams', 'google_meet', 'zoom'],
+          default: 'google_meet',
+        },
+        meetingUrl: { type: 'string', maxLength: 500 },
+        startAt: { type: 'string' },
+        endAt: { type: 'string' },
+        timezone: { type: 'string', default: 'Asia/Kolkata' },
+      },
+      required: ['projectId', 'title', 'agenda', 'startAt', 'endAt'],
+    },
+  },
+  {
+    name: 'update_meeting',
+    description: 'Update a meeting title, agenda, status, start/end time, platform, or link.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        agenda: { type: 'string', maxLength: 3000 },
+        status: { type: 'string', enum: ['scheduled', 'completed', 'cancelled'] },
+        cancellationReason: { type: 'string', maxLength: 500 },
+        meetingUrl: { type: 'string', maxLength: 500 },
+        startAt: { type: 'string' },
+        endAt: { type: 'string' },
+      },
+      required: ['meetingId'],
+    },
+  },
+  {
+    name: 'delete_meeting',
+    description: 'Delete a meeting by UUID. Freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        meetingId: { type: 'string', format: 'uuid' },
+      },
+      required: ['meetingId'],
+    },
+  },
+  {
+    name: 'add_story_feedback',
+    description: 'Post a feedback comment on a story or bug.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        storyId: { type: 'string', format: 'uuid' },
+        body: { type: 'string', minLength: 1, maxLength: 3000 },
+        sectionType: {
+          type: 'string',
+          enum: ['general', 'acceptance_criteria', 'assumption', 'clarification'],
+          default: 'general',
+        },
+      },
+      required: ['storyId', 'body'],
+    },
+  },
+  {
+    name: 'add_epic_feedback',
+    description: 'Post a feedback comment on an epic/module.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        epicId: { type: 'string', format: 'uuid' },
+        body: { type: 'string', minLength: 1, maxLength: 3000 },
+      },
+      required: ['epicId', 'body'],
+    },
+  },
+  // --- Batch 4: Inbox, Expenses & Notifications ---
+  {
+    name: 'create_inbox_item',
+    description: 'Create a new idea/lead/requirement item in the user inbox.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        description: { type: 'string', maxLength: 5000 },
+        type: { type: 'string', maxLength: 40, default: 'idea' },
+        priority: { type: 'string', enum: [...PRIORITIES], default: 'medium' },
+        notes: { type: 'string', maxLength: 5000 },
+      },
+      required: ['title'],
+    },
+  },
+  {
+    name: 'update_inbox_item',
+    description: 'Update an inbox item owned by the current user.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        inboxItemId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 200 },
+        description: { type: 'string', maxLength: 5000 },
+        status: { type: 'string', maxLength: 40 },
+        priority: { type: 'string', enum: [...PRIORITIES] },
+        notes: { type: 'string', maxLength: 5000 },
+      },
+      required: ['inboxItemId'],
+    },
+  },
+  {
+    name: 'create_expense',
+    description:
+      'Record an organization expense. Internal freelancer/super_admin only; user must belong to the organization.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 160 },
+        category: {
+          type: 'string',
+          enum: [
+            'domain',
+            'vps',
+            'hosting',
+            'saas',
+            'travel',
+            'hardware',
+            'marketing',
+            'office',
+            'legal',
+            'other',
+          ],
+        },
+        amount: { type: 'number', minimum: 0.01 },
+        currency: { type: 'string', enum: ['INR', 'USD', 'EUR', 'GBP'], default: 'INR' },
+        expenseDate: { type: 'string' },
+        vendor: { type: 'string', maxLength: 120 },
+        billingCycle: {
+          type: 'string',
+          enum: ['one_time', 'monthly', 'yearly'],
+          default: 'one_time',
+        },
+        renewalDate: { type: 'string' },
+        notes: { type: 'string', maxLength: 2000 },
+      },
+      required: ['organizationId', 'title', 'category', 'amount'],
+    },
+  },
+  {
+    name: 'update_expense',
+    description:
+      'Update an existing organization expense. Internal freelancer/super_admin only; user must belong to the organization.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        expenseId: { type: 'string', format: 'uuid' },
+        title: { type: 'string', minLength: 1, maxLength: 160 },
+        category: {
+          type: 'string',
+          enum: [
+            'domain',
+            'vps',
+            'hosting',
+            'saas',
+            'travel',
+            'hardware',
+            'marketing',
+            'office',
+            'legal',
+            'other',
+          ],
+        },
+        amount: { type: 'number', minimum: 0.01 },
+        currency: { type: 'string', enum: ['INR', 'USD', 'EUR', 'GBP'] },
+        reimbursementStatus: {
+          type: 'string',
+          enum: ['company', 'pending', 'reimbursed'],
+        },
+        vendor: { type: 'string', maxLength: 120 },
+        notes: { type: 'string', maxLength: 2000 },
+      },
+      required: ['expenseId'],
+    },
+  },
+  {
+    name: 'mark_notifications_read',
+    description: 'Mark one notification or all unread notifications as read for the current user.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        notificationId: { type: 'string', format: 'uuid' },
+        markAllRead: { type: 'boolean', default: false },
+      },
+    },
+  },
 ];
 
 @Injectable()
@@ -456,6 +946,62 @@ export class McpToolsService {
         return this.listMeetings(args, actor);
       case 'get_org_expenses_summary':
         return this.getOrgExpensesSummary(args, actor);
+      case 'assign_story_reviewer':
+        return this.assignStoryReviewer(args, actor);
+      case 'remove_story_reviewer':
+        return this.removeStoryReviewer(args, actor);
+      case 'bulk_assign_stories':
+        return this.bulkAssignStories(args, actor);
+      case 'delete_story':
+        return this.deleteStory(args, actor);
+      case 'review_story':
+        return this.reviewStory(args, actor);
+      case 'create_task':
+        return this.createTask(args, actor);
+      case 'update_task':
+        return this.updateTask(args, actor);
+      case 'bulk_assign_tasks':
+        return this.bulkAssignTasks(args, actor);
+      case 'delete_task':
+        return this.deleteTask(args, actor);
+      case 'start_task_timer':
+        return this.startTaskTimer(args, actor);
+      case 'stop_task_timer':
+        return this.stopTaskTimer(args, actor);
+      case 'add_task_note':
+        return this.addTaskNote(args, actor);
+      case 'add_manual_time_log':
+        return this.addManualTimeLog(args, actor);
+      case 'update_epic':
+        return this.updateEpic(args, actor);
+      case 'delete_epic':
+        return this.deleteEpic(args, actor);
+      case 'create_note':
+        return this.createNote(args, actor);
+      case 'update_note':
+        return this.updateNote(args, actor);
+      case 'delete_note':
+        return this.deleteNote(args, actor);
+      case 'create_meeting':
+        return this.createMeeting(args, actor);
+      case 'update_meeting':
+        return this.updateMeeting(args, actor);
+      case 'delete_meeting':
+        return this.deleteMeeting(args, actor);
+      case 'add_story_feedback':
+        return this.addStoryFeedback(args, actor);
+      case 'add_epic_feedback':
+        return this.addEpicFeedback(args, actor);
+      case 'create_inbox_item':
+        return this.createInboxItem(args, actor);
+      case 'update_inbox_item':
+        return this.updateInboxItem(args, actor);
+      case 'create_expense':
+        return this.createExpense(args, actor);
+      case 'update_expense':
+        return this.updateExpense(args, actor);
+      case 'mark_notifications_read':
+        return this.markNotificationsRead(args, actor);
       default:
         throw new BadRequestException(`Unknown MCP tool: ${name}`);
     }
@@ -2113,5 +2659,1169 @@ export class McpToolsService {
         reimbursementStatus: r.reimbursementStatus,
       })),
     };
+  }
+
+  // =========================================================================
+  // Shared Write Helpers
+  // =========================================================================
+
+  private assertInternalAdmin(actor: AuthActor, action: string): void {
+    if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
+      throw new ForbiddenException(`Only freelancers or super admins can ${action}.`);
+    }
+  }
+
+  private async assertOrgAccess(organizationId: string, actor: AuthActor): Promise<void> {
+    this.assertInternalAdmin(actor, 'manage organization expenses');
+    if (this.isSuperAdmin(actor)) return;
+    const member = await this.prisma.organizationMember.findFirst({
+      where: { organizationId, userId: actor.id },
+      select: { id: true },
+    });
+    const org = member
+      ? null
+      : await this.prisma.organization.findFirst({
+          where: { id: organizationId, ownerId: actor.id },
+          select: { id: true },
+        });
+    if (!member && !org) {
+      throw new ForbiddenException('You do not have access to this organization.');
+    }
+  }
+
+  private async resolveTeamUserForStoryAssignment(
+    projectId: string,
+    actor: AuthActor,
+    assigneeId?: string,
+    assigneeName?: string,
+  ): Promise<{ id: string; name: string }> {
+    const rawName = typeof assigneeName === 'string' ? assigneeName.trim() : '';
+    const isMe =
+      !assigneeId &&
+      (!rawName || rawName.toLowerCase() === 'me' || rawName.toLowerCase() === 'myself');
+
+    const matchByProfileOrId = async (candidateId: string) => {
+      const direct = await this.prisma.teamUser.findUnique({
+        where: { id: candidateId },
+        select: { id: true, name: true, username: true },
+      });
+      if (direct) return { id: direct.id, name: direct.name || direct.username || 'Member' };
+
+      const profile = await this.prisma.freelancerProfile.findUnique({
+        where: { id: candidateId },
+        select: { id: true, name: true, reqlyId: true, email: true },
+      });
+      if (!profile) return null;
+
+      const synced = await this.prisma.teamUser.findFirst({
+        where: {
+          OR: [
+            ...(profile.email
+              ? [{ email: { equals: profile.email, mode: 'insensitive' as const } }]
+              : []),
+            ...(profile.reqlyId ? [{ username: profile.reqlyId }] : []),
+          ],
+        },
+        select: { id: true, name: true, username: true },
+      });
+      if (synced) return { id: synced.id, name: synced.name || synced.username || 'Member' };
+
+      const baseUsername =
+        (profile.reqlyId || profile.email?.split('@')[0] || 'member')
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]/g, '') || 'member';
+      const usernameTaken = await this.prisma.teamUser.findUnique({
+        where: { username: baseUsername },
+        select: { id: true },
+      });
+      const username = usernameTaken
+        ? `${baseUsername}-${profile.id.slice(0, 6)}`
+        : baseUsername;
+
+      const project = await this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: { ownerId: true },
+      });
+      const candidateOwnerId = project?.ownerId || profile.id;
+      const ownerCheck = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM auth.users WHERE id = ${candidateOwnerId}::uuid LIMIT 1
+      `;
+      let ownerIdForRow = ownerCheck[0]?.id;
+      if (!ownerIdForRow) {
+        const profileCheck = await this.prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM auth.users WHERE id = ${profile.id}::uuid LIMIT 1
+        `;
+        ownerIdForRow = profileCheck[0]?.id;
+      }
+      if (!ownerIdForRow) {
+        const fallbackOwner = await this.prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM auth.users ORDER BY created_at ASC LIMIT 1
+        `;
+        ownerIdForRow = fallbackOwner[0]?.id;
+      }
+      if (!ownerIdForRow) {
+        throw new BadRequestException(
+          'Cannot assign member: no legacy auth.users record available for team_users.owner_id.',
+        );
+      }
+
+      const passwordHash = `synced-disabled:${randomBytes(32).toString('hex')}`;
+      const inserted = await this.prisma.$queryRaw<
+        Array<{ id: string; name: string; username: string }>
+      >`
+        INSERT INTO public.team_users (name, username, email, role, password_hash, status, owner_id, project_id)
+        VALUES (
+          ${profile.name || username},
+          ${username},
+          ${profile.email || null},
+          'member',
+          ${passwordHash},
+          'active',
+          ${ownerIdForRow}::uuid,
+          ${projectId}::uuid
+        )
+        RETURNING id, name, username
+      `;
+      if (!inserted[0]) {
+        throw new BadRequestException('Failed to create synced team member for assignment.');
+      }
+      return { id: inserted[0].id, name: inserted[0].name || inserted[0].username || 'Member' };
+    };
+
+    if (assigneeId) {
+      this.assertUuid(assigneeId, 'assigneeId');
+      const resolved = await matchByProfileOrId(assigneeId);
+      if (!resolved) throw new NotFoundException('Assignee user not found.');
+      return resolved;
+    }
+
+    if (isMe) {
+      const resolved = await matchByProfileOrId(actor.id);
+      if (!resolved) throw new NotFoundException('Could not resolve current user for assignment.');
+      return resolved;
+    }
+
+    // Fuzzy lookup scoped to team users linked to this project
+    const needle = rawName.toLowerCase();
+    const projectTeam = await this.prisma.projectTeamMember.findMany({
+      where: { projectId },
+      select: { teamUser: { select: { id: true, name: true, username: true, email: true } } },
+    });
+    const matchedTeam = projectTeam.find(({ teamUser: u }) =>
+      [u.name, u.username, u.email].some((v) => v && v.toLowerCase().includes(needle)),
+    );
+    if (matchedTeam) {
+      return {
+        id: matchedTeam.teamUser.id,
+        name: matchedTeam.teamUser.name || matchedTeam.teamUser.username || 'Member',
+      };
+    }
+
+    // Also check project owner & freelancer project members
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        ownerId: true,
+        owner: { select: { id: true, name: true, email: true, reqlyId: true } },
+        projectMembers: {
+          select: { user: { select: { id: true, name: true, email: true, reqlyId: true } } },
+        },
+      },
+    });
+    const candidates = [
+      ...(project?.owner ? [project.owner] : []),
+      ...(project?.projectMembers.map((m) => m.user) ?? []),
+    ];
+    const matchedFreelancer = candidates.find((u) =>
+      [u.name, u.email, u.reqlyId].some((v) => v && v.toLowerCase().includes(needle)),
+    );
+    if (matchedFreelancer) {
+      const resolved = await matchByProfileOrId(matchedFreelancer.id);
+      if (resolved) return resolved;
+    }
+
+    throw new NotFoundException(`No project member matched "${rawName}".`);
+  }
+
+  private async resolveTaskAssignee(
+    projectId: string,
+    actor: AuthActor,
+    assigneeId?: string,
+    assigneeName?: string,
+  ): Promise<{ id: string; name: string; type: string }> {
+    const rawName = typeof assigneeName === 'string' ? assigneeName.trim() : '';
+    const isMe =
+      !assigneeId &&
+      (!rawName || rawName.toLowerCase() === 'me' || rawName.toLowerCase() === 'myself');
+
+    if (isMe) {
+      return {
+        id: actor.id,
+        name: actor.name || 'Member',
+        type: actor.actorType === 'team_user' ? 'team_user' : 'freelancer',
+      };
+    }
+
+    if (assigneeId) {
+      this.assertUuid(assigneeId, 'assigneeId');
+      const fp = await this.prisma.freelancerProfile.findUnique({
+        where: { id: assigneeId },
+        select: { id: true, name: true, email: true },
+      });
+      if (fp) return { id: fp.id, name: fp.name || fp.email || 'Member', type: 'freelancer' };
+      const tu = await this.prisma.teamUser.findUnique({
+        where: { id: assigneeId },
+        select: { id: true, name: true, username: true },
+      });
+      if (tu) return { id: tu.id, name: tu.name || tu.username || 'Member', type: 'team_user' };
+      throw new NotFoundException('Assignee user not found.');
+    }
+
+    const needle = rawName.toLowerCase();
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        owner: { select: { id: true, name: true, email: true, reqlyId: true } },
+        projectMembers: {
+          select: { user: { select: { id: true, name: true, email: true, reqlyId: true } } },
+        },
+      },
+    });
+    const freelancers = [
+      ...(project?.owner ? [project.owner] : []),
+      ...(project?.projectMembers.map((m) => m.user) ?? []),
+    ];
+    const fpMatch = freelancers.find((u) =>
+      [u.name, u.email, u.reqlyId].some((v) => v && v.toLowerCase().includes(needle)),
+    );
+    if (fpMatch) return { id: fpMatch.id, name: fpMatch.name || fpMatch.email || 'Member', type: 'freelancer' };
+
+    const team = await this.prisma.projectTeamMember.findMany({
+      where: { projectId },
+      select: { teamUser: { select: { id: true, name: true, username: true, email: true } } },
+    });
+    const tuMatch = team.find(({ teamUser: u }) =>
+      [u.name, u.username, u.email].some((v) => v && v.toLowerCase().includes(needle)),
+    );
+    if (tuMatch) {
+      return {
+        id: tuMatch.teamUser.id,
+        name: tuMatch.teamUser.name || tuMatch.teamUser.username || 'Member',
+        type: 'team_user',
+      };
+    }
+    throw new NotFoundException(`No project member matched "${rawName}".`);
+  }
+
+  private parseOptionalDate(value: unknown, field: string): Date | undefined {
+    if (value === undefined || value === null || value === '') return undefined;
+    if (typeof value !== 'string') throw new BadRequestException(`${field} must be an ISO date string`);
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) throw new BadRequestException(`Invalid ${field} date`);
+    return d;
+  }
+
+  // =========================================================================
+  // Batch 1: Story / Bug Assignment & Story Actions
+  // =========================================================================
+
+  private async assignStoryReviewer(args: Record<string, unknown>, actor: AuthActor) {
+    const storyId = this.assertUuid(args.storyId, 'storyId');
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+      select: { id: true, projectId: true, trackingCode: true, title: true },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+
+    const assignee = await this.resolveTeamUserForStoryAssignment(
+      story.projectId,
+      actor,
+      typeof args.assigneeId === 'string' ? args.assigneeId : undefined,
+      typeof args.assigneeName === 'string' ? args.assigneeName : undefined,
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.storyReviewer.deleteMany({
+        where: { storyId, teamUserId: { not: assignee.id } },
+      });
+      await tx.storyReviewer.upsert({
+        where: { storyId_teamUserId: { storyId, teamUserId: assignee.id } },
+        create: { storyId, teamUserId: assignee.id, assignedBy: actor.id },
+        update: {},
+      });
+    });
+
+    return {
+      ok: true,
+      storyId: story.id,
+      trackingCode: story.trackingCode,
+      title: story.title,
+      assignee,
+    };
+  }
+
+  private async removeStoryReviewer(args: Record<string, unknown>, actor: AuthActor) {
+    const storyId = this.assertUuid(args.storyId, 'storyId');
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+      select: { id: true, projectId: true, trackingCode: true, title: true },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+
+    const where =
+      typeof args.assigneeId === 'string'
+        ? { storyId, teamUserId: this.assertUuid(args.assigneeId, 'assigneeId') }
+        : { storyId };
+    const result = await this.prisma.storyReviewer.deleteMany({ where });
+    return {
+      ok: true,
+      storyId: story.id,
+      trackingCode: story.trackingCode,
+      removedCount: result.count,
+    };
+  }
+
+  private async bulkAssignStories(args: Record<string, unknown>, actor: AuthActor) {
+    const rawIds = Array.isArray(args.storyIds) ? args.storyIds : [];
+    const hasExplicitIds = rawIds.length > 0;
+    let stories: Array<{ id: string; projectId: string; trackingCode: string | null; title: string }>;
+
+    if (hasExplicitIds) {
+      if (rawIds.length > 100) {
+        throw new BadRequestException('Cannot bulk assign more than 100 stories at once.');
+      }
+      const ids = rawIds.map((id) => this.assertUuid(id, 'storyIds'));
+      stories = await this.prisma.story.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, projectId: true, trackingCode: true, title: true },
+      });
+      const projectIds = [...new Set(stories.map((s) => s.projectId))];
+      for (const pid of projectIds) {
+        await this.projectAccess.assertProjectAccess(pid, actor);
+      }
+    } else {
+      const projectId = this.assertUuid(args.projectId, 'projectId');
+      await this.projectAccess.assertProjectAccess(projectId, actor);
+      const storyType = typeof args.storyType === 'string' ? args.storyType.trim().toLowerCase() : undefined;
+      const status = typeof args.status === 'string' ? args.status.trim() : undefined;
+      const unassignedOnly = args.unassignedOnly === true;
+
+      stories = await this.prisma.story.findMany({
+        where: {
+          projectId,
+          ...(storyType ? { storyType: { equals: storyType, mode: 'insensitive' } } : {}),
+          ...(status ? { status } : {}),
+          ...(unassignedOnly ? { reviewers: { none: {} } } : {}),
+        },
+        select: { id: true, projectId: true, trackingCode: true, title: true },
+        take: 100,
+      });
+    }
+
+    if (stories.length === 0) {
+      return { ok: true, assignedCount: 0, stories: [] };
+    }
+
+    const primaryProjectId = stories[0].projectId;
+    const assignee = await this.resolveTeamUserForStoryAssignment(
+      primaryProjectId,
+      actor,
+      typeof args.assigneeId === 'string' ? args.assigneeId : undefined,
+      typeof args.assigneeName === 'string' ? args.assigneeName : undefined,
+    );
+
+    const storyIds = stories.map((s) => s.id);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.storyReviewer.deleteMany({
+        where: { storyId: { in: storyIds }, teamUserId: { not: assignee.id } },
+      });
+      for (const sid of storyIds) {
+        await tx.storyReviewer.upsert({
+          where: { storyId_teamUserId: { storyId: sid, teamUserId: assignee.id } },
+          create: { storyId: sid, teamUserId: assignee.id, assignedBy: actor.id },
+          update: {},
+        });
+      }
+    });
+
+    return {
+      ok: true,
+      assignedCount: stories.length,
+      assignee,
+      stories: stories.map((s) => ({
+        id: s.id,
+        trackingCode: s.trackingCode,
+        title: s.title,
+      })),
+    };
+  }
+
+  private async deleteStory(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalAdmin(actor, 'delete stories');
+    const storyId = this.assertUuid(args.storyId, 'storyId');
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+      select: { id: true, projectId: true, trackingCode: true, title: true },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+    await this.prisma.story.delete({ where: { id: storyId } });
+    return { ok: true, deletedStoryId: story.id, trackingCode: story.trackingCode, title: story.title };
+  }
+
+  private async reviewStory(args: Record<string, unknown>, actor: AuthActor) {
+    const storyId = this.assertUuid(args.storyId, 'storyId');
+    const decision = typeof args.decision === 'string' ? args.decision : '';
+    if (decision !== 'approved' && decision !== 'changes_requested') {
+      throw new BadRequestException('decision must be approved or changes_requested');
+    }
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+      select: { id: true, projectId: true, trackingCode: true, title: true },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+
+    const now = new Date();
+    const isClient = actor.actorType === 'client';
+    const updated = await this.prisma.story.update({
+      where: { id: storyId },
+      data: isClient
+        ? {
+            clientReviewStatus: decision,
+            clientApprovedById: actor.id,
+            clientApprovedByName: actor.name ?? 'Client',
+            clientApprovedAt: now,
+          }
+        : {
+            teamReviewStatus: decision,
+            teamApprovedById: actor.id,
+            teamApprovedByName: actor.name ?? 'Member',
+            teamApprovedAt: now,
+          },
+      select: {
+        id: true,
+        trackingCode: true,
+        title: true,
+        teamReviewStatus: true,
+        clientReviewStatus: true,
+      },
+    });
+    return { ok: true, ...updated };
+  }
+
+  // =========================================================================
+  // Batch 2: Tasks & Timers
+  // =========================================================================
+
+  private async createTask(args: Record<string, unknown>, actor: AuthActor) {
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+
+    const title = typeof args.title === 'string' ? args.title.trim() : '';
+    if (!title || title.length > 300) {
+      throw new BadRequestException('title must be between 1 and 300 characters');
+    }
+
+    let storyId: string | undefined;
+    if (typeof args.storyId === 'string') {
+      storyId = this.assertUuid(args.storyId, 'storyId');
+      const story = await this.prisma.story.findFirst({
+        where: { id: storyId, projectId },
+        select: { id: true },
+      });
+      if (!story) throw new NotFoundException('Story not found in this project');
+    }
+
+    const assignee =
+      args.assigneeId || args.assigneeName
+        ? await this.resolveTaskAssignee(
+            projectId,
+            actor,
+            typeof args.assigneeId === 'string' ? args.assigneeId : undefined,
+            typeof args.assigneeName === 'string' ? args.assigneeName : undefined,
+          )
+        : null;
+
+    const trackingCode = await generateUniqueTrackingCode(async (c) =>
+      Boolean(await this.prisma.task.findUnique({ where: { trackingCode: c }, select: { id: true } })),
+    );
+
+    const task = await this.prisma.task.create({
+      data: {
+        projectId,
+        storyId: storyId ?? null,
+        trackingCode,
+        title,
+        description: typeof args.description === 'string' ? args.description.slice(0, 5000) : '',
+        status: typeof args.status === 'string' ? args.status : 'todo',
+        priority: typeof args.priority === 'string' ? args.priority : 'medium',
+        category: typeof args.category === 'string' ? args.category : null,
+        dueDate: this.parseOptionalDate(args.dueDate, 'dueDate') ?? null,
+        assigneeId: assignee?.id ?? null,
+        assigneeType: assignee?.type ?? null,
+        assigneeName: assignee?.name ?? null,
+        assignees: assignee ? [{ id: assignee.id, name: assignee.name, type: assignee.type }] : [],
+        createdById: actor.id,
+        createdByType: actor.actorType,
+        createdByName: actor.name ?? 'Member',
+      },
+      select: {
+        id: true,
+        trackingCode: true,
+        title: true,
+        status: true,
+        priority: true,
+        assigneeName: true,
+      },
+    });
+
+    return { ok: true, task };
+  }
+
+  private async updateTask(args: Record<string, unknown>, actor: AuthActor) {
+    const taskId = this.assertUuid(args.taskId, 'taskId');
+    const existing = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, projectId: true },
+    });
+    if (!existing) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(existing.projectId, actor);
+
+    const data: Record<string, unknown> = {};
+    if (typeof args.title === 'string' && args.title.trim()) data.title = args.title.trim().slice(0, 300);
+    if (typeof args.description === 'string') data.description = args.description.slice(0, 5000);
+    if (typeof args.status === 'string') data.status = args.status;
+    if (typeof args.priority === 'string') data.priority = args.priority;
+    if (typeof args.blockerReason === 'string') data.blockerReason = args.blockerReason.slice(0, 500);
+    if (typeof args.category === 'string') data.category = args.category;
+    if (args.dueDate !== undefined) data.dueDate = this.parseOptionalDate(args.dueDate, 'dueDate') ?? null;
+
+    if (args.unassign === true) {
+      data.assigneeId = null;
+      data.assigneeType = null;
+      data.assigneeName = null;
+      data.assignees = [];
+    } else if (args.assigneeId || args.assigneeName) {
+      const assignee = await this.resolveTaskAssignee(
+        existing.projectId,
+        actor,
+        typeof args.assigneeId === 'string' ? args.assigneeId : undefined,
+        typeof args.assigneeName === 'string' ? args.assigneeName : undefined,
+      );
+      data.assigneeId = assignee.id;
+      data.assigneeType = assignee.type;
+      data.assigneeName = assignee.name;
+      data.assignees = [{ id: assignee.id, name: assignee.name, type: assignee.type }];
+    }
+
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException('No updatable fields provided.');
+    }
+
+    const updated = await this.prisma.task.update({
+      where: { id: taskId },
+      data,
+      select: {
+        id: true,
+        trackingCode: true,
+        title: true,
+        status: true,
+        priority: true,
+        assigneeName: true,
+      },
+    });
+    return { ok: true, task: updated };
+  }
+
+  private async bulkAssignTasks(args: Record<string, unknown>, actor: AuthActor) {
+    const rawIds = Array.isArray(args.taskIds) ? args.taskIds : [];
+    let tasks: Array<{ id: string; projectId: string; trackingCode: string | null; title: string }>;
+
+    if (rawIds.length > 0) {
+      if (rawIds.length > 100) {
+        throw new BadRequestException('Cannot bulk assign more than 100 tasks at once.');
+      }
+      const ids = rawIds.map((id) => this.assertUuid(id, 'taskIds'));
+      tasks = await this.prisma.task.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, projectId: true, trackingCode: true, title: true },
+      });
+      for (const pid of new Set(tasks.map((t) => t.projectId))) {
+        await this.projectAccess.assertProjectAccess(pid, actor);
+      }
+    } else {
+      const projectId = this.assertUuid(args.projectId, 'projectId');
+      await this.projectAccess.assertProjectAccess(projectId, actor);
+      tasks = await this.prisma.task.findMany({
+        where: {
+          projectId,
+          ...(typeof args.status === 'string' ? { status: args.status } : {}),
+          ...(args.unassignedOnly === true ? { assigneeId: null } : {}),
+        },
+        select: { id: true, projectId: true, trackingCode: true, title: true },
+        take: 100,
+      });
+    }
+
+    if (tasks.length === 0) return { ok: true, assignedCount: 0, tasks: [] };
+
+    const assignee = await this.resolveTaskAssignee(
+      tasks[0].projectId,
+      actor,
+      typeof args.assigneeId === 'string' ? args.assigneeId : undefined,
+      typeof args.assigneeName === 'string' ? args.assigneeName : undefined,
+    );
+
+    await this.prisma.task.updateMany({
+      where: { id: { in: tasks.map((t) => t.id) } },
+      data: {
+        assigneeId: assignee.id,
+        assigneeType: assignee.type,
+        assigneeName: assignee.name,
+        assignees: [{ id: assignee.id, name: assignee.name, type: assignee.type }],
+      },
+    });
+
+    return {
+      ok: true,
+      assignedCount: tasks.length,
+      assignee,
+      tasks: tasks.map((t) => ({ id: t.id, trackingCode: t.trackingCode, title: t.title })),
+    };
+  }
+
+  private async deleteTask(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalAdmin(actor, 'delete tasks');
+    const taskId = this.assertUuid(args.taskId, 'taskId');
+    const existing = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, projectId: true, trackingCode: true, title: true },
+    });
+    if (!existing) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(existing.projectId, actor);
+    await this.prisma.task.delete({ where: { id: taskId } });
+    return { ok: true, deletedTaskId: existing.id, trackingCode: existing.trackingCode, title: existing.title };
+  }
+
+  private async startTaskTimer(args: Record<string, unknown>, actor: AuthActor) {
+    const taskId = this.assertUuid(args.taskId, 'taskId');
+    const task = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, projectId: true, trackingCode: true, title: true, status: true },
+    });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const now = new Date();
+    const activeLogs = await this.prisma.taskTimeLog.findMany({
+      where: { actorId: actor.id, endedAt: null },
+      select: { id: true, startedAt: true },
+    });
+
+    const log = await this.prisma.$transaction(async (tx) => {
+      for (const active of activeLogs) {
+        const secs = Math.max(0, Math.round((now.getTime() - active.startedAt.getTime()) / 1000));
+        await tx.taskTimeLog.update({
+          where: { id: active.id },
+          data: { endedAt: now, durationSeconds: secs },
+        });
+      }
+      if (task.status === 'todo') {
+        await tx.task.update({ where: { id: taskId }, data: { status: 'in_progress' } });
+      }
+      return tx.taskTimeLog.create({
+        data: {
+          taskId,
+          projectId: task.projectId,
+          actorId: actor.id,
+          actorType: actor.actorType,
+          actorName: actor.name ?? 'Member',
+          startedAt: now,
+        },
+        select: { id: true, startedAt: true },
+      });
+    });
+
+    return {
+      ok: true,
+      taskId: task.id,
+      trackingCode: task.trackingCode,
+      title: task.title,
+      stoppedPreviousCount: activeLogs.length,
+      startedAt: log.startedAt.toISOString(),
+    };
+  }
+
+  private async stopTaskTimer(args: Record<string, unknown>, actor: AuthActor) {
+    const taskId = typeof args.taskId === 'string' ? this.assertUuid(args.taskId, 'taskId') : undefined;
+    const now = new Date();
+    const activeLogs = await this.prisma.taskTimeLog.findMany({
+      where: {
+        actorId: actor.id,
+        endedAt: null,
+        ...(taskId ? { taskId } : {}),
+      },
+      include: { task: { select: { id: true, trackingCode: true, title: true } } },
+    });
+    if (activeLogs.length === 0) {
+      return { ok: true, stoppedCount: 0, message: 'No active timer found.' };
+    }
+    const note = typeof args.note === 'string' ? args.note.slice(0, 500) : undefined;
+    const stopped: Array<{ taskId: string; trackingCode: string | null; title: string; durationSeconds: number }> = [];
+    for (const log of activeLogs) {
+      const durationSeconds = Math.max(0, Math.round((now.getTime() - log.startedAt.getTime()) / 1000));
+      await this.prisma.taskTimeLog.update({
+        where: { id: log.id },
+        data: { endedAt: now, durationSeconds, ...(note ? { note } : {}) },
+      });
+      stopped.push({
+        taskId: log.task.id,
+        trackingCode: log.task.trackingCode,
+        title: log.task.title,
+        durationSeconds,
+      });
+    }
+    return { ok: true, stoppedCount: stopped.length, stopped };
+  }
+
+  private async addTaskNote(args: Record<string, unknown>, actor: AuthActor) {
+    const taskId = this.assertUuid(args.taskId, 'taskId');
+    const content = typeof args.content === 'string' ? args.content.trim() : '';
+    if (!content) throw new BadRequestException('content is required');
+    const task = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, projectId: true },
+    });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const note = await this.prisma.taskNote.create({
+      data: {
+        taskId,
+        authorId: actor.id,
+        authorType: actor.actorType,
+        authorName: actor.name ?? 'Member',
+        content: content.slice(0, 3000),
+      },
+      select: { id: true, content: true, createdAt: true },
+    });
+    return { ok: true, taskId, note };
+  }
+
+  private async addManualTimeLog(args: Record<string, unknown>, actor: AuthActor) {
+    const taskId = this.assertUuid(args.taskId, 'taskId');
+    const minutes = Number(args.durationMinutes);
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
+      throw new BadRequestException('durationMinutes must be between 1 and 1440');
+    }
+    const task = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, projectId: true, trackingCode: true, title: true },
+    });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const durationSeconds = Math.round(minutes * 60);
+    const endedAt = new Date();
+    const startedAt = new Date(endedAt.getTime() - durationSeconds * 1000);
+    const log = await this.prisma.taskTimeLog.create({
+      data: {
+        taskId,
+        projectId: task.projectId,
+        actorId: actor.id,
+        actorType: actor.actorType,
+        actorName: actor.name ?? 'Member',
+        startedAt,
+        endedAt,
+        durationSeconds,
+        note: typeof args.note === 'string' ? args.note.slice(0, 500) : null,
+        isManual: true,
+        billable: args.billable !== false,
+      },
+      select: { id: true, durationSeconds: true },
+    });
+    return { ok: true, taskId, trackingCode: task.trackingCode, logId: log.id, durationSeconds: log.durationSeconds };
+  }
+
+  // =========================================================================
+  // Batch 3: Epics, Notes, Meetings & Feedback
+  // =========================================================================
+
+  private async updateEpic(args: Record<string, unknown>, actor: AuthActor) {
+    const epicId = this.assertUuid(args.epicId, 'epicId');
+    const epic = await this.prisma.epic.findUnique({
+      where: { id: epicId },
+      select: { id: true, projectId: true },
+    });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectAccess(epic.projectId, actor);
+
+    const data: Record<string, unknown> = {};
+    if (typeof args.title === 'string' && args.title.trim()) data.name = args.title.trim().slice(0, 200);
+    if (typeof args.description === 'string') data.description = args.description.slice(0, 5000);
+    if (typeof args.status === 'string') data.status = args.status;
+    if (typeof args.priority === 'string') data.priority = args.priority;
+    if (typeof args.sortOrder === 'number' && Number.isFinite(args.sortOrder)) {
+      data.sortOrder = Math.max(0, Math.trunc(args.sortOrder));
+    }
+    if (Object.keys(data).length === 0) throw new BadRequestException('No updatable fields provided.');
+
+    const updated = await this.prisma.epic.update({
+      where: { id: epicId },
+      data,
+      select: { id: true, name: true, status: true, priority: true },
+    });
+    return { ok: true, epic: updated };
+  }
+
+  private async deleteEpic(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalAdmin(actor, 'delete epics');
+    const epicId = this.assertUuid(args.epicId, 'epicId');
+    const epic = await this.prisma.epic.findUnique({
+      where: { id: epicId },
+      select: { id: true, projectId: true, name: true },
+    });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectAccess(epic.projectId, actor);
+    await this.prisma.epic.delete({ where: { id: epicId } });
+    return { ok: true, deletedEpicId: epic.id, name: epic.name };
+  }
+
+  private async createNote(args: Record<string, unknown>, actor: AuthActor) {
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+    const title = typeof args.title === 'string' ? args.title.trim() : '';
+    if (!title) throw new BadRequestException('title is required');
+
+    const note = await this.prisma.projectNote.create({
+      data: {
+        projectId,
+        epicId: typeof args.epicId === 'string' ? this.assertUuid(args.epicId, 'epicId') : null,
+        title: title.slice(0, 200),
+        content: typeof args.content === 'string' ? args.content.slice(0, 20000) : '',
+        tags: this.asStringArray(args.tags).slice(0, 20),
+        isClientVisible: args.isClientVisible === true,
+        createdById: actor.id,
+        createdByName: actor.name ?? 'Member',
+      },
+      select: { id: true, title: true, status: true },
+    });
+    return { ok: true, note };
+  }
+
+  private async updateNote(args: Record<string, unknown>, actor: AuthActor) {
+    const noteId = this.assertUuid(args.noteId, 'noteId');
+    const existing = await this.prisma.projectNote.findUnique({
+      where: { id: noteId },
+      select: { id: true, projectId: true },
+    });
+    if (!existing) throw new NotFoundException('Note not found');
+    await this.projectAccess.assertProjectAccess(existing.projectId, actor);
+
+    const data: Record<string, unknown> = {};
+    if (typeof args.title === 'string' && args.title.trim()) data.title = args.title.trim().slice(0, 200);
+    if (typeof args.content === 'string') data.content = args.content.slice(0, 20000);
+    if (Array.isArray(args.tags)) data.tags = this.asStringArray(args.tags).slice(0, 20);
+    if (args.status === 'active' || args.status === 'archived') data.status = args.status;
+    if (typeof args.isClientVisible === 'boolean') data.isClientVisible = args.isClientVisible;
+    if (Object.keys(data).length === 0) throw new BadRequestException('No updatable fields provided.');
+
+    const updated = await this.prisma.projectNote.update({
+      where: { id: noteId },
+      data,
+      select: { id: true, title: true, status: true },
+    });
+    return { ok: true, note: updated };
+  }
+
+  private async deleteNote(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalAdmin(actor, 'delete notes');
+    const noteId = this.assertUuid(args.noteId, 'noteId');
+    const existing = await this.prisma.projectNote.findUnique({
+      where: { id: noteId },
+      select: { id: true, projectId: true, title: true },
+    });
+    if (!existing) throw new NotFoundException('Note not found');
+    await this.projectAccess.assertProjectAccess(existing.projectId, actor);
+    await this.prisma.projectNote.delete({ where: { id: noteId } });
+    return { ok: true, deletedNoteId: existing.id, title: existing.title };
+  }
+
+  private async createMeeting(args: Record<string, unknown>, actor: AuthActor) {
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+
+    const title = typeof args.title === 'string' ? args.title.trim() : '';
+    const agenda = typeof args.agenda === 'string' ? args.agenda.trim() : '';
+    const startAt = this.parseOptionalDate(args.startAt, 'startAt');
+    const endAt = this.parseOptionalDate(args.endAt, 'endAt');
+    if (!title || !agenda || !startAt || !endAt) {
+      throw new BadRequestException('title, agenda, startAt, and endAt are required');
+    }
+    if (endAt.getTime() <= startAt.getTime()) {
+      throw new BadRequestException('endAt must be after startAt');
+    }
+
+    const meeting = await this.prisma.projectMeeting.create({
+      data: {
+        projectId,
+        title: title.slice(0, 200),
+        agenda: agenda.slice(0, 3000),
+        meetingType: typeof args.meetingType === 'string' ? args.meetingType : 'discussion',
+        platform: typeof args.platform === 'string' ? args.platform : 'google_meet',
+        meetingUrl: typeof args.meetingUrl === 'string' ? args.meetingUrl.slice(0, 500) : null,
+        startAt,
+        endAt,
+        timezone: typeof args.timezone === 'string' ? args.timezone.slice(0, 60) : 'Asia/Kolkata',
+        createdById: actor.id,
+        createdByName: actor.name ?? 'Member',
+        createdByType: actor.actorType,
+      },
+      select: { id: true, title: true, startAt: true, endAt: true, status: true },
+    });
+    return { ok: true, meeting };
+  }
+
+  private async updateMeeting(args: Record<string, unknown>, actor: AuthActor) {
+    const meetingId = this.assertUuid(args.meetingId, 'meetingId');
+    const existing = await this.prisma.projectMeeting.findUnique({
+      where: { id: meetingId },
+      select: { id: true, projectId: true },
+    });
+    if (!existing) throw new NotFoundException('Meeting not found');
+    await this.projectAccess.assertProjectAccess(existing.projectId, actor);
+
+    const data: Record<string, unknown> = {
+      updatedById: actor.id,
+      updatedByName: actor.name ?? 'Member',
+    };
+    if (typeof args.title === 'string' && args.title.trim()) data.title = args.title.trim().slice(0, 200);
+    if (typeof args.agenda === 'string' && args.agenda.trim()) data.agenda = args.agenda.trim().slice(0, 3000);
+    if (typeof args.status === 'string') data.status = args.status;
+    if (typeof args.cancellationReason === 'string') data.cancellationReason = args.cancellationReason.slice(0, 500);
+    if (typeof args.meetingUrl === 'string') data.meetingUrl = args.meetingUrl.slice(0, 500);
+    if (args.startAt !== undefined) data.startAt = this.parseOptionalDate(args.startAt, 'startAt');
+    if (args.endAt !== undefined) data.endAt = this.parseOptionalDate(args.endAt, 'endAt');
+
+    const updated = await this.prisma.projectMeeting.update({
+      where: { id: meetingId },
+      data,
+      select: { id: true, title: true, status: true, startAt: true, endAt: true },
+    });
+    return { ok: true, meeting: updated };
+  }
+
+  private async deleteMeeting(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalAdmin(actor, 'delete meetings');
+    const meetingId = this.assertUuid(args.meetingId, 'meetingId');
+    const existing = await this.prisma.projectMeeting.findUnique({
+      where: { id: meetingId },
+      select: { id: true, projectId: true, title: true },
+    });
+    if (!existing) throw new NotFoundException('Meeting not found');
+    await this.projectAccess.assertProjectAccess(existing.projectId, actor);
+    await this.prisma.projectMeeting.delete({ where: { id: meetingId } });
+    return { ok: true, deletedMeetingId: existing.id, title: existing.title };
+  }
+
+  private async addStoryFeedback(args: Record<string, unknown>, actor: AuthActor) {
+    const storyId = this.assertUuid(args.storyId, 'storyId');
+    const body = typeof args.body === 'string' ? args.body.trim() : '';
+    if (!body) throw new BadRequestException('body is required');
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+      select: { id: true, projectId: true, trackingCode: true },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+
+    const authorType = actor.actorType === 'client' ? 'client' : actor.actorType === 'team_user' ? 'team_user' : 'freelancer';
+    const thread = await this.prisma.storyFeedbackThread.create({
+      data: {
+        storyId,
+        sectionType: typeof args.sectionType === 'string' ? args.sectionType : 'general',
+        createdByType: authorType,
+        createdById: actor.id,
+        createdByName: actor.name ?? 'Member',
+        messages: {
+          create: {
+            authorType,
+            authorId: actor.id,
+            authorName: actor.name ?? 'Member',
+            body: body.slice(0, 3000),
+          },
+        },
+      },
+      select: { id: true, status: true },
+    });
+    return { ok: true, storyId, trackingCode: story.trackingCode, threadId: thread.id };
+  }
+
+  private async addEpicFeedback(args: Record<string, unknown>, actor: AuthActor) {
+    const epicId = this.assertUuid(args.epicId, 'epicId');
+    const body = typeof args.body === 'string' ? args.body.trim() : '';
+    if (!body) throw new BadRequestException('body is required');
+    const epic = await this.prisma.epic.findUnique({
+      where: { id: epicId },
+      select: { id: true, projectId: true, name: true },
+    });
+    if (!epic) throw new NotFoundException('Epic not found');
+    await this.projectAccess.assertProjectAccess(epic.projectId, actor);
+
+    const authorType = actor.actorType === 'client' ? 'client' : actor.actorType === 'team_user' ? 'team_user' : 'admin';
+    const thread = await this.prisma.epicFeedbackThread.create({
+      data: {
+        epicId,
+        createdByType: authorType,
+        createdById: actor.id,
+        createdByName: actor.name ?? 'Member',
+        messages: {
+          create: {
+            authorType,
+            authorId: actor.id,
+            authorName: actor.name ?? 'Member',
+            body: body.slice(0, 3000),
+          },
+        },
+      },
+      select: { id: true, status: true },
+    });
+    return { ok: true, epicId, epicName: epic.name, threadId: thread.id };
+  }
+
+  // =========================================================================
+  // Batch 4: Inbox, Expenses & Notifications
+  // =========================================================================
+
+  private async createInboxItem(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalAdmin(actor, 'create inbox items');
+    const title = typeof args.title === 'string' ? args.title.trim() : '';
+    if (!title) throw new BadRequestException('title is required');
+    const item = await this.prisma.projectInboxItem.create({
+      data: {
+        ownerId: actor.id,
+        title: title.slice(0, 200),
+        description: typeof args.description === 'string' ? args.description.slice(0, 5000) : '',
+        type: typeof args.type === 'string' ? args.type.slice(0, 40) : 'idea',
+        priority: typeof args.priority === 'string' ? args.priority : 'medium',
+        notes: typeof args.notes === 'string' ? args.notes.slice(0, 5000) : '',
+      },
+      select: { id: true, title: true, type: true, status: true, priority: true },
+    });
+    return { ok: true, item };
+  }
+
+  private async updateInboxItem(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalAdmin(actor, 'update inbox items');
+    const inboxItemId = this.assertUuid(args.inboxItemId, 'inboxItemId');
+    const existing = await this.prisma.projectInboxItem.findUnique({
+      where: { id: inboxItemId },
+      select: { id: true, ownerId: true },
+    });
+    if (!existing) throw new NotFoundException('Inbox item not found');
+    if (!this.isSuperAdmin(actor) && existing.ownerId !== actor.id) {
+      throw new ForbiddenException('You do not have access to this inbox item.');
+    }
+
+    const data: Record<string, unknown> = {};
+    if (typeof args.title === 'string' && args.title.trim()) data.title = args.title.trim().slice(0, 200);
+    if (typeof args.description === 'string') data.description = args.description.slice(0, 5000);
+    if (typeof args.status === 'string') data.status = args.status.slice(0, 40);
+    if (typeof args.priority === 'string') data.priority = args.priority;
+    if (typeof args.notes === 'string') data.notes = args.notes.slice(0, 5000);
+    if (Object.keys(data).length === 0) throw new BadRequestException('No updatable fields provided.');
+
+    const updated = await this.prisma.projectInboxItem.update({
+      where: { id: inboxItemId },
+      data,
+      select: { id: true, title: true, status: true, priority: true },
+    });
+    return { ok: true, item: updated };
+  }
+
+  private async createExpense(args: Record<string, unknown>, actor: AuthActor) {
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    await this.assertOrgAccess(organizationId, actor);
+
+    const title = typeof args.title === 'string' ? args.title.trim() : '';
+    const category = typeof args.category === 'string' ? args.category : '';
+    const amount = Number(args.amount);
+    if (!title || !category || !Number.isFinite(amount) || amount <= 0) {
+      throw new BadRequestException('title, category, and positive amount are required');
+    }
+
+    const expenseDate = this.parseOptionalDate(args.expenseDate, 'expenseDate') ?? new Date();
+    const renewalDate = this.parseOptionalDate(args.renewalDate, 'renewalDate') ?? null;
+    const expense = await this.prisma.organizationExpense.create({
+      data: {
+        organizationId,
+        title: title.slice(0, 160),
+        category: category.slice(0, 32),
+        amount,
+        currency: typeof args.currency === 'string' ? args.currency.slice(0, 10) : 'INR',
+        expenseDate,
+        vendor: typeof args.vendor === 'string' ? args.vendor.slice(0, 120) : null,
+        billingCycle: typeof args.billingCycle === 'string' ? args.billingCycle : 'one_time',
+        renewalDate,
+        notes: typeof args.notes === 'string' ? args.notes.slice(0, 2000) : null,
+        createdById: actor.id,
+        createdByName: actor.name ?? 'Member',
+      },
+      select: { id: true, title: true, category: true, amount: true, currency: true },
+    });
+    return { ok: true, expense: { ...expense, amount: Number(expense.amount).toFixed(2) } };
+  }
+
+  private async updateExpense(args: Record<string, unknown>, actor: AuthActor) {
+    const expenseId = this.assertUuid(args.expenseId, 'expenseId');
+    const existing = await this.prisma.organizationExpense.findUnique({
+      where: { id: expenseId },
+      select: { id: true, organizationId: true },
+    });
+    if (!existing) throw new NotFoundException('Expense not found');
+    await this.assertOrgAccess(existing.organizationId, actor);
+
+    const data: Record<string, unknown> = {};
+    if (typeof args.title === 'string' && args.title.trim()) data.title = args.title.trim().slice(0, 160);
+    if (typeof args.category === 'string') data.category = args.category.slice(0, 32);
+    if (args.amount !== undefined) {
+      const amount = Number(args.amount);
+      if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException('amount must be positive');
+      data.amount = amount;
+    }
+    if (typeof args.currency === 'string') data.currency = args.currency.slice(0, 10);
+    if (typeof args.reimbursementStatus === 'string') data.reimbursementStatus = args.reimbursementStatus;
+    if (typeof args.vendor === 'string') data.vendor = args.vendor.slice(0, 120);
+    if (typeof args.notes === 'string') data.notes = args.notes.slice(0, 2000);
+    if (Object.keys(data).length === 0) throw new BadRequestException('No updatable fields provided.');
+
+    const updated = await this.prisma.organizationExpense.update({
+      where: { id: expenseId },
+      data,
+      select: { id: true, title: true, amount: true, currency: true, reimbursementStatus: true },
+    });
+    return { ok: true, expense: { ...updated, amount: Number(updated.amount).toFixed(2) } };
+  }
+
+  private async markNotificationsRead(args: Record<string, unknown>, actor: AuthActor) {
+    if (args.markAllRead === true) {
+      const result = await this.prisma.notification.updateMany({
+        where: { userId: actor.id, isRead: false },
+        data: { isRead: true },
+      });
+      return { ok: true, updatedCount: result.count };
+    }
+    if (typeof args.notificationId === 'string') {
+      const notificationId = this.assertUuid(args.notificationId, 'notificationId');
+      const result = await this.prisma.notification.updateMany({
+        where: { id: notificationId, userId: actor.id },
+        data: { isRead: true },
+      });
+      return { ok: true, updatedCount: result.count };
+    }
+    throw new BadRequestException('Provide notificationId or markAllRead: true');
   }
 }

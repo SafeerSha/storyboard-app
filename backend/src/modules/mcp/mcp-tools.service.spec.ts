@@ -60,8 +60,8 @@ describe('McpToolsService', () => {
     );
   });
 
-  it('registers all 17 expected MCP tools', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(17);
+  it('registers all 45 expected MCP tools', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(45);
     const names = MCP_TOOL_DEFINITIONS.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([
@@ -73,11 +73,39 @@ describe('McpToolsService', () => {
         'get_pending_reviews',
         'get_epic_spec',
         'create_epic',
+        'update_epic',
+        'delete_epic',
         'create_story',
         'update_story',
+        'delete_story',
+        'review_story',
+        'assign_story_reviewer',
+        'remove_story_reviewer',
+        'bulk_assign_stories',
         'add_acceptance_criteria',
+        'add_story_feedback',
+        'add_epic_feedback',
         'semantic_search',
         'list_tasks',
+        'create_task',
+        'update_task',
+        'bulk_assign_tasks',
+        'delete_task',
+        'start_task_timer',
+        'stop_task_timer',
+        'add_task_note',
+        'add_manual_time_log',
+        'create_note',
+        'update_note',
+        'delete_note',
+        'create_meeting',
+        'update_meeting',
+        'delete_meeting',
+        'create_inbox_item',
+        'update_inbox_item',
+        'create_expense',
+        'update_expense',
+        'mark_notifications_read',
         'get_project_analytics',
         'get_team_workload',
         'list_meetings',
@@ -402,5 +430,91 @@ describe('McpToolsService', () => {
         { id: 't1', actorType: 'team_user', role: 'member' },
       ),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('bulk assigns new bugs to current user via bulk_assign_stories', async () => {
+    const projectId = '33333333-3333-4333-8333-333333333333';
+    const bug1 = '44444444-4444-4444-8444-444444444441';
+    const bug2 = '44444444-4444-4444-8444-444444444442';
+    const teamUserId = '55555555-5555-4555-8555-555555555555';
+
+    projectAccessMock.assertProjectAccess.mockResolvedValue({ id: projectId });
+    prismaMock.story.findMany.mockResolvedValue([
+      { id: bug1, projectId, trackingCode: '797534', title: 'Contact Us 404' },
+      { id: bug2, projectId, trackingCode: '831399', title: 'Notification badges' },
+    ]);
+    (prismaMock as any).teamUser = {
+      findUnique: vi.fn().mockResolvedValue({ id: teamUserId, name: 'Safeer', username: 'safeer' }),
+    };
+    (prismaMock as any).storyReviewer = {
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      upsert: vi.fn().mockResolvedValue({}),
+    };
+
+    const result: any = await service.executeTool(
+      'bulk_assign_stories',
+      { projectId, storyType: 'bug', status: 'new', assigneeId: teamUserId },
+      freelancer,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.assignedCount).toBe(2);
+    expect(result.assignee).toEqual({ id: teamUserId, name: 'Safeer' });
+    expect((prismaMock as any).storyReviewer.upsert).toHaveBeenCalledTimes(2);
+    expect(projectAccessMock.assertProjectAccess).toHaveBeenCalledWith(projectId, freelancer);
+  });
+
+  it('denies destructive tools to client and team_user actors', async () => {
+    const storyId = '44444444-4444-4444-8444-444444444444';
+    await expect(
+      service.executeTool('delete_story', { storyId }, { id: 'c1', actorType: 'client', role: 'client' }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.executeTool('delete_task', { taskId: storyId }, { id: 't1', actorType: 'team_user', role: 'member' }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.executeTool('delete_epic', { epicId: storyId }, { id: 't1', actorType: 'team_user', role: 'member' }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('enforces portal separation on review_story', async () => {
+    const projectId = '33333333-3333-4333-8333-333333333333';
+    const storyId = '44444444-4444-4444-8444-444444444444';
+    projectAccessMock.assertProjectAccess.mockResolvedValue({ id: projectId });
+    prismaMock.story.findUnique = vi.fn().mockResolvedValue({ id: storyId, projectId, trackingCode: '123456', title: 'Test' });
+    prismaMock.story.update = vi.fn().mockResolvedValue({
+      id: storyId,
+      trackingCode: '123456',
+      title: 'Test',
+      teamReviewStatus: 'pending',
+      clientReviewStatus: 'approved',
+    });
+
+    await service.executeTool(
+      'review_story',
+      { storyId, decision: 'approved' },
+      { id: 'c1', actorType: 'client', role: 'client', name: 'Client A' },
+    );
+    expect(prismaMock.story.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ clientReviewStatus: 'approved' }),
+      }),
+    );
+  });
+
+  it('scopes mark_notifications_read strictly to actor.id', async () => {
+    (prismaMock as any).notification = {
+      updateMany: vi.fn().mockResolvedValue({ count: 3 }),
+    };
+    const result: any = await service.executeTool(
+      'mark_notifications_read',
+      { markAllRead: true },
+      freelancer,
+    );
+    expect(result).toEqual({ ok: true, updatedCount: 3 });
+    expect((prismaMock as any).notification.updateMany).toHaveBeenCalledWith({
+      where: { userId: freelancer.id, isRead: false },
+      data: { isRead: true },
+    });
   });
 });
