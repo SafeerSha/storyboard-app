@@ -43,7 +43,11 @@ import {
   UpdateAvatarStickerDto,
 } from './workspace.dto.js';
 
-const WRITE_MCP_TOOLS = new Set([
+export const WRITE_MCP_TOOLS = new Set([
+  'create_project',
+  'add_project_member',
+  'remove_project_member',
+  'delete_project',
   'create_epic',
   'update_epic',
   'delete_epic',

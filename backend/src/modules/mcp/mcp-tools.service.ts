@@ -13,6 +13,7 @@ import {
   type EmbeddingEntityType,
   EmbeddingsService,
 } from '../../common/services/embeddings.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 
 const SEARCH_ENTITY_TYPES: readonly EmbeddingEntityType[] = [
@@ -82,6 +83,74 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       'Retrieve comprehensive details for a specific project by UUID, including story status metrics, assigned team members, and client portal status. If projectId is omitted, returns the list of accessible projects so the user can pick one.',
     inputSchema: {
       type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'list_organizations',
+    description:
+      'List all organizations accessible to the authenticated user, including role, project count, and member count.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+      },
+    },
+  },
+  {
+    name: 'create_project',
+    description:
+      'Create a new Reqly project. Optionally attach it to an organizationId (otherwise auto-attaches to the user’s earliest active organization). Requires freelancer or super_admin role.',
+    inputSchema: {
+      type: 'object',
+      required: ['name'],
+      properties: {
+        name: { type: 'string', minLength: 1, maxLength: 120 },
+        description: { type: 'string', maxLength: 2000 },
+        status: {
+          type: 'string',
+          enum: ['active', 'completed', 'archived'],
+          default: 'active',
+        },
+        organizationId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'add_project_member',
+    description:
+      'Add an active member of the project’s organization to a project. Only the project owner or super_admin can add members.',
+    inputSchema: {
+      type: 'object',
+      required: ['projectId', 'userId'],
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        userId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'remove_project_member',
+    description:
+      'Remove a member from a project (cannot remove the project owner). Only the project owner or super_admin can remove members.',
+    inputSchema: {
+      type: 'object',
+      required: ['projectId', 'userId'],
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        userId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'delete_project',
+    description:
+      'Permanently delete a project and its nested epics, stories, and tasks. Only the project owner or super_admin can delete a project.',
+    inputSchema: {
+      type: 'object',
+      required: ['projectId'],
       properties: {
         projectId: { type: 'string', format: 'uuid' },
       },
@@ -859,6 +928,7 @@ export class McpToolsService {
     private readonly prisma: PrismaService,
     private readonly projectAccess: ProjectAccessService,
     @Optional() private readonly embeddings?: EmbeddingsService,
+    @Optional() private readonly realtime?: RealtimeService,
   ) {}
 
   private isSuperAdmin(actor: AuthActor): boolean {
@@ -946,6 +1016,16 @@ export class McpToolsService {
         return this.listMeetings(args, actor);
       case 'get_org_expenses_summary':
         return this.getOrgExpensesSummary(args, actor);
+      case 'list_organizations':
+        return this.listOrganizations(args, actor);
+      case 'create_project':
+        return this.createProject(args, actor);
+      case 'add_project_member':
+        return this.addProjectMember(args, actor);
+      case 'remove_project_member':
+        return this.removeProjectMember(args, actor);
+      case 'delete_project':
+        return this.deleteProject(args, actor);
       case 'assign_story_reviewer':
         return this.assignStoryReviewer(args, actor);
       case 'remove_story_reviewer':
@@ -2534,6 +2614,263 @@ export class McpToolsService {
     };
   }
 
+  private async listOrganizations(args: Record<string, unknown>, actor: AuthActor) {
+    if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
+      throw new ForbiddenException('Organizations are accessible only to freelancers and admins.');
+    }
+
+    const limit = this.clampInt(args.limit, 20, 1, 50);
+
+    if (this.isSuperAdmin(actor)) {
+      const orgs = await this.prisma.organization.findMany({
+        take: limit,
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          _count: { select: { projects: true, members: true } },
+        },
+      });
+      return {
+        organizations: orgs.map((org) => ({
+          id: org.id,
+          name: org.name,
+          slug: org.slug,
+          role: 'super_admin',
+          projectCount: org._count.projects,
+          memberCount: org._count.members,
+        })),
+      };
+    }
+
+    const memberships = await this.prisma.organizationMember.findMany({
+      where: { userId: actor.id, status: 'active' },
+      take: limit,
+      orderBy: { createdAt: 'asc' },
+      select: {
+        role: true,
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            _count: { select: { projects: true, members: true } },
+          },
+        },
+      },
+    });
+
+    return {
+      organizations: memberships.map((m) => ({
+        id: m.organization.id,
+        name: m.organization.name,
+        slug: m.organization.slug,
+        role: m.role,
+        projectCount: m.organization._count.projects,
+        memberCount: m.organization._count.members,
+      })),
+    };
+  }
+
+  private async createProject(args: Record<string, unknown>, actor: AuthActor) {
+    if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
+      throw new ForbiddenException('Only freelancers and admins can create projects.');
+    }
+
+    const name = typeof args.name === 'string' ? args.name.trim() : '';
+    if (!name || name.length > 120) {
+      throw new BadRequestException('Project name is required (1–120 characters).');
+    }
+
+    const description =
+      typeof args.description === 'string' && args.description.trim()
+        ? args.description.trim().slice(0, 2000)
+        : null;
+
+    const status =
+      typeof args.status === 'string' &&
+      ['active', 'completed', 'archived'].includes(args.status)
+        ? (args.status as 'active' | 'completed' | 'archived')
+        : 'active';
+
+    let organizationId: string | null = null;
+    if (
+      args.organizationId !== undefined &&
+      args.organizationId !== null &&
+      args.organizationId !== ''
+    ) {
+      const targetOrgId = this.assertUuid(args.organizationId, 'organizationId');
+      if (!this.isSuperAdmin(actor)) {
+        const member = await this.prisma.organizationMember.findFirst({
+          where: { organizationId: targetOrgId, userId: actor.id, status: 'active' },
+          select: { id: true },
+        });
+        if (!member) {
+          throw new ForbiddenException('You do not have access to this organization.');
+        }
+      } else {
+        const exists = await this.prisma.organization.findUnique({
+          where: { id: targetOrgId },
+          select: { id: true },
+        });
+        if (!exists) {
+          throw new NotFoundException('Organization not found.');
+        }
+      }
+      organizationId = targetOrgId;
+    } else {
+      const defaultMembership = await this.prisma.organizationMember.findFirst({
+        where: { userId: actor.id, status: 'active' },
+        orderBy: { createdAt: 'asc' },
+        select: { organizationId: true },
+      });
+      organizationId = defaultMembership?.organizationId ?? null;
+    }
+
+    const created = await this.prisma.project.create({
+      data: {
+        ownerId: actor.id,
+        organizationId,
+        name,
+        description,
+        status,
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        status: true,
+        organizationId: true,
+        organization: { select: { id: true, name: true, slug: true } },
+        createdAt: true,
+      },
+    });
+
+    this.embeddings?.syncEntitySafe({
+      projectId: created.id,
+      entityType: 'project',
+      entityId: created.id,
+      visibility: 'client',
+      text: `${created.name}${created.description ? `\n${created.description}` : ''}`,
+    });
+
+    return {
+      ok: true,
+      project: {
+        id: created.id,
+        name: created.name,
+        description: created.description,
+        status: created.status,
+        organizationId: created.organizationId,
+        organizationName: created.organization?.name ?? null,
+        url: `/project/${created.id}`,
+      },
+    };
+  }
+
+  private async addProjectMember(args: Record<string, unknown>, actor: AuthActor) {
+    if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
+      throw new ForbiddenException('Only project owners and admins can add members.');
+    }
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    const userId = this.assertUuid(args.userId, 'userId');
+    const project = await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
+
+    if (!project.organizationId) {
+      throw new BadRequestException(
+        'Project must belong to an organization before adding organization members.',
+      );
+    }
+
+    const membership = await this.prisma.organizationMember.findUnique({
+      where: {
+        organizationId_userId: {
+          organizationId: project.organizationId,
+          userId,
+        },
+      },
+      select: { status: true },
+    });
+    if (!membership || membership.status !== 'active') {
+      throw new ForbiddenException(
+        'Only active members of the project organization can be added to this project.',
+      );
+    }
+
+    const memberRow = await this.prisma.projectMember.upsert({
+      where: { projectId_userId: { projectId, userId } },
+      create: { projectId, userId, assignedBy: actor.id },
+      update: {},
+      include: {
+        user: { select: { id: true, name: true, email: true, role: true } },
+      },
+    });
+
+    this.realtime?.emitToProject(projectId, 'project:members_updated', { projectId });
+    this.realtime?.emitToUser(userId, 'project:list_updated', { projectId, action: 'added' });
+    if (userId !== actor.id) {
+      await this.realtime?.notifyUser({
+        userId,
+        type: 'project_member_added',
+        title: 'Added to Project',
+        message: `${actor.name} added you to project "${project.name}".`,
+        link: `/project/${projectId}`,
+      });
+    }
+
+    return {
+      ok: true,
+      projectId,
+      member: {
+        id: memberRow.user.id,
+        name: memberRow.user.name,
+        email: memberRow.user.email,
+        role: memberRow.user.role,
+      },
+    };
+  }
+
+  private async removeProjectMember(args: Record<string, unknown>, actor: AuthActor) {
+    if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
+      throw new ForbiddenException('Only project owners and admins can remove members.');
+    }
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    const userId = this.assertUuid(args.userId, 'userId');
+    const project = await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
+
+    if (project.ownerId && userId === project.ownerId) {
+      throw new BadRequestException(
+        'Project owner is always included in the project and cannot be removed.',
+      );
+    }
+
+    await this.prisma.projectMember.deleteMany({
+      where: { projectId, userId },
+    });
+    this.realtime?.emitToProject(projectId, 'project:members_updated', { projectId });
+    this.realtime?.emitToUser(userId, 'project:list_updated', { projectId, action: 'removed' });
+    return { ok: true, projectId, userId, removed: true };
+  }
+
+  private async deleteProject(args: Record<string, unknown>, actor: AuthActor) {
+    if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
+      throw new ForbiddenException('Only project owners and admins can delete projects.');
+    }
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    const project = await this.projectAccess.assertProjectOwnerOrAdmin(projectId, actor);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.teamUser.updateMany({
+        where: { projectId },
+        data: { projectId: null },
+      });
+      await tx.project.delete({ where: { id: projectId } });
+    });
+
+    return { ok: true, projectId, name: project.name, deleted: true };
+  }
+
   private async getOrgExpensesSummary(args: Record<string, unknown>, actor: AuthActor) {
     if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
       throw new BadRequestException('Organization expenses are available only to organization members.');
@@ -3117,7 +3454,31 @@ export class McpToolsService {
   // =========================================================================
 
   private async createTask(args: Record<string, unknown>, actor: AuthActor) {
-    const projectId = this.assertUuid(args.projectId, 'projectId');
+    let storyId: string | undefined;
+    if (typeof args.storyId === 'string' && args.storyId.trim()) {
+      storyId = this.assertUuid(args.storyId.trim(), 'storyId');
+    }
+
+    let projectId: string;
+    const rawProjectId =
+      typeof args.projectId === 'string' ? args.projectId.trim() : '';
+
+    if (storyId) {
+      const story = await this.prisma.story.findUnique({
+        where: { id: storyId },
+        select: { id: true, projectId: true },
+      });
+      if (!story) {
+        throw new NotFoundException('Story not found.');
+      }
+      if (rawProjectId && UUID_RE.test(rawProjectId) && rawProjectId !== story.projectId) {
+        throw new BadRequestException('Story does not belong to the specified project.');
+      }
+      projectId = story.projectId;
+    } else {
+      projectId = this.assertUuid(rawProjectId, 'projectId');
+    }
+
     await this.projectAccess.assertProjectAccess(projectId, actor);
 
     const title = typeof args.title === 'string' ? args.title.trim() : '';
@@ -3125,29 +3486,36 @@ export class McpToolsService {
       throw new BadRequestException('title must be between 1 and 300 characters');
     }
 
-    let storyId: string | undefined;
-    if (typeof args.storyId === 'string') {
-      storyId = this.assertUuid(args.storyId, 'storyId');
-      const story = await this.prisma.story.findFirst({
-        where: { id: storyId, projectId },
-        select: { id: true },
-      });
-      if (!story) throw new NotFoundException('Story not found in this project');
-    }
-
+    const rawAssigneeId =
+      typeof args.assigneeId === 'string' && args.assigneeId.trim()
+        ? args.assigneeId.trim()
+        : undefined;
+    const rawAssigneeName =
+      typeof args.assigneeName === 'string' && args.assigneeName.trim()
+        ? args.assigneeName.trim()
+        : undefined;
     const assignee =
-      args.assigneeId || args.assigneeName
+      rawAssigneeId || rawAssigneeName
         ? await this.resolveTaskAssignee(
             projectId,
             actor,
-            typeof args.assigneeId === 'string' ? args.assigneeId : undefined,
-            typeof args.assigneeName === 'string' ? args.assigneeName : undefined,
+            rawAssigneeId,
+            rawAssigneeName,
           )
         : null;
 
     const trackingCode = await generateUniqueTrackingCode(async (c) =>
       Boolean(await this.prisma.task.findUnique({ where: { trackingCode: c }, select: { id: true } })),
     );
+
+    const rawCategory =
+      typeof args.category === 'string' && args.category.trim()
+        ? args.category.trim()
+        : null;
+    const rawDueDate =
+      typeof args.dueDate === 'string' && args.dueDate.trim()
+        ? args.dueDate.trim()
+        : undefined;
 
     const task = await this.prisma.task.create({
       data: {
@@ -3156,10 +3524,10 @@ export class McpToolsService {
         trackingCode,
         title,
         description: typeof args.description === 'string' ? args.description.slice(0, 5000) : '',
-        status: typeof args.status === 'string' ? args.status : 'todo',
-        priority: typeof args.priority === 'string' ? args.priority : 'medium',
-        category: typeof args.category === 'string' ? args.category : null,
-        dueDate: this.parseOptionalDate(args.dueDate, 'dueDate') ?? null,
+        status: typeof args.status === 'string' && args.status.trim() ? args.status.trim() : 'todo',
+        priority: typeof args.priority === 'string' && args.priority.trim() ? args.priority.trim() : 'medium',
+        category: rawCategory,
+        dueDate: this.parseOptionalDate(rawDueDate, 'dueDate') ?? null,
         assigneeId: assignee?.id ?? null,
         assigneeType: assignee?.type ?? null,
         assigneeName: assignee?.name ?? null,
@@ -3176,6 +3544,11 @@ export class McpToolsService {
         priority: true,
         assigneeName: true,
       },
+    });
+
+    this.realtime?.emitToProject(projectId, 'task:updated', {
+      projectId,
+      taskId: task.id,
     });
 
     return { ok: true, task };
@@ -3318,7 +3691,7 @@ export class McpToolsService {
     const now = new Date();
     const activeLogs = await this.prisma.taskTimeLog.findMany({
       where: { actorId: actor.id, endedAt: null },
-      select: { id: true, startedAt: true },
+      select: { id: true, taskId: true, projectId: true, startedAt: true },
     });
 
     const log = await this.prisma.$transaction(async (tx) => {
@@ -3343,6 +3716,17 @@ export class McpToolsService {
         },
         select: { id: true, startedAt: true },
       });
+    });
+
+    for (const active of activeLogs) {
+      this.realtime?.emitToProject(active.projectId, 'task:updated', {
+        projectId: active.projectId,
+        taskId: active.taskId,
+      });
+    }
+    this.realtime?.emitToProject(task.projectId, 'task:updated', {
+      projectId: task.projectId,
+      taskId: task.id,
     });
 
     return {
@@ -3382,6 +3766,10 @@ export class McpToolsService {
         trackingCode: log.task.trackingCode,
         title: log.task.title,
         durationSeconds,
+      });
+      this.realtime?.emitToProject(log.projectId, 'task:updated', {
+        projectId: log.projectId,
+        taskId: log.task.id,
       });
     }
     return { ok: true, stoppedCount: stopped.length, stopped };

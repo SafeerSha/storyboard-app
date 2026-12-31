@@ -1,5 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { GoogleGenAI, type Content, type FunctionDeclaration } from '@google/genai';
+import {
+  GoogleGenAI,
+  Modality,
+  type Content,
+  type FunctionDeclaration,
+  type LiveCallbacks,
+  type Session,
+} from '@google/genai';
 
 export interface AgentToolCallRecord {
   tool: string;
@@ -23,6 +30,8 @@ export class AiService {
   private readonly logger = new Logger(AiService.name);
   private client: GoogleGenAI | null = null;
   private clientKey: string | null = null;
+  private liveClient: GoogleGenAI | null = null;
+  private liveClientKey: string | null = null;
 
   isConfigured(): boolean {
     return Boolean(process.env.GEMINI_API_KEY?.trim());
@@ -37,8 +46,89 @@ export class AiService {
     return this.client;
   }
 
+  private getLiveClient(): GoogleGenAI {
+    const apiKey = process.env.GEMINI_API_KEY!.trim();
+    if (!this.liveClient || this.liveClientKey !== apiKey) {
+      // Live API (BidiGenerateContent) requires v1beta on @google/genai v3+.
+      this.liveClient = new GoogleGenAI({
+        apiKey,
+        httpOptions: { apiVersion: 'v1beta' },
+      });
+      this.liveClientKey = apiKey;
+    }
+    return this.liveClient;
+  }
+
   private getModel(): string {
     return process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+  }
+
+  getLiveModel(): string {
+    return (
+      process.env.GEMINI_LIVE_MODEL?.trim() ||
+      'gemini-2.5-flash-native-audio-preview-09-2025'
+    );
+  }
+
+  async createLiveSession(params: {
+    systemInstruction: string;
+    tools?: Array<{
+      name: string;
+      description: string;
+      inputSchema: Record<string, unknown>;
+    }>;
+    voiceName?: string;
+    lang?: string;
+    temperature?: number;
+    callbacks: LiveCallbacks;
+  }): Promise<{ session: Session; model: string }> {
+    if (!this.isConfigured()) {
+      throw new Error('GEMINI_API_KEY is not configured');
+    }
+    const ai = this.getLiveClient();
+    const model = this.getLiveModel();
+    const functionDeclarations: FunctionDeclaration[] = (params.tools ?? []).map(
+      (tool) => ({
+        name: tool.name,
+        description: tool.description,
+        parametersJsonSchema: tool.inputSchema,
+      }),
+    );
+
+    const session = await ai.live.connect({
+      model,
+      callbacks: params.callbacks,
+      config: {
+        responseModalities: [Modality.AUDIO],
+        systemInstruction: params.systemInstruction,
+        temperature:
+          typeof params.temperature === 'number' ? params.temperature : 0.7,
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: {
+              voiceName:
+                params.voiceName ||
+                process.env.GEMINI_LIVE_VOICE?.trim() ||
+                'Aoede',
+            },
+          },
+        },
+        inputAudioTranscription: params.lang
+          ? {
+              languageCodes:
+                params.lang === 'ml-IN' ? ['ml-IN', 'en-IN'] : [params.lang],
+            }
+          : {},
+        outputAudioTranscription: params.lang
+          ? { languageCodes: [params.lang] }
+          : {},
+        ...(functionDeclarations.length > 0
+          ? { tools: [{ functionDeclarations }] }
+          : {}),
+      },
+    });
+
+    return { session, model };
   }
 
   getEmbeddingModel(): string {

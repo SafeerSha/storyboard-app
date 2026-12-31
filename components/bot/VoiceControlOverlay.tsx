@@ -20,6 +20,10 @@ import {
   matchLocalVoiceCommand,
   toSpokenSummary,
 } from "./voiceCommands";
+import {
+  useGeminiLiveVoice,
+  type LivePendingAction,
+} from "./useGeminiLiveVoice";
 import type { AgentPendingAction, CopilotMessage } from "./WorkspaceCopilot";
 
 type VoicePhase = "idle" | "listening" | "transcribing" | "thinking" | "speaking" | "error";
@@ -75,6 +79,10 @@ interface VoiceControlOverlayProps {
 }
 
 const ACTION_LABELS: Record<string, string> = {
+  create_project: "Create project",
+  add_project_member: "Add project member",
+  remove_project_member: "Remove project member",
+  delete_project: "Delete project",
   create_epic: "Create module",
   create_story: "Create story",
   update_story: "Update story",
@@ -84,6 +92,18 @@ const ACTION_LABELS: Record<string, string> = {
 const LANG_KEY = "reqly-voice-lang";
 const MUTE_KEY = "reqly-voice-muted";
 const ENGINE_KEY = "reqly-voice-engine";
+const MODE_KEY = "reqly-voice-mode";
+const VOICE_KEY = "reqly-voice-name";
+const LIVE_VOICES = [
+  "Aoede",
+  "Kore",
+  "Zephyr",
+  "Leda",
+  "Puck",
+  "Charon",
+  "Fenrir",
+  "Orus",
+] as const;
 
 function pickAudioMimeType(): string {
   if (typeof MediaRecorder === "undefined") return "";
@@ -128,6 +148,16 @@ export function VoiceControlOverlay({
   const [confirming, setConfirming] = useState(false);
   const [activeEngine, setActiveEngine] = useState<"speech" | "recorder">("speech");
   const [micLevel, setMicLevel] = useState(0);
+  const [voiceMode, setVoiceMode] = useState<"live" | "classic">("live");
+  const [voiceName, setVoiceName] = useState<string>("Aoede");
+  const [liveUserText, setLiveUserText] = useState("");
+  const [liveModelText, setLiveModelText] = useState("");
+  const [liveRevealedChars, setLiveRevealedChars] = useState(0);
+  const [livePendingActions, setLivePendingActions] = useState<LivePendingAction[]>([]);
+  const liveTurnResetRef = useRef(false);
+  const liveRevealFloatRef = useRef(0);
+  const liveUserFinalRef = useRef("");
+  const liveCaptionSeenRef = useRef(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -164,6 +194,13 @@ export function VoiceControlOverlay({
       setMuted(window.localStorage.getItem(MUTE_KEY) === "1");
       if (window.localStorage.getItem(ENGINE_KEY) === "recorder") {
         setActiveEngine("recorder");
+      }
+      if (window.localStorage.getItem(MODE_KEY) === "classic") {
+        setVoiceMode("classic");
+      }
+      const savedVoice = window.localStorage.getItem(VOICE_KEY);
+      if (savedVoice && (LIVE_VOICES as readonly string[]).includes(savedVoice)) {
+        setVoiceName(savedVoice);
       }
     } catch {
       // Ignore storage access errors
@@ -919,27 +956,235 @@ export function VoiceControlOverlay({
 
   startListeningRef.current = startListening;
 
+  const live = useGeminiLiveVoice({
+    lang,
+    voiceName,
+    projectId: activeProjectId,
+    conversationId,
+    muted,
+    onConversationId: (id) => {
+      if (id && id !== conversationId) {
+        setConversationId(id);
+        onRefreshHistory();
+      }
+    },
+    onUserTranscript: (text, interim) => {
+      if (liveTurnResetRef.current) {
+        liveTurnResetRef.current = false;
+        setLiveModelText("");
+        setLiveUserText("");
+        liveUserFinalRef.current = "";
+        liveCaptionSeenRef.current = false;
+        setLiveRevealedChars(0);
+        liveRevealFloatRef.current = 0;
+      }
+      if (interim) {
+        liveCaptionSeenRef.current = true;
+        const combined = `${liveUserFinalRef.current}${liveUserFinalRef.current ? " " : ""}${text}`.trim();
+        setLiveUserText(combined);
+      } else {
+        liveCaptionSeenRef.current = true;
+        liveUserFinalRef.current = `${liveUserFinalRef.current ? `${liveUserFinalRef.current} ` : ""}${text}`.trim();
+        setLiveUserText(liveUserFinalRef.current);
+        const local = matchLocalVoiceCommand(text);
+        if (local) {
+          if (local.type === "navigate" && isAllowedVoiceRoute(local.path)) {
+            router.push(local.path);
+            setStatusNote(`Navigated to ${local.label}`);
+          } else if (local.type === "theme") {
+            setTheme(local.theme);
+            setStatusNote(local.label);
+          } else if (local.type === "copilot" && local.action === "close") {
+            onClose();
+          } else if (local.type === "copilot" && local.action === "open_chat") {
+            onSwitchToChat();
+          } else if (local.type === "copilot" && local.action === "open_history") {
+            onOpenHistory();
+          }
+        }
+      }
+    },
+    onModelTranscript: (text) => {
+      setLiveModelText((prev) => (prev ? `${prev}${text}` : text));
+    },
+    onPendingAction: (action) => {
+      setLivePendingActions((prev) => [
+        ...prev.filter((a) => a.tool !== action.tool && a.id !== action.id),
+        action,
+      ]);
+      setStatusNote(
+        action.requiresTap
+          ? "Tap Confirm on screen to complete this delete action."
+          : "Say “confirm” or tap Confirm on screen.",
+      );
+    },
+    onActionResolved: (ev) => {
+      setLivePendingActions((prev) =>
+        prev.filter((a) => a.id !== ev.id && a.tool !== ev.tool),
+      );
+      if (ev.status === "confirmed") {
+        setStatusNote(
+          ev.ok
+            ? "Confirmed by voice — done."
+            : ev.error || "Could not complete that action.",
+        );
+        if (
+          ev.ok &&
+          (ev.tool === "start_task_timer" || ev.tool === "stop_task_timer")
+        ) {
+          window.dispatchEvent(new CustomEvent("reqly:timer-changed"));
+        }
+      } else {
+        setStatusNote("Cancelled.");
+      }
+    },
+    onTurnComplete: () => {
+      liveTurnResetRef.current = true;
+    },
+    onInterrupted: () => {
+      liveTurnResetRef.current = true;
+    },
+    onFallback: (reason) => {
+      if (!isOpenRef.current) return;
+      setVoiceMode("classic");
+      setStatusNote(reason);
+      setTimeout(() => {
+        if (isOpenRef.current) startListeningRef.current();
+      }, 150);
+    },
+  });
+
   // Auto-start listening when opened via user click on the Voice button
   useEffect(() => {
     if (!isOpen) {
+      live.stop();
       stopListening(true);
       stopSpeaking();
       setPhase("idle");
       setTranscript("");
+      setLiveUserText("");
+      liveUserFinalRef.current = "";
+      liveCaptionSeenRef.current = false;
+      setLiveModelText("");
+      setLiveRevealedChars(0);
+      liveRevealFloatRef.current = 0;
+      setLivePendingActions([]);
       setStatusNote(null);
       return;
     }
 
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    startListening();
+    if (voiceMode === "live") {
+      stopListening(true);
+      stopSpeaking();
+      void live.start();
+    } else {
+      live.stop();
+      startListening();
+    }
 
     return () => {
       document.body.style.overflow = originalOverflow;
+      live.stop();
       stopListening(true);
       stopSpeaking();
     };
-  }, [isOpen, startListening, stopListening, stopSpeaking]);
+  }, [isOpen, voiceMode, startListening, stopListening, stopSpeaking]);
+
+  // Display-only real-time SpeechRecognition sidecar for instant word-by-word user captions in Live mode.
+  // Never sends commands or confirms actions — Gemini Live remains the sole source of truth.
+  useEffect(() => {
+    if (!isOpen || voiceMode !== "live" || live.status !== "listening") return;
+    const win = window as SpeechWindow;
+    const SpeechCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechCtor) return;
+
+    let cancelled = false;
+    let rec: SpeechRecognitionLike | null = null;
+    try {
+      rec = new SpeechCtor();
+      rec.lang = lang;
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (event) => {
+        if (cancelled || liveCaptionSeenRef.current) return;
+        let combined = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          combined += `${event.results[i][0]?.transcript ?? ""} `;
+        }
+        const trimmed = combined.trim();
+        if (trimmed) {
+          if (liveTurnResetRef.current) {
+            liveTurnResetRef.current = false;
+            setLiveModelText("");
+            liveUserFinalRef.current = "";
+            setLiveRevealedChars(0);
+            liveRevealFloatRef.current = 0;
+          }
+          setLiveUserText(trimmed);
+        }
+      };
+      rec.onerror = () => {
+        // Silently ignore in Brave / Firefox / when mic is busy
+      };
+      rec.onend = () => {
+        // Do not aggressively loop; restarts naturally on next listening turn
+      };
+      rec.start();
+    } catch {
+      rec = null;
+    }
+
+    return () => {
+      cancelled = true;
+      if (rec) {
+        rec.onresult = null;
+        rec.onerror = null;
+        rec.onend = null;
+        try {
+          rec.abort();
+        } catch {
+          // Ignore abort errors
+        }
+      }
+    };
+  }, [isOpen, voiceMode, live.status, lang]);
+
+  // Smooth blurry word-by-word reveal synced to Gemini Live audio playback
+  useEffect(() => {
+    if (voiceMode !== "live" || !liveModelText) return;
+
+    // When muted or speaking finishes, reveal any remaining words cleanly
+    if (muted || live.status !== "speaking") {
+      if (live.status === "listening" && liveRevealFloatRef.current > 0) {
+        liveRevealFloatRef.current = liveModelText.length;
+        setLiveRevealedChars(liveModelText.length);
+      }
+      return;
+    }
+
+    let rafId = 0;
+    let lastNow = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(64, Math.max(8, now - lastNow));
+      lastNow = now;
+      const target = liveModelText.length;
+      const cur = liveRevealFloatRef.current;
+      if (cur < target) {
+        // ~15 chars/sec natural speaking cadence, gently catching up if far behind
+        const gap = target - cur;
+        const speed = gap > 90 ? 28 : 15;
+        const next = Math.min(target, cur + (speed * dt) / 1000);
+        liveRevealFloatRef.current = next;
+        const rounded = Math.ceil(next);
+        setLiveRevealedChars((prev) => (rounded > prev ? rounded : prev));
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [voiceMode, liveModelText, live.status, muted]);
 
   // Keyboard shortcuts: Escape closes, Space toggles mic when not typing
   useEffect(() => {
@@ -1013,28 +1258,96 @@ export function VoiceControlOverlay({
     } catch {
       // Ignore storage errors
     }
-    if (phase === "listening") {
+    if (voiceMode === "live" && isOpen) {
+      setLiveUserText("");
+      liveUserFinalRef.current = "";
+      liveCaptionSeenRef.current = false;
+      setLiveModelText("");
+      setLiveRevealedChars(0);
+      liveRevealFloatRef.current = 0;
+      setTimeout(() => {
+        if (isOpenRef.current) void live.start();
+      }, 80);
+    } else if (phase === "listening") {
       stopListening(true);
       setTimeout(() => startListening(), 120);
     }
   };
 
+  const toggleMode = () => {
+    setVoiceMode((prev) => {
+      const next = prev === "live" ? "classic" : "live";
+      try {
+        window.localStorage.setItem(MODE_KEY, next);
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const cycleVoice = () => {
+    const idx = LIVE_VOICES.indexOf(voiceName as (typeof LIVE_VOICES)[number]);
+    const next = LIVE_VOICES[(idx + 1) % LIVE_VOICES.length];
+    setVoiceName(next);
+    try {
+      window.localStorage.setItem(VOICE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+    if (voiceMode === "live" && isOpen) {
+      setLiveUserText("");
+      liveUserFinalRef.current = "";
+      liveCaptionSeenRef.current = false;
+      setLiveModelText("");
+      setStatusNote(`Switched voice to ${next}`);
+      setTimeout(() => {
+        if (isOpenRef.current) void live.start();
+      }, 80);
+    }
+  };
+
+  const effectivePhase: VoicePhase =
+    voiceMode === "live"
+      ? live.status === "connecting"
+        ? "thinking"
+        : live.status === "speaking"
+          ? "speaking"
+          : live.status === "listening"
+            ? "listening"
+            : live.status === "error"
+              ? "error"
+              : "idle"
+      : phase;
+
+  const effectiveMicLevel = voiceMode === "live" ? live.micLevel : micLevel;
+
   const badgeLabel =
-    phase === "listening"
-      ? activeEngine === "recorder"
-        ? "Recording"
-        : "Listening"
-      : phase === "transcribing"
-        ? "Transcribing"
-        : phase === "thinking"
-          ? "Thinking"
-          : phase === "speaking"
-            ? "Speaking"
-            : phase === "error"
+    voiceMode === "live"
+      ? live.status === "connecting"
+        ? "Connecting"
+        : live.status === "speaking"
+          ? "Speaking"
+          : live.status === "listening"
+            ? "Live"
+            : live.status === "error"
               ? "Paused"
-              : supported
-                ? "Ready"
-                : "Type Mode";
+              : "Ready"
+      : phase === "listening"
+        ? activeEngine === "recorder"
+          ? "Recording"
+          : "Listening"
+        : phase === "transcribing"
+          ? "Transcribing"
+          : phase === "thinking"
+            ? "Thinking"
+            : phase === "speaking"
+              ? "Speaking"
+              : phase === "error"
+                ? "Paused"
+                : supported
+                  ? "Ready"
+                  : "Type Mode";
 
   const handleConfirmClick = async () => {
     if (!lastReply || confirming) return;
@@ -1050,6 +1363,16 @@ export function VoiceControlOverlay({
   };
 
   const handleMicToggle = () => {
+    if (voiceMode === "live") {
+      if (live.status === "speaking") {
+        live.interrupt();
+      } else if (live.status === "listening" || live.status === "connecting") {
+        live.stop();
+      } else {
+        void live.start();
+      }
+      return;
+    }
     if (phase === "listening") {
       if (mediaRecorderRef.current?.state === "recording") {
         stopListening(false);
@@ -1126,6 +1449,26 @@ export function VoiceControlOverlay({
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5">
+          {voiceMode === "live" && (
+            <button
+              type="button"
+              onClick={cycleVoice}
+              className="reqly-halo-action-pill rounded-full px-2.5 py-1.5 text-[11px] font-mono text-stone-200 transition cursor-pointer"
+              title="Cycle Gemini Live voice"
+            >
+              {voiceName}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleMode}
+            className="reqly-halo-action-pill rounded-full px-2.5 py-1.5 text-[11px] font-mono text-stone-200 transition cursor-pointer"
+            title="Switch between Live streaming and Classic voice mode"
+          >
+            {voiceMode === "live" ? "LIVE" : "CLASSIC"}
+          </button>
+
           <button
             type="button"
             onClick={toggleLang}
@@ -1201,17 +1544,17 @@ export function VoiceControlOverlay({
         >
           <div
             className={`absolute inset-x-4 inset-y-2 rounded-full blur-3xl pointer-events-none transition-all duration-500 ${
-              phase === "listening"
+              effectivePhase === "listening"
                 ? "bg-orange-500/35 opacity-100 scale-105"
-                : phase === "speaking"
+                : effectivePhase === "speaking"
                   ? "bg-orange-500/30 opacity-100 scale-105"
-                  : phase === "thinking" || phase === "transcribing"
+                  : effectivePhase === "thinking" || effectivePhase === "transcribing"
                     ? "bg-amber-500/25 opacity-100"
                     : "bg-orange-500/18 opacity-80"
             }`}
           />
 
-          {phase === "listening" || phase === "speaking" ? (
+          {effectivePhase === "listening" || effectivePhase === "speaking" ? (
             /* Enhanced Frameless Firefly Arc (7 luminous sparks + whisper filament) */
             <div className="relative flex h-24 w-48 sm:w-56 items-center justify-center" aria-hidden="true">
               {/* Micro ambient dust particles */}
@@ -1236,12 +1579,14 @@ export function VoiceControlOverlay({
                   { size: "h-1.5 w-1.5", offset: 22, delay: 1.08, weight: 0.55 },
                 ].map((spark, idx) => {
                   const isCenter = idx === 3;
-                  const reactive = phase === "listening" && activeEngine === "recorder";
+                  const reactive =
+                    effectivePhase === "listening" &&
+                    (voiceMode === "live" || activeEngine === "recorder");
                   const dynamicLift = reactive
-                    ? Math.round(micLevel * 18 * spark.weight)
+                    ? Math.round(effectiveMicLevel * 18 * spark.weight)
                     : 0;
                   const dynamicScale = reactive
-                    ? +(0.88 + micLevel * 0.55 * spark.weight).toFixed(2)
+                    ? +(0.88 + effectiveMicLevel * 0.55 * spark.weight).toFixed(2)
                     : undefined;
                   return (
                     <span
@@ -1258,7 +1603,7 @@ export function VoiceControlOverlay({
                           ? {
                               marginTop: `${spark.offset}px`,
                               transform: `translateY(-${dynamicLift}px) scale(${dynamicScale})`,
-                              opacity: 0.7 + Math.min(0.3, micLevel * 0.5),
+                              opacity: 0.7 + Math.min(0.3, effectiveMicLevel * 0.5),
                             }
                           : {
                               marginTop: `${spark.offset}px`,
@@ -1270,7 +1615,7 @@ export function VoiceControlOverlay({
                 })}
               </div>
             </div>
-          ) : phase === "thinking" || phase === "transcribing" ? (
+          ) : effectivePhase === "thinking" || effectivePhase === "transcribing" ? (
             /* Frameless Swirling Firefly Cluster (cohesive thinking state — no box!) */
             <div className="relative flex h-24 w-24 items-center justify-center" aria-hidden="true">
               {/* Outer orbit ring of 3 warm sparks */}
@@ -1299,6 +1644,158 @@ export function VoiceControlOverlay({
 
         {/* Live Transcript / Status Caption */}
         <div className="max-w-[640px] w-full space-y-2">
+          {voiceMode === "live" ? (
+            <div className="space-y-3">
+              {live.status === "connecting" && (
+                <p className="reqly-shimmer-text text-base sm:text-lg font-medium">
+                  Connecting live voice…
+                </p>
+              )}
+              {live.status === "error" && (
+                <p className="text-base sm:text-lg font-medium text-amber-300">
+                  {live.errorNote || statusNote || "Live voice paused. Tap mic to reconnect."}
+                </p>
+              )}
+              {live.status !== "connecting" && live.status !== "error" && (
+                <>
+                  {liveUserText ? (
+                    <div
+                      className="max-h-[4rem] overflow-hidden flex flex-col justify-end mx-auto max-w-[540px]"
+                      style={{
+                        maskImage:
+                          "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 35%, black 100%)",
+                        WebkitMaskImage:
+                          "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.45) 35%, black 100%)",
+                      }}
+                    >
+                      <p className="text-xs sm:text-[13px] font-sans italic tracking-wide text-amber-200/80 leading-relaxed">
+                        {liveUserText}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-base sm:text-lg font-medium tracking-tight text-stone-300">
+                      Always listening… just talk or interrupt anytime
+                    </p>
+                  )}
+                  {liveModelText && (
+                    <p className="text-sm sm:text-base text-stone-100 leading-relaxed whitespace-pre-line font-normal drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)]">
+                      {(() => {
+                        const tokens = liveModelText.split(/(\s+)/);
+                        let offset = 0;
+                        return tokens.map((tok, idx) => {
+                          const wordStart = offset;
+                          offset += tok.length;
+                          if (/^\s+$/.test(tok)) {
+                            return <React.Fragment key={idx}>{tok}</React.Fragment>;
+                          }
+                          const visible =
+                            muted ||
+                            live.status !== "speaking" ||
+                            wordStart < liveRevealedChars;
+                          return (
+                            <span
+                              key={idx}
+                              className={`reqly-word ${visible ? "reqly-word-visible" : "reqly-word-hidden"}`}
+                            >
+                              {tok}
+                            </span>
+                          );
+                        });
+                      })()}
+                    </p>
+                  )}
+                </>
+              )}
+
+              {livePendingActions.length > 0 && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-950/25 p-3 space-y-2 text-left max-w-[460px] mx-auto">
+                  <div className="flex items-start gap-2 text-amber-200">
+                    <ShieldAlert size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                    <ul className="text-xs space-y-0.5">
+                      {livePendingActions.map((act) => (
+                        <li key={act.id}>
+                          • {ACTION_LABELS[act.tool] ?? act.tool.replace(/_/g, " ")}
+                          {typeof act.args?.title === "string" ? `: “${act.args.title}”` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={confirming}
+                      onClick={async () => {
+                        setConfirming(true);
+                        try {
+                          for (const act of livePendingActions) {
+                            const ok = await live.confirmAction(act.id);
+                            if (
+                              ok &&
+                              (act.tool === "start_task_timer" ||
+                                act.tool === "stop_task_timer")
+                            ) {
+                              window.dispatchEvent(
+                                new CustomEvent("reqly:timer-changed"),
+                              );
+                            }
+                          }
+                          setLivePendingActions([]);
+                          setStatusNote("Changes applied.");
+                        } finally {
+                          setConfirming(false);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#F97316] hover:bg-[#EA580C] px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Check size={12} />
+                      <span>Confirm & Execute</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={confirming}
+                      onClick={() => {
+                        for (const act of livePendingActions) live.dismissAction(act.id);
+                        setLivePendingActions([]);
+                      }}
+                      className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-stone-300 hover:text-white transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {live.status === "listening" && !liveUserText && !liveModelText && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+                  {[
+                    "List active tasks",
+                    "Any open bugs?",
+                    "Who is working on what?",
+                    "Open flow map",
+                  ].map((sample) => (
+                    <button
+                      key={sample}
+                      type="button"
+                      onClick={() => {
+                        const local = matchLocalVoiceCommand(sample);
+                        if (local && local.type === "navigate" && isAllowedVoiceRoute(local.path)) {
+                          router.push(local.path);
+                          setStatusNote(`Navigated to ${local.label}`);
+                          return;
+                        }
+                        setLiveUserText(sample);
+                        live.sendText(sample);
+                      }}
+                      className="reqly-halo-action-pill rounded-full px-3 py-1.5 text-[11px] font-medium text-stone-300 hover:text-white transition cursor-pointer"
+                    >
+                      “{sample}”
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
           {phase === "listening" && (
             <p className="text-lg sm:text-2xl font-medium tracking-tight text-white min-h-[2rem]">
               {transcript ? (
@@ -1465,6 +1962,8 @@ export function VoiceControlOverlay({
 
           {lastReply && statusNote && (
             <p className="text-xs text-amber-300/90 pt-1">{statusNote}</p>
+          )}
+            </>
           )}
         </div>
       </div>

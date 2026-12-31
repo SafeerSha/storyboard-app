@@ -5,11 +5,13 @@ import { MCP_TOOL_DEFINITIONS, McpToolsService } from './mcp-tools.service.js';
 describe('McpToolsService', () => {
   const projectAccessMock = {
     assertProjectAccess: vi.fn(),
+    assertProjectOwnerOrAdmin: vi.fn(),
     getAccessibleProjectIds: vi.fn().mockResolvedValue([]),
   };
 
   const embeddingsMock = {
     searchSimilar: vi.fn().mockResolvedValue([]),
+    syncEntitySafe: vi.fn(),
   };
 
   const prismaMock = {
@@ -60,13 +62,18 @@ describe('McpToolsService', () => {
     );
   });
 
-  it('registers all 45 expected MCP tools', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(45);
+  it('registers all 50 expected MCP tools', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(50);
     const names = MCP_TOOL_DEFINITIONS.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([
         'list_projects',
         'get_project_details',
+        'list_organizations',
+        'create_project',
+        'add_project_member',
+        'remove_project_member',
+        'delete_project',
         'list_epics',
         'list_stories',
         'get_story_details',
@@ -516,5 +523,127 @@ describe('McpToolsService', () => {
       where: { userId: freelancer.id, isRead: false },
       data: { isRead: true },
     });
+  });
+
+  it('list_organizations returns active memberships for freelancer and blocks clients', async () => {
+    await expect(
+      service.executeTool('list_organizations', {}, {
+        id: 'c1',
+        actorType: 'client',
+        role: 'client',
+        name: 'Client A',
+      }),
+    ).rejects.toThrow();
+
+    (prismaMock as any).organizationMember = {
+      findMany: vi.fn().mockResolvedValue([
+        {
+          role: 'owner',
+          organization: {
+            id: '77777777-7777-4777-8777-777777777777',
+            name: 'Xmiravo',
+            slug: 'xmiravo',
+            _count: { projects: 4, members: 3 },
+          },
+        },
+      ]),
+    };
+
+    const res: any = await service.executeTool('list_organizations', {}, freelancer);
+    expect(res.organizations).toEqual([
+      {
+        id: '77777777-7777-4777-8777-777777777777',
+        name: 'Xmiravo',
+        slug: 'xmiravo',
+        role: 'owner',
+        projectCount: 4,
+        memberCount: 3,
+      },
+    ]);
+  });
+
+  it('create_project enforces org membership and rejects unauthorized actors', async () => {
+    const orgId = '77777777-7777-4777-8777-777777777777';
+    await expect(
+      service.executeTool(
+        'create_project',
+        { name: 'Secret Project' },
+        { id: 'c1', actorType: 'client', role: 'client', name: 'Client A' },
+      ),
+    ).rejects.toThrow();
+
+    (prismaMock as any).organizationMember = {
+      findFirst: vi.fn().mockResolvedValueOnce(null),
+    };
+    await expect(
+      service.executeTool(
+        'create_project',
+        { name: 'Cross Org', organizationId: orgId },
+        freelancer,
+      ),
+    ).rejects.toThrow();
+
+    (prismaMock as any).organizationMember = {
+      findFirst: vi.fn().mockResolvedValueOnce({ id: 'm1' }),
+    };
+    (prismaMock as any).project = {
+      create: vi.fn().mockResolvedValue({
+        id: '88888888-8888-4888-8888-888888888888',
+        name: 'New App',
+        description: 'MVP',
+        status: 'active',
+        organizationId: orgId,
+        organization: { id: orgId, name: 'Xmiravo', slug: 'xmiravo' },
+        createdAt: new Date(),
+      }),
+    };
+
+    const res: any = await service.executeTool(
+      'create_project',
+      { name: 'New App', description: 'MVP', organizationId: orgId },
+      freelancer,
+    );
+    expect(res.ok).toBe(true);
+    expect(res.project.name).toBe('New App');
+    expect(res.project.organizationId).toBe(orgId);
+  });
+
+  it('add_project_member, remove_project_member, and delete_project enforce owner/org rules', async () => {
+    const projectId = '88888888-8888-4888-8888-888888888888';
+    const orgId = '77777777-7777-4777-8777-777777777777';
+    const userId = '99999999-9999-4999-8999-999999999999';
+
+    // Non-owner/client blocked on all three
+    await expect(
+      service.executeTool('add_project_member', { projectId, userId }, { id: 'c1', actorType: 'client', role: 'client', name: 'C' }),
+    ).rejects.toThrow();
+    await expect(
+      service.executeTool('delete_project', { projectId }, { id: 'c1', actorType: 'client', role: 'client', name: 'C' }),
+    ).rejects.toThrow();
+
+    // Cannot remove project owner
+    projectAccessMock.assertProjectOwnerOrAdmin.mockResolvedValue({
+      id: projectId,
+      name: 'App',
+      ownerId: freelancer.id,
+      organizationId: orgId,
+    });
+    await expect(
+      service.executeTool('remove_project_member', { projectId, userId: freelancer.id }, freelancer),
+    ).rejects.toThrow();
+
+    // add_project_member blocks non-org member
+    (prismaMock as any).organizationMember = {
+      findUnique: vi.fn().mockResolvedValueOnce(null),
+    };
+    await expect(
+      service.executeTool('add_project_member', { projectId, userId }, freelancer),
+    ).rejects.toThrow();
+
+    // delete_project runs transaction cleanly for owner
+    (prismaMock as any).teamUser = { updateMany: vi.fn().mockResolvedValue({ count: 0 }) };
+    (prismaMock as any).project = { delete: vi.fn().mockResolvedValue({ id: projectId }) };
+    const delRes: any = await service.executeTool('delete_project', { projectId }, freelancer);
+    expect(delRes).toEqual({ ok: true, projectId, name: 'App', deleted: true });
   });
 });

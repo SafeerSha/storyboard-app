@@ -13,6 +13,8 @@ import {
   ROLES_KEY,
 } from '../decorators/auth.decorators.js';
 import type { ActorType, AuthActor } from '../auth/auth.types.js';
+import { resolveSocketActor } from '../auth/socket-auth.js';
+import type { Socket } from 'socket.io';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -24,6 +26,28 @@ export class AuthGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) {
+      return true;
+    }
+
+    if (context.getType() === 'ws') {
+      const client = context.switchToWs().getClient<Socket>();
+      const actor =
+        (client.data?.actor as AuthActor | undefined) ??
+        (await resolveSocketActor(client));
+      if (!actor) {
+        throw new UnauthorizedException('Authentication required');
+      }
+      client.data.actor = actor;
+
+      const allowedActors = this.reflector.getAllAndOverride<ActorType[]>(
+        ROLES_KEY,
+        [context.getHandler(), context.getClass()],
+      );
+      if (allowedActors && allowedActors.length > 0) {
+        if (!allowedActors.includes(actor.actorType)) {
+          throw new ForbiddenException('Insufficient permissions');
+        }
+      }
       return true;
     }
 

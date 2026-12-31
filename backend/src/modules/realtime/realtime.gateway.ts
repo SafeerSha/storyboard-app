@@ -10,37 +10,16 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { jwtVerify } from 'jose';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
-import type { ActorType, AuthActor } from '../../common/auth/auth.types.js';
+import type { AuthActor } from '../../common/auth/auth.types.js';
+import {
+  getAllowedSocketOrigins,
+  resolveSocketActor,
+} from '../../common/auth/socket-auth.js';
 import { RealtimeService } from './realtime.service.js';
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function parseCookies(header?: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!header) return out;
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx <= 0) continue;
-    const key = part.slice(0, idx).trim();
-    const rawVal = part.slice(idx + 1).trim();
-    try {
-      out[key] = decodeURIComponent(rawVal);
-    } catch {
-      out[key] = rawVal;
-    }
-  }
-  return out;
-}
-
-function getAllowedOrigins(): string[] {
-  return (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-}
 
 @WebSocketGateway({
   cors: {
@@ -50,7 +29,7 @@ function getAllowedOrigins(): string[] {
     ) => {
       // Allow non-browser clients (no Origin header) and configured origins dynamically
       // so ConfigModule / .env values are always respected after module load.
-      if (!origin || getAllowedOrigins().includes(origin)) {
+      if (!origin || getAllowedSocketOrigins().includes(origin)) {
         callback(null, true);
         return;
       }
@@ -78,8 +57,9 @@ export class RealtimeGateway
   }
 
   async handleConnection(client: Socket): Promise<void> {
-    const actor = await this.resolveSocketActor(client);
+    const actor = await resolveSocketActor(client);
     if (!actor) {
+      this.logger.debug(`Rejected unauthenticated socket ${client.id}`);
       client.disconnect(true);
       return;
     }
@@ -99,7 +79,7 @@ export class RealtimeGateway
     // Guard against race where client emits project:join before async handleConnection finishes.
     let actor = client.data.actor as AuthActor | undefined;
     if (!actor) {
-      const resolved = await this.resolveSocketActor(client);
+      const resolved = await resolveSocketActor(client);
       if (!resolved) {
         return { ok: false, error: 'Unauthorized' };
       }
@@ -136,79 +116,5 @@ export class RealtimeGateway
     }
     await client.leave(`project:${projectId}`);
     return { ok: true };
-  }
-
-  private async resolveSocketActor(client: Socket): Promise<AuthActor | null> {
-    const cookies = parseCookies(client.handshake.headers.cookie);
-
-    const sessionToken = cookies['storyboard_session'];
-    if (sessionToken && process.env.JWT_SECRET) {
-      const verified = await this.verifyJwt(sessionToken, process.env.JWT_SECRET);
-      if (verified) return verified;
-    }
-
-    const clientToken = cookies['storyboard_client_session'];
-    if (clientToken && process.env.CLIENT_SESSION_SECRET) {
-      const verified = await this.verifyJwt(
-        clientToken,
-        process.env.CLIENT_SESSION_SECRET,
-        'client',
-      );
-      if (verified) return verified;
-    }
-
-    const teamToken = cookies['storyboard_team_session'];
-    if (teamToken && process.env.TEAM_SESSION_SECRET) {
-      const verified = await this.verifyJwt(
-        teamToken,
-        process.env.TEAM_SESSION_SECRET,
-        'team_user',
-      );
-      if (verified) return verified;
-    }
-
-    const authToken =
-      typeof client.handshake.auth?.token === 'string'
-        ? client.handshake.auth.token.trim()
-        : '';
-    if (authToken && process.env.JWT_SECRET) {
-      const verified = await this.verifyJwt(authToken, process.env.JWT_SECRET);
-      if (verified) return verified;
-    }
-
-    this.logger.debug(`Rejected unauthenticated socket ${client.id}`);
-    return null;
-  }
-
-  private async verifyJwt(
-    token: string,
-    secret: string,
-    fallbackActorType?: ActorType,
-  ): Promise<AuthActor | null> {
-    try {
-      const { payload } = await jwtVerify(
-        token,
-        new TextEncoder().encode(secret),
-      );
-      const id = typeof payload.sub === 'string' ? payload.sub : null;
-      if (!id) return null;
-
-      const actorType =
-        (payload.actorType as ActorType | undefined) ??
-        fallbackActorType ??
-        'freelancer';
-
-      return {
-        id,
-        actorType,
-        role: typeof payload.role === 'string' ? payload.role : actorType,
-        name: typeof payload.name === 'string' ? payload.name : 'User',
-        email: typeof payload.email === 'string' ? payload.email : null,
-        projectId:
-          typeof payload.projectId === 'string' ? payload.projectId : undefined,
-      };
-    } catch {
-      return null;
-    }
   }
 }

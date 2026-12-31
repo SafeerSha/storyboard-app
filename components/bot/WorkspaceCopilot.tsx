@@ -1338,6 +1338,10 @@ function AssistantMessageBubble({
               <ul className="mt-1 space-y-1 text-[11px] text-amber-200/85">
                 {message.pendingActions.map((act, idx) => {
                   const labels: Record<string, string> = {
+                    create_project: "Create project",
+                    add_project_member: "Add project member",
+                    remove_project_member: "Remove project member",
+                    delete_project: "Delete project",
                     create_epic: "Create module",
                     create_story: "Create story",
                     update_story: "Update story",
@@ -1768,6 +1772,17 @@ export function WorkspaceCopilot({ initialUser }: WorkspaceCopilotProps) {
         originalPrompt: text,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
+
+      if (
+        Array.isArray(data.toolCalls) &&
+        data.toolCalls.some(
+          (tc: { tool?: string; ok?: boolean }) =>
+            tc?.ok &&
+            (tc.tool === "start_task_timer" || tc.tool === "stop_task_timer"),
+        )
+      ) {
+        window.dispatchEvent(new CustomEvent("reqly:timer-changed"));
+      }
 
       setMessages((prev) => [...prev, botMessage]);
 

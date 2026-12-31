@@ -110,11 +110,16 @@ export function TimeTrackerProvider({ children }: { children: React.ReactNode })
         refreshActiveTimer();
       }
     };
+    const onTimerChanged = () => {
+      void refreshActiveTimer();
+    };
     window.addEventListener("focus", sync);
     document.addEventListener("visibilitychange", sync);
+    window.addEventListener("reqly:timer-changed", onTimerChanged);
     return () => {
       window.removeEventListener("focus", sync);
       document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("reqly:timer-changed", onTimerChanged);
     };
   }, [refreshActiveTimer]);
 
