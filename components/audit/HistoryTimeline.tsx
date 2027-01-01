@@ -194,6 +194,30 @@ function getActionMeta(action: string): {
         icon: <Edit2 size={10} />,
         nodeClass: "bg-sky-500/15 text-sky-400 border-sky-500/35",
       };
+    case "story.note_added":
+      return {
+        verb: "added a discussion note",
+        icon: <MessageSquare size={10} />,
+        nodeClass: "bg-sky-500/15 text-sky-400 border-sky-500/35",
+      };
+    case "story.note_deleted":
+      return {
+        verb: "deleted a discussion note",
+        icon: <Trash2 size={10} />,
+        nodeClass: "bg-rose-500/15 text-rose-400 border-rose-500/35",
+      };
+    case "story.feedback_resolved":
+      return {
+        verb: "resolved feedback",
+        icon: <Clock size={10} />,
+        nodeClass: "bg-emerald-500/15 text-emerald-400 border-emerald-500/35",
+      };
+    case "story.feedback_reopened":
+      return {
+        verb: "reopened feedback",
+        icon: <Clock size={10} />,
+        nodeClass: "bg-amber-500/15 text-amber-300 border-amber-500/35",
+      };
     case "task.attachment_added":
     case "story.attachment_added":
       return {

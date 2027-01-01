@@ -256,6 +256,7 @@ function formatHms(totalSeconds: number): string {
 
 function normalizeFlowStatus(status?: string | null): string {
   const s = (status ?? "").toLowerCase().trim();
+  if (s === "not_a_bug" || s === "not a bug") return "not_a_bug";
   if (s === "done" || s === "completed" || s === "approved") return "done";
   if (s === "qa_review" || s === "qa" || s === "review" || s === "in_review") return "qa_review";
   if (s === "blocked" || s === "changes_requested") return "blocked";
@@ -266,6 +267,15 @@ function normalizeFlowStatus(status?: string | null): string {
 
 function getStatusMeta(status: string, kind?: string) {
   const s = normalizeFlowStatus(status);
+  if (s === "not_a_bug") {
+    return {
+      stroke: "#71717A",
+      edgeClass: "",
+      badgeClass: "bg-zinc-500/15 text-zinc-300 border-zinc-500/35",
+      dotClass: "bg-zinc-400",
+      label: "Not a Bug",
+    };
+  }
   if (kind === "bug" || s === "blocked") {
     return {
       stroke: "#F43F5E",
@@ -315,8 +325,10 @@ function matchesFilter(filter: FlowFilter, status: string, kind?: string): boole
   const s = normalizeFlowStatus(status);
   if (filter === "all") return true;
   if (filter === "active") return s === "in_progress";
-  if (filter === "attention") return s === "blocked" || kind === "bug";
-  if (filter === "done") return s === "done";
+  if (filter === "attention") {
+    return s !== "not_a_bug" && s !== "done" && (s === "blocked" || kind === "bug");
+  }
+  if (filter === "done") return s === "done" || s === "not_a_bug";
   if (filter === "qa") return s === "qa_review";
   return true;
 }
@@ -1204,8 +1216,11 @@ export function ProjectFlowMap({
 
     const liveTimers = tasks.filter((t) => t.hasActiveTimer).length;
     const bugOrBlocked =
-      stories.filter((s) => s.storyType === "bug" || normalizeFlowStatus(s.status) === "blocked")
-        .length + tasks.filter((t) => normalizeFlowStatus(t.status) === "blocked").length;
+      stories.filter((s) => {
+        const st = normalizeFlowStatus(s.status);
+        return st !== "not_a_bug" && st !== "done" && (s.storyType === "bug" || st === "blocked");
+      }).length +
+      tasks.filter((t) => normalizeFlowStatus(t.status) === "blocked").length;
 
     const minY = placedEpicYs.length ? Math.min(...placedEpicYs) : maxHeight / 2;
     const maxY = placedEpicYs.length ? Math.max(...placedEpicYs) : maxHeight / 2;
@@ -1982,7 +1997,7 @@ export function ProjectFlowMap({
                           : -1;
                   const isTimerFlow = !isBugLink && timerStage >= 0;
                   const strokeColor =
-                    isBugLink && norm !== "done"
+                    isBugLink && norm !== "done" && norm !== "not_a_bug"
                       ? "#F43F5E"
                       : isTimerFlow
                         ? "#F97316"
@@ -2248,15 +2263,18 @@ export function ProjectFlowMap({
 
                 if (node.type === "story") {
                   const isBug = node.kind === "bug";
+                  const isNotABug = normalizeFlowStatus(node.status) === "not_a_bug";
                   return (
                     <div
                       key={node.id}
                       style={posStyle}
                       {...commonEvents}
                       className={`reqly-flow-node reqly-flow-node-flip absolute flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border px-3 py-2.5 shadow-sm ${
-                        isBug
-                          ? "reqly-flow-node-bug border-rose-500/45 bg-[#1B1212]"
-                          : "border-[#2C2520] bg-[#161311]"
+                        isNotABug
+                          ? "border-zinc-600/45 bg-[#151516] opacity-80"
+                          : isBug
+                            ? "reqly-flow-node-bug border-rose-500/45 bg-[#1B1212]"
+                            : "border-[#2C2520] bg-[#161311]"
                       } ${dimmed ? "reqly-flow-dimmed" : ""} ${
                         highlighted ? "reqly-flow-highlighted" : ""
                       } ${flashClass}`}
@@ -2264,12 +2282,16 @@ export function ProjectFlowMap({
                       <div className="flex items-center justify-between gap-1.5">
                         <span
                           className={`inline-flex items-center gap-1 font-mono text-[10px] font-semibold ${
-                            isBug ? "text-rose-400" : "reqly-flow-type-story text-sky-400"
+                            isNotABug
+                              ? "text-zinc-400"
+                              : isBug
+                                ? "text-rose-400"
+                                : "reqly-flow-type-story text-sky-400"
                           }`}
                         >
                           {isBug ? <Bug size={11} /> : <Layers size={11} />}
                           <span className={isBug ? undefined : "font-bold tracking-wider"}>
-                            {isBug ? "BUG" : "STORY"}
+                            {isNotABug ? "NOT A BUG" : isBug ? "BUG" : "STORY"}
                           </span>
                           {node.code ? (
                             <span className={isBug ? undefined : "font-semibold"}>

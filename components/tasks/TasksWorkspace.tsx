@@ -799,7 +799,8 @@ export function TasksWorkspace({
     };
     for (const s of filteredStories) {
       const key = normalizeStoryStatus(s.status);
-      if (key === "done" || key === "active") buckets[key].push(s);
+      if (key === "done" || key === "not_a_bug") buckets.done.push(s);
+      else if (key === "active") buckets.active.push(s);
       else buckets.new.push(s);
     }
     return buckets;

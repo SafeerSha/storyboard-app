@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeft,
+  Ban,
   CheckCircle2,
   CheckSquare,
   ExternalLink,
@@ -575,6 +576,20 @@ export function StoryEditor({
           >
             <CheckCircle2 size={12} className={effectiveStatus === "done" ? "text-[#059669]" : "text-[#64748B]"} />
             <span>Done</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={savingStatus}
+            onClick={() => handleStatusChange("not_a_bug")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+              effectiveStatus === "not_a_bug"
+                ? "bg-zinc-500/20 text-zinc-100 shadow-xs border border-zinc-400/50 ring-1 ring-zinc-400/15"
+                : "text-[#334155] hover:text-[#0F172A] hover:bg-white/60"
+            }`}
+          >
+            <Ban size={12} className={effectiveStatus === "not_a_bug" ? "text-zinc-200" : "text-[#64748B]"} />
+            <span>Not a Bug</span>
           </button>
         </div>
       )}
@@ -1320,7 +1335,7 @@ export function StoryEditor({
               <HistoryTimeline
                 entityType="story"
                 entityId={storyId}
-                refreshKey={(story as { updated_at?: string }).updated_at || story.status}
+                refreshKey={`${(story as { updated_at?: string }).updated_at || story.status}-${threads.reduce((sum, t) => sum + 1 + (t.messages?.length || 0), 0)}`}
                 collapsible
                 defaultOpen={false}
               />
@@ -1838,7 +1853,7 @@ export function StoryEditor({
             <HistoryTimeline
               entityType="story"
               entityId={storyId}
-              refreshKey={(story as { updated_at?: string }).updated_at || story.status}
+              refreshKey={`${(story as { updated_at?: string }).updated_at || story.status}-${threads.reduce((sum, t) => sum + 1 + (t.messages?.length || 0), 0)}`}
               collapsible
               defaultOpen={false}
             />

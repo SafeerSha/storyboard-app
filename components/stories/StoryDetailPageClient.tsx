@@ -371,6 +371,8 @@ export function StoryDetailPageClient({
                   const dotClass =
                     norm === "done"
                       ? "bg-emerald-400"
+                      : norm === "not_a_bug"
+                      ? "bg-zinc-500"
                       : norm === "active"
                       ? "bg-amber-400"
                       : "bg-sky-400";
@@ -397,7 +399,8 @@ export function StoryDetailPageClient({
                     const bActive = !selectedTaskId && b.id === story.id;
                     const bDone =
                       (b.status || "").toLowerCase() === "done" ||
-                      (b.status || "").toLowerCase() === "completed";
+                      (b.status || "").toLowerCase() === "completed" ||
+                      (b.status || "").toLowerCase() === "not_a_bug";
                     return (
                       <button
                         key={b.id}

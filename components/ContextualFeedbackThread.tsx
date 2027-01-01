@@ -240,61 +240,66 @@ export function ContextualFeedbackThread({
       {hasThreads && (
         <div className="space-y-2">
           {relevantThreads.map((thread) => {
+            const isGeneralNote = sectionType === "general";
             const isOpen = thread.status === "open";
             return (
               <div
                 key={thread.id}
                 className={`rounded-xl border p-3 sm:p-3.5 text-xs sm:text-sm transition-colors ${
-                  isOpen
+                  isGeneralNote
+                    ? "border-zinc-200/70 bg-zinc-50/60"
+                    : isOpen
                     ? "border-amber-200/80 bg-amber-50/30"
                     : "border-zinc-200/70 bg-zinc-50/60"
                 }`}
               >
-                {/* Thread Header */}
-                <div className="flex items-center justify-between gap-2 border-b border-zinc-200/60 pb-2 mb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                        isOpen
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-emerald-100 text-emerald-800"
-                      }`}
-                    >
-                      {isOpen ? "● Open change request" : "✓ Resolved"}
-                    </span>
-                    {thread.messages.length > 0 && (
-                      <span className="text-[11px] text-zinc-400">
-                        {thread.messages.length}{" "}
-                        {thread.messages.length === 1 ? "note" : "notes"}
+                {/* Thread Header (hidden for simple general discussion notes) */}
+                {!isGeneralNote && (
+                  <div className="flex items-center justify-between gap-2 border-b border-zinc-200/60 pb-2 mb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          isOpen
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-emerald-100 text-emerald-800"
+                        }`}
+                      >
+                        {isOpen ? "● Open change request" : "✓ Resolved"}
                       </span>
+                      {thread.messages.length > 0 && (
+                        <span className="text-[11px] text-zinc-400">
+                          {thread.messages.length}{" "}
+                          {thread.messages.length === 1 ? "note" : "notes"}
+                        </span>
+                      )}
+                    </div>
+
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleToggleStatus(thread.id, thread.status)}
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
+                          isOpen
+                            ? "text-emerald-700 hover:bg-emerald-100/70"
+                            : "text-zinc-600 hover:bg-zinc-200/60"
+                        }`}
+                      >
+                        {isOpen ? (
+                          <>
+                            <CheckCircle2 size={12} className="stroke-[2.5]" />
+                            <span>Resolve</span>
+                          </>
+                        ) : (
+                          <>
+                            <RotateCcw size={12} />
+                            <span>Reopen</span>
+                          </>
+                        )}
+                      </button>
                     )}
                   </div>
-
-                  {!isReadOnly && (
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleToggleStatus(thread.id, thread.status)}
-                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition ${
-                        isOpen
-                          ? "text-emerald-700 hover:bg-emerald-100/70"
-                          : "text-zinc-600 hover:bg-zinc-200/60"
-                      }`}
-                    >
-                      {isOpen ? (
-                        <>
-                          <CheckCircle2 size={12} className="stroke-[2.5]" />
-                          <span>Resolve</span>
-                        </>
-                      ) : (
-                        <>
-                          <RotateCcw size={12} />
-                          <span>Reopen</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
+                )}
 
                 {/* Messages in thread */}
                 <div className="space-y-2">
@@ -324,23 +329,6 @@ export function ContextualFeedbackThread({
                             <span className="font-semibold text-slate-900">
                               {msg.author_name}
                             </span>
-                            {!isClient && (
-                              <span
-                                className={`rounded-full px-1.5 py-0.2 text-[10px] font-medium ${
-                                  isTeamUser
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : msg.author_type === "admin"
-                                    ? "bg-purple-100 text-purple-800"
-                                    : "bg-[rgba(249,115,22,0.12)] text-[#C2410C]"
-                                }`}
-                              >
-                                {isTeamUser
-                                  ? "Team"
-                                  : msg.author_type === "admin"
-                                  ? "Admin"
-                                  : "Freelancer"}
-                              </span>
-                            )}
                           </div>
                           <div className="flex items-center gap-3">
                             <span className="text-[11px] text-zinc-400">

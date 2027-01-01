@@ -1,10 +1,11 @@
 import React from "react";
-import { Check, AlertCircle, Clock, CheckCircle2, Circle, Sparkles } from "lucide-react";
+import { Ban, Check, AlertCircle, Clock, CheckCircle2, Circle, Sparkles } from "lucide-react";
 
 export type BadgeVariant =
   | "new"
   | "active"
   | "done"
+  | "not_a_bug"
   | "draft"
   | "review"
   | "changes_requested"
@@ -48,6 +49,13 @@ const variantStyles: Record<
     border: "border-emerald-400/30",
     icon: CheckCircle2,
     label: "Done",
+  },
+  not_a_bug: {
+    bg: "bg-zinc-500/15",
+    text: "text-zinc-300",
+    border: "border-zinc-500/35",
+    icon: Ban,
+    label: "Not a Bug",
   },
   draft: {
     bg: "bg-white/5",

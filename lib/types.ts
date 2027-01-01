@@ -1,4 +1,4 @@
-export type StoryLifecycleStatus = "new" | "active" | "done";
+export type StoryLifecycleStatus = "new" | "active" | "done" | "not_a_bug";
 
 export type StoryType = "feature" | "bug" | "test";
 
@@ -71,13 +71,18 @@ export type StoryStatus =
 
 export function normalizeStoryStatus(status?: string | null): StoryLifecycleStatus {
   if (!status) return "new";
-  const s = status.toLowerCase();
+  const s = status.toLowerCase().trim();
+  if (s === "not_a_bug" || s === "not a bug" || s === "wontfix" || s === "invalid") {
+    return "not_a_bug";
+  }
   if (s === "done" || s === "completed" || s === "approved") return "done";
   if (s === "active" || s === "in_development") return "active";
   return "new";
 }
 
-export function getStoryStatusLabel(status?: string | null): "New" | "Active" | "Done" {
+export function getStoryStatusLabel(
+  status?: string | null
+): "New" | "Active" | "Done" | "Not a Bug" {
   const norm = normalizeStoryStatus(status);
   switch (norm) {
     case "new":
@@ -86,6 +91,8 @@ export function getStoryStatusLabel(status?: string | null): "New" | "Active" | 
       return "Active";
     case "done":
       return "Done";
+    case "not_a_bug":
+      return "Not a Bug";
   }
 }
 

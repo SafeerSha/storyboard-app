@@ -43,6 +43,7 @@ const STORY_STATUSES = [
   'new',
   'active',
   'done',
+  'not_a_bug',
   'draft',
   'review',
   'changes_requested',

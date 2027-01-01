@@ -212,7 +212,10 @@ export class StoriesService {
   private async syncEpicStatus(epicId: string | null | undefined): Promise<void> {
     if (!epicId) return;
     const [epic, stories] = await Promise.all([
-      this.prisma.epic.findUnique({ where: { id: epicId }, select: { status: true } }),
+      this.prisma.epic.findUnique({
+        where: { id: epicId },
+        select: { status: true, projectId: true },
+      }),
       this.prisma.story.findMany({
         where: { epicId },
         select: { status: true },
@@ -223,8 +226,12 @@ export class StoriesService {
     let nextStatus = 'backlog';
     if (stories.length > 0) {
       const statuses = stories.map((s) => (s.status || '').toLowerCase());
-      if (statuses.every((st) => st === 'done' || st === 'completed')) {
-        // Move to QA once all stories complete; preserve 'done' if QA already signed off.
+      if (
+        statuses.every(
+          (st) => st === 'done' || st === 'completed' || st === 'not_a_bug',
+        )
+      ) {
+        // Move to QA once all stories complete or marked not a bug; preserve 'done' if QA already signed off.
         nextStatus = epic.status === 'done' ? 'done' : 'qa_review';
       } else if (
         statuses.some(
@@ -234,7 +241,8 @@ export class StoriesService {
             st === 'review' ||
             st === 'changes_requested' ||
             st === 'done' ||
-            st === 'completed',
+            st === 'completed' ||
+            st === 'not_a_bug',
         )
       ) {
         nextStatus = 'in_progress';
@@ -246,6 +254,11 @@ export class StoriesService {
       await this.prisma.epic.update({
         where: { id: epicId },
         data: { status: nextStatus },
+      });
+      this.realtime?.emitToProject(epic.projectId, 'epic:updated', {
+        projectId: epic.projectId,
+        epicId,
+        status: nextStatus,
       });
     }
   }
@@ -468,7 +481,9 @@ export class StoriesService {
     if (
       this.realtime &&
       updated.status !== existing.status &&
-      (updated.status === 'review' || updated.status === 'done')
+      (updated.status === 'review' ||
+        updated.status === 'done' ||
+        updated.status === 'not_a_bug')
     ) {
       const proj = await this.prisma.project.findUnique({
         where: { id: existing.projectId },
@@ -477,7 +492,12 @@ export class StoriesService {
       if (proj?.ownerId && proj.ownerId !== actor.id) {
         const isBug = updated.storyType === 'bug';
         const codePrefix = updated.trackingCode ? `#${updated.trackingCode} ` : '';
-        const statusText = updated.status === 'done' ? 'Done' : 'Review';
+        const statusText =
+          updated.status === 'done'
+            ? 'Done'
+            : updated.status === 'not_a_bug'
+              ? 'Not a Bug'
+              : 'Review';
         await this.realtime.notifyUser({
           userId: proj.ownerId,
           type: isBug ? 'bug_status_updated' : 'story_status_updated',
@@ -560,6 +580,16 @@ export class StoriesService {
         author_name: message.authorName,
         created_at: message.createdAt,
       };
+      await recordAuditEvent(this.prisma, {
+        action: 'story.note_added',
+        actor,
+        targetType: 'story',
+        targetId: storyId,
+        details: {
+          projectId: story.projectId,
+          preview: dto.body.trim().slice(0, 140),
+        },
+      });
       return { ...normalizedMsg, message: normalizedMsg };
     }
 
@@ -584,6 +614,17 @@ export class StoriesService {
       include: { messages: true },
     });
     const normalizedThread = this.normalizeThread(thread);
+    await recordAuditEvent(this.prisma, {
+      action: 'story.note_added',
+      actor,
+      targetType: 'story',
+      targetId: storyId,
+      details: {
+        projectId: story.projectId,
+        sectionType: dto.sectionType ?? 'general',
+        preview: dto.body.trim().slice(0, 140),
+      },
+    });
     return { ...normalizedThread, thread: normalizedThread };
   }
 
@@ -591,7 +632,21 @@ export class StoriesService {
     const story = await this.prisma.story.findUnique({ where: { id: storyId } });
     if (!story) throw new NotFoundException('Story not found');
     await this.projectAccess.assertProjectOwnerOrAdmin(story.projectId, actor);
+    const existing = await this.prisma.storyFeedbackMessage.findUnique({
+      where: { id: messageId },
+      select: { id: true, body: true },
+    });
     await this.prisma.storyFeedbackMessage.delete({ where: { id: messageId } });
+    await recordAuditEvent(this.prisma, {
+      action: 'story.note_deleted',
+      actor,
+      targetType: 'story',
+      targetId: storyId,
+      details: {
+        projectId: story.projectId,
+        preview: existing?.body ? existing.body.trim().slice(0, 140) : undefined,
+      },
+    });
     return { deleted: true };
   }
 
@@ -889,10 +944,24 @@ export class StoriesService {
     if (!thread) throw new NotFoundException('Feedback thread not found');
     await this.projectAccess.assertProjectAccess(thread.story.projectId, actor);
 
-    return this.prisma.storyFeedbackThread.update({
+    const updated = await this.prisma.storyFeedbackThread.update({
       where: { id: threadId },
       data: { status: dto.status },
     });
+    await recordAuditEvent(this.prisma, {
+      action:
+        dto.status === 'resolved'
+          ? 'story.feedback_resolved'
+          : 'story.feedback_reopened',
+      actor,
+      targetType: 'story',
+      targetId: thread.storyId,
+      details: {
+        projectId: thread.story.projectId,
+        threadId,
+      },
+    });
+    return updated;
   }
 
   async addFeedbackMessage(threadId: string, dto: AddFeedbackMessageDto, actor: AuthActor) {
@@ -910,7 +979,7 @@ export class StoriesService {
           ? 'team_user'
           : 'freelancer';
 
-    return this.prisma.storyFeedbackMessage.create({
+    const message = await this.prisma.storyFeedbackMessage.create({
       data: {
         threadId,
         authorType,
@@ -919,6 +988,26 @@ export class StoriesService {
         body: dto.body,
       },
     });
+    await recordAuditEvent(this.prisma, {
+      action: 'story.note_added',
+      actor,
+      targetType: 'story',
+      targetId: thread.storyId,
+      details: {
+        projectId: thread.story.projectId,
+        threadId,
+        preview: dto.body.trim().slice(0, 140),
+      },
+    });
+    const normalizedMsg = {
+      ...message,
+      thread_id: message.threadId,
+      author_type: message.authorType,
+      author_id: message.authorId,
+      author_name: message.authorName,
+      created_at: message.createdAt,
+    };
+    return { ...normalizedMsg, message: normalizedMsg };
   }
 
   async listAttachments(storyId: string, actor: AuthActor) {
