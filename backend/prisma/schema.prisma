@@ -313,6 +313,7 @@ model Story {
   reviewers                  StoryReviewer[]
   tasks                      Task[]
   recurringTasks             RecurringTask[]
+  attachments                StoryAttachment[]
   remunerationStoryEstimates RemunerationStoryEstimate[]
 
   @@index([projectId, createdAt], map: "idx_stories_project_created")
@@ -736,6 +737,24 @@ model TaskAttachment {
 
   @@index([taskId], map: "idx_task_attachments_task_id")
   @@map("task_attachments")
+}
+
+model StoryAttachment {
+  id             String   @id @default(uuid()) @db.Uuid
+  storyId        String   @map("story_id") @db.Uuid
+  name           String
+  fileUrl        String   @map("file_url")
+  fileKey        String?  @map("file_key")
+  fileType       String?  @map("file_type")
+  fileSize       BigInt?  @map("file_size")
+  uploadedById   String?  @map("uploaded_by_id") @db.Uuid
+  uploadedByName String?  @map("uploaded_by_name")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@index([storyId], map: "idx_story_attachments_story_id")
+  @@map("story_attachments")
 }
 
 model TaskTimeLog {

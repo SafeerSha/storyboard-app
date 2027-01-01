@@ -327,6 +327,11 @@ export function TaskDetailDrawer({
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !task) return;
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error("Attachment must be 25 MB or smaller");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
 
     setUploadingFile(true);
     try {
@@ -337,10 +342,18 @@ export function TaskDetailDrawer({
         method: "POST",
         body: formData,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data?.message)
+          ? data.message.join(", ")
+          : data?.error || data?.message || "Failed to upload file";
+        throw new Error(msg);
+      }
 
-      setAttachments((prev) => [data.attachment, ...prev]);
+      const created = data?.attachment ?? (data?.id ? data : null);
+      if (created) {
+        setAttachments((prev) => [created, ...prev]);
+      }
       setTask((prev) =>
         prev
           ? { ...prev, attachments_count: (prev.attachments_count || 0) + 1 }

@@ -1,4 +1,4 @@
-import { IsArray, IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 
 export class CreateStoryDto {
   @IsOptional()
@@ -173,4 +173,31 @@ export class UpdateFeedbackThreadDto {
 export class AddFeedbackMessageDto {
   @IsString()
   body!: string;
+}
+
+export class CreateStoryAttachmentDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  fileUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  fileKey?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  fileType?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  fileSize?: number;
 }

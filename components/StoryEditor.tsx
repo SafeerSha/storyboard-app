@@ -31,6 +31,7 @@ import { TaskModal } from "@/components/tasks/TaskModal";
 import { TaskDetailDrawer } from "@/components/tasks/TaskDetailDrawer";
 import type { Task } from "@/lib/types/task";
 import { AiAgentPromptModal } from "@/components/stories/AiAgentPromptModal";
+import { StoryAttachmentsSection } from "@/components/stories/StoryAttachmentsSection";
 import {
   STORY_TYPE_CONFIG,
   cleanStoryDescription,
@@ -1305,6 +1306,14 @@ export function StoryEditor({
               </div>
             )}
 
+            {/* Story Attachments */}
+            {storyId && (
+              <StoryAttachmentsSection
+                storyId={storyId}
+                readOnly={isReadOnly}
+              />
+            )}
+
           </div>
         </div>
       ) : (
@@ -1802,6 +1811,14 @@ export function StoryEditor({
                 onStatusUpdated={handleThreadStatusUpdated}
               />
             </div>
+          )}
+
+          {/* Story Attachments */}
+          {storyId && (
+            <StoryAttachmentsSection
+              storyId={storyId}
+              readOnly={isReadOnly}
+            />
           )}
 
         </div>

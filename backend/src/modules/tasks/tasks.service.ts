@@ -15,7 +15,19 @@ import {
   type ParsedCursorPagination,
 } from '../../common/utils/pagination.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import { randomUUID } from 'node:crypto';
 import { AiService } from '../../common/services/ai.service.js';
+import { StorageService } from '../../common/services/storage.service.js';
+import {
+  deleteAttachmentFile,
+  readAttachmentFile,
+  sanitizeAttachmentFileName,
+  serializeAttachment,
+  storeAttachmentFile,
+  validateAttachmentUrl,
+  validateUploadedAttachment,
+  type UploadedAttachmentFile,
+} from '../../common/utils/attachments.js';
 import {
   buildEntityText,
   EmbeddingsService,
@@ -40,6 +52,7 @@ export class TasksService {
     @Optional() private readonly realtime?: RealtimeService,
     @Optional() private readonly embeddings?: EmbeddingsService,
     @Optional() private readonly aiService?: AiService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   private isActorAssigneeOrCreator(
@@ -846,22 +859,66 @@ export class TasksService {
     const task = await this.prisma.task.findUnique({ where: { id: taskId } });
     if (!task) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
-    return this.prisma.taskAttachment.findMany({
+    const rows = await this.prisma.taskAttachment.findMany({
       where: { taskId },
       orderBy: { createdAt: 'desc' },
     });
+    return { attachments: rows.map((a) => serializeAttachment(a)) };
   }
 
-  async addAttachment(taskId: string, dto: CreateTaskAttachmentDto, actor: AuthActor) {
+  async addAttachment(
+    taskId: string,
+    dto: CreateTaskAttachmentDto,
+    actor: AuthActor,
+    file?: UploadedAttachmentFile,
+  ) {
     const task = await this.prisma.task.findUnique({ where: { id: taskId } });
     if (!task) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
 
-    return this.prisma.taskAttachment.create({
+    if (file) {
+      const validated = validateUploadedAttachment(file);
+      const storageKey = await storeAttachmentFile(
+        'tasks',
+        taskId,
+        validated.ext,
+        validated.buffer,
+        validated.mimeType,
+        this.storage,
+      );
+      const attachmentId = randomUUID();
+      const downloadUrl = `/api/tasks/${taskId}/attachments/${attachmentId}/download`;
+      const created = await this.prisma.taskAttachment.create({
+        data: {
+          id: attachmentId,
+          taskId,
+          name: validated.fileName,
+          fileUrl: downloadUrl,
+          fileKey: storageKey,
+          fileType: validated.mimeType,
+          fileSize: BigInt(validated.buffer.length),
+          uploadedById: actor.id,
+          uploadedByName: actor.name,
+        },
+      });
+      const serialized = serializeAttachment(created);
+      return { ...serialized, attachment: serialized };
+    }
+
+    if (!dto.name || !dto.name.trim()) {
+      throw new BadRequestException('name must be a string');
+    }
+    if (!dto.fileUrl || !dto.fileUrl.trim()) {
+      throw new BadRequestException('fileUrl must be a string');
+    }
+    const safeUrl = validateAttachmentUrl(dto.fileUrl);
+    const safeName = sanitizeAttachmentFileName(dto.name, 'bin');
+
+    const created = await this.prisma.taskAttachment.create({
       data: {
         taskId,
-        name: dto.name,
-        fileUrl: dto.fileUrl,
+        name: safeName,
+        fileUrl: safeUrl,
         fileKey: dto.fileKey ?? null,
         fileType: dto.fileType ?? null,
         fileSize: dto.fileSize !== undefined ? BigInt(dto.fileSize) : null,
@@ -869,13 +926,42 @@ export class TasksService {
         uploadedByName: actor.name,
       },
     });
+    const serialized = serializeAttachment(created);
+    return { ...serialized, attachment: serialized };
+  }
+
+  async downloadAttachment(taskId: string, attachmentId: string, actor: AuthActor) {
+    const task = await this.prisma.task.findUnique({ where: { id: taskId } });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const attachment = await this.prisma.taskAttachment.findFirst({
+      where: { id: attachmentId, taskId },
+    });
+    if (!attachment || !attachment.fileKey) {
+      throw new NotFoundException('Attachment not found');
+    }
+
+    const file = await readAttachmentFile(
+      attachment.fileKey,
+      attachment.fileType,
+      this.storage,
+    );
+    return { ...file, fileName: attachment.name };
   }
 
   async removeAttachment(taskId: string, attachmentId: string, actor: AuthActor) {
     const task = await this.prisma.task.findUnique({ where: { id: taskId } });
     if (!task) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
-    await this.prisma.taskAttachment.deleteMany({ where: { id: attachmentId, taskId } });
+    const existing = await this.prisma.taskAttachment.findFirst({
+      where: { id: attachmentId, taskId },
+      select: { id: true, fileKey: true },
+    });
+    if (existing) {
+      await this.prisma.taskAttachment.delete({ where: { id: existing.id } });
+      await deleteAttachmentFile(existing.fileKey, this.storage);
+    }
     return { deleted: true };
   }
 

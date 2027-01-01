@@ -1,9 +1,20 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
+import { StorageService } from '../../common/services/storage.service.js';
+import {
+  deleteAttachmentFile,
+  readAttachmentFile,
+  sanitizeAttachmentFileName,
+  serializeAttachment,
+  storeAttachmentFile,
+  validateAttachmentUrl,
+  validateUploadedAttachment,
+  type UploadedAttachmentFile,
+} from '../../common/utils/attachments.js';
 import {
   buildEntityText,
   EmbeddingsService,
@@ -16,6 +27,7 @@ import {
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import type {
   AddFeedbackMessageDto,
+  CreateStoryAttachmentDto,
   CreateStoryDto,
   CreateStoryFeedbackDto,
   UpdateFeedbackThreadDto,
@@ -29,6 +41,7 @@ export class StoriesService {
     private readonly projectAccess: ProjectAccessService,
     @Optional() private readonly realtime?: RealtimeService,
     @Optional() private readonly embeddings?: EmbeddingsService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   private readonly reviewerInclude = {
@@ -826,5 +839,115 @@ export class StoriesService {
         body: dto.body,
       },
     });
+  }
+
+  async listAttachments(storyId: string, actor: AuthActor) {
+    const story = await this.prisma.story.findUnique({ where: { id: storyId } });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+    const rows = await this.prisma.storyAttachment.findMany({
+      where: { storyId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { attachments: rows.map((a) => serializeAttachment(a)) };
+  }
+
+  async addAttachment(
+    storyId: string,
+    dto: CreateStoryAttachmentDto,
+    actor: AuthActor,
+    file?: UploadedAttachmentFile,
+  ) {
+    const story = await this.prisma.story.findUnique({ where: { id: storyId } });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+
+    if (file) {
+      const validated = validateUploadedAttachment(file);
+      const storageKey = await storeAttachmentFile(
+        'stories',
+        storyId,
+        validated.ext,
+        validated.buffer,
+        validated.mimeType,
+        this.storage,
+      );
+      const attachmentId = randomUUID();
+      const downloadUrl = `/api/stories/${storyId}/attachments/${attachmentId}/download`;
+      const created = await this.prisma.storyAttachment.create({
+        data: {
+          id: attachmentId,
+          storyId,
+          name: validated.fileName,
+          fileUrl: downloadUrl,
+          fileKey: storageKey,
+          fileType: validated.mimeType,
+          fileSize: BigInt(validated.buffer.length),
+          uploadedById: actor.id,
+          uploadedByName: actor.name,
+        },
+      });
+      const serialized = serializeAttachment(created);
+      return { ...serialized, attachment: serialized };
+    }
+
+    if (!dto.name || !dto.name.trim()) {
+      throw new BadRequestException('name must be a string');
+    }
+    if (!dto.fileUrl || !dto.fileUrl.trim()) {
+      throw new BadRequestException('fileUrl must be a string');
+    }
+    const safeUrl = validateAttachmentUrl(dto.fileUrl);
+    const safeName = sanitizeAttachmentFileName(dto.name, 'bin');
+
+    const created = await this.prisma.storyAttachment.create({
+      data: {
+        storyId,
+        name: safeName,
+        fileUrl: safeUrl,
+        fileKey: dto.fileKey ?? null,
+        fileType: dto.fileType ?? null,
+        fileSize: dto.fileSize !== undefined ? BigInt(dto.fileSize) : null,
+        uploadedById: actor.id,
+        uploadedByName: actor.name,
+      },
+    });
+    const serialized = serializeAttachment(created);
+    return { ...serialized, attachment: serialized };
+  }
+
+  async downloadAttachment(storyId: string, attachmentId: string, actor: AuthActor) {
+    const story = await this.prisma.story.findUnique({ where: { id: storyId } });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+
+    const attachment = await this.prisma.storyAttachment.findFirst({
+      where: { id: attachmentId, storyId },
+    });
+    if (!attachment || !attachment.fileKey) {
+      throw new NotFoundException('Attachment not found');
+    }
+
+    const file = await readAttachmentFile(
+      attachment.fileKey,
+      attachment.fileType,
+      this.storage,
+    );
+    return { ...file, fileName: attachment.name };
+  }
+
+  async removeAttachment(storyId: string, attachmentId: string, actor: AuthActor) {
+    const story = await this.prisma.story.findUnique({ where: { id: storyId } });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+    const existing = await this.prisma.storyAttachment.findFirst({
+      where: { id: attachmentId, storyId },
+      select: { id: true, fileKey: true },
+    });
+    if (existing) {
+      await this.prisma.storyAttachment.delete({ where: { id: existing.id } });
+      await deleteAttachmentFile(existing.fileKey, this.storage);
+    }
+    return { deleted: true };
   }
 }

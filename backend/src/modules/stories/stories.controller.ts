@@ -8,12 +8,23 @@ import {
   Patch,
   Post,
   Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
+  buildAsciiDownloadFilename,
+  MAX_ATTACHMENT_BYTES,
+  type UploadedAttachmentFile,
+} from '../../common/utils/attachments.js';
+import {
   AddFeedbackMessageDto,
   AssignStoryReviewerDto,
+  CreateStoryAttachmentDto,
   CreateStoryDto,
   CreateStoryFeedbackDto,
   UpdateFeedbackThreadDto,
@@ -92,6 +103,52 @@ export class StoriesController {
     @CurrentActor() actor: AuthActor,
   ) {
     return this.storiesService.deleteFeedbackMessage(id, messageId, actor);
+  }
+
+  @Get('stories/:id/attachments')
+  listAttachments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.storiesService.listAttachments(id, actor);
+  }
+
+  @Post('stories/:id/attachments')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES } }),
+  )
+  addAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateStoryAttachmentDto,
+    @UploadedFile() file: UploadedAttachmentFile | undefined,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.storiesService.addAttachment(id, dto, actor, file);
+  }
+
+  @Get('stories/:id/attachments/:attachmentId/download')
+  async downloadAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+    @CurrentActor() actor: AuthActor,
+    @Res() res: Response,
+  ) {
+    const data = await this.storiesService.downloadAttachment(id, attachmentId, actor);
+    const asciiSafeName = buildAsciiDownloadFilename(data.fileName);
+    res.setHeader('Content-Type', data.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${asciiSafeName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(data.body);
+  }
+
+  @Delete('stories/:id/attachments/:attachmentId')
+  removeAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.storiesService.removeAttachment(id, attachmentId, actor);
   }
 
   @Get('stories/:id/reviewers')

@@ -8,7 +8,17 @@ import {
   Patch,
   Post,
   Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
+import {
+  buildAsciiDownloadFilename,
+  MAX_ATTACHMENT_BYTES,
+  type UploadedAttachmentFile,
+} from '../../common/utils/attachments.js';
 import { CurrentActor } from '../../common/decorators/auth.decorators.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 import {
@@ -114,12 +124,32 @@ export class TasksController {
   }
 
   @Post('tasks/:id/attachments')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES } }),
+  )
   addAttachment(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateTaskAttachmentDto,
+    @UploadedFile() file: UploadedAttachmentFile | undefined,
     @CurrentActor() actor: AuthActor,
   ) {
-    return this.tasksService.addAttachment(id, dto, actor);
+    return this.tasksService.addAttachment(id, dto, actor, file);
+  }
+
+  @Get('tasks/:id/attachments/:attachmentId/download')
+  async downloadAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+    @CurrentActor() actor: AuthActor,
+    @Res() res: Response,
+  ) {
+    const data = await this.tasksService.downloadAttachment(id, attachmentId, actor);
+    const asciiSafeName = buildAsciiDownloadFilename(data.fileName);
+    res.setHeader('Content-Type', data.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${asciiSafeName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(data.body);
   }
 
   @Delete('tasks/:id/attachments/:attachmentId')

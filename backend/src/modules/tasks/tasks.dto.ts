@@ -274,21 +274,28 @@ export class CreateTaskNoteDto {
 }
 
 export class CreateTaskAttachmentDto {
+  @IsOptional()
   @IsString()
-  name!: string;
-
-  @IsString()
-  fileUrl!: string;
+  @MaxLength(180)
+  name?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(2048)
+  fileUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
   fileKey?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(120)
   fileType?: string;
 
   @IsOptional()
   @IsInt()
+  @Min(0)
   fileSize?: number;
 }
