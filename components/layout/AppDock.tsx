@@ -3,9 +3,11 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { LogOut, Moon, PanelLeft, Shuffle, Sun } from "lucide-react";
+import { Info, LogOut, Moon, PanelLeft, Shuffle, Sun } from "lucide-react";
 import { StoryBoardLogoMark } from "@/components/brand/StoryBoardLogo";
 import { useTheme } from "@/components/ThemeProvider";
+import { VersionPill } from "@/components/releases/VersionPill";
+import { getAppSemver, openReleaseNotes } from "@/lib/releases";
 import {
   DEV_STICKER_NAMES,
   DevStickerAvatar,
@@ -491,6 +493,23 @@ export function AppDock({
                     type="button"
                     onClick={() => {
                       setShowAccountMenu(false);
+                      openReleaseNotes();
+                    }}
+                    className="mt-1 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 transition cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Info size={14} className="text-[#F97316]" />
+                      <span>App version</span>
+                    </span>
+                    <span className="rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-mono font-medium text-[#EA580C]">
+                      v{getAppSemver()}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAccountMenu(false);
                       user.onSignOut();
                     }}
                     className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50/70 hover:bg-rose-100 transition cursor-pointer"
@@ -505,6 +524,11 @@ export function AppDock({
           </>
         )}
       </nav>
+
+      {/* Hidden VersionPill mounts modal listener & one-time "What's New" check in dock mode */}
+      <div className="hidden" aria-hidden="true">
+        <VersionPill autoShowOnNewRelease />
+      </div>
 
       {/* Interactive Shortcut Popover Rendered in Body Portal (Projects / Tasks) */}
       {mounted &&

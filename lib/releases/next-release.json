@@ -1,0 +1,25 @@
+{
+  "version": "0.3.0",
+  "title": "App Versioning & What's New",
+  "summary": "See what's new, improved, and fixed in every REQly update right inside the app.",
+  "audience": "all",
+  "updatedAt": "2027-01-02T00:59:00+05:30",
+  "changes": [
+    {
+      "type": "added",
+      "text": "Added a What's New popup so you can see new features and fixes after every update."
+    },
+    {
+      "type": "added",
+      "text": "Added an App version button in your profile menu and sidebar to check release notes anytime."
+    },
+    {
+      "type": "added",
+      "text": "Releases now publish automatically on updates, and admins can edit them anytime in Settings."
+    },
+    {
+      "type": "improved",
+      "text": "Updated release badges and icons to make updates easier to spot."
+    }
+  ]
+}

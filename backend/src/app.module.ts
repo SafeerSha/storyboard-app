@@ -23,6 +23,7 @@ import { McpTokensModule } from './modules/mcp-tokens/mcp-tokens.module.js';
 import { McpModule } from './modules/mcp/mcp.module.js';
 import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { PushModule } from './modules/push/push.module.js';
+import { ReleasesModule } from './modules/releases/releases.module.js';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { PushModule } from './modules/push/push.module.js';
     McpModule,
     RealtimeModule,
     PushModule,
+    ReleasesModule,
   ],
   controllers: [AppController],
   providers: [

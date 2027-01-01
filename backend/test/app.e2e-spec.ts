@@ -44,6 +44,53 @@ describe('REQly Backend Security & API Smoke (e2e)', () => {
     await request(app.getHttpServer()).get('/api/remunerations').expect(401);
     await request(app.getHttpServer()).get('/api/client/stories').expect(401);
     await request(app.getHttpServer()).get('/api/team/projects').expect(401);
+    await request(app.getHttpServer()).get('/api/releases').expect(401);
+    await request(app.getHttpServer()).get('/api/releases/latest').expect(401);
+    await request(app.getHttpServer()).get('/api/admin/releases').expect(401);
+  });
+
+  it('enforces portal role boundaries on release admin endpoints', async () => {
+    const freelancerToken = await new SignJWT({
+      actorType: 'freelancer',
+      role: 'freelancer',
+      name: 'Freelancer User',
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('00000000-0000-0000-0000-000000000010')
+      .setExpirationTime('1h')
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET!));
+
+    const clientToken = await new SignJWT({
+      actorType: 'client',
+      role: 'client',
+      name: 'Client User',
+      projectId: '00000000-0000-0000-0000-000000000001',
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('00000000-0000-0000-0000-000000000011')
+      .setExpirationTime('1h')
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET!));
+
+    await request(app.getHttpServer())
+      .get('/api/admin/releases')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/api/admin/releases')
+      .set('Authorization', `Bearer ${freelancerToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/admin/releases')
+      .set('Authorization', `Bearer ${freelancerToken}`)
+      .send({
+        version: 'bad-version',
+        title: 'Nope',
+        changes: [],
+        extra: true,
+      })
+      .expect(400);
   });
 
   it('enforces portal role boundaries (client cannot access freelancer/admin routes)', async () => {

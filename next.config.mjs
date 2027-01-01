@@ -21,13 +21,32 @@ function resolveAppVersion() {
   }
 }
 
+function resolveAppSemver() {
+  if (process.env.NEXT_PUBLIC_APP_SEMVER && process.env.NEXT_PUBLIC_APP_SEMVER.trim()) {
+    return process.env.NEXT_PUBLIC_APP_SEMVER.trim();
+  }
+  try {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8")
+    );
+    if (typeof pkg?.version === "string" && pkg.version.trim()) {
+      return pkg.version.trim();
+    }
+  } catch {
+    // Fallback below
+  }
+  return process.env.npm_package_version || "0.2.0";
+}
+
 const APP_VERSION = resolveAppVersion();
+const APP_SEMVER = resolveAppSemver();
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   env: {
     NEXT_PUBLIC_APP_VERSION: APP_VERSION,
+    NEXT_PUBLIC_APP_SEMVER: APP_SEMVER,
   },
 
   async rewrites() {
@@ -70,6 +89,10 @@ const nextConfig = {
       "/api/ai/:path*",
       "/api/media/:path*",
       "/api/overview",
+      "/api/releases",
+      "/api/releases/:path*",
+      "/api/admin/releases",
+      "/api/admin/releases/:path*",
     ];
 
     return {

@@ -35,6 +35,7 @@ model FreelancerProfile {
   createdOrgExpenses      OrganizationExpense[] @relation("OrgExpenseCreator")
   paidOrgExpenses         OrganizationExpense[] @relation("OrgExpensePaidBy")
   mcpTokens               McpToken[]
+  createdAppReleases      AppRelease[]          @relation("AppReleaseCreator")
 
   @@map("freelancer_profiles")
 }
@@ -1316,4 +1317,28 @@ model SearchEmbedding {
   @@unique([entityType, entityId, chunkIndex], map: "uq_search_embeddings_entity_chunk")
   @@index([projectId, entityType], map: "idx_search_embeddings_project_type")
   @@map("search_embeddings")
+}
+
+// ============================================================================
+// App Releases & Changelog (Play Store–style Versioning)
+// ============================================================================
+
+model AppRelease {
+  id          String    @id @default(uuid()) @db.Uuid
+  version     String    @unique
+  title       String
+  summary     String?
+  changes     Json      @default("[]")
+  audience    String    @default("all")   // 'all' | 'internal' | 'client' | 'team'
+  status      String    @default("draft") // 'draft' | 'published'
+  releasedAt  DateTime? @map("released_at") @db.Timestamptz
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  creator FreelancerProfile? @relation("AppReleaseCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, releasedAt(sort: Desc)], map: "idx_app_releases_status_released")
+  @@index([audience, status], map: "idx_app_releases_audience_status")
+  @@map("app_releases")
 }

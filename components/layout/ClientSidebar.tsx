@@ -21,6 +21,7 @@ import {
 import { toast } from "@/lib/toast";
 import { unsubscribeFromWebPush } from "@/lib/web-push";
 import { StoryBoardLogo } from "@/components/brand/StoryBoardLogo";
+import { VersionPill } from "@/components/releases/VersionPill";
 import { MobileNavigationSheet, NavSheetItem, NavSheetSection } from "./MobileNavigationSheet";
 import { MobileBottomDock, MobileDockItem } from "./MobileBottomDock";
 import { AppDock, DockSectionConfig } from "./AppDock";
@@ -619,6 +620,9 @@ export function ClientSidebar({
           >
             <LogOut size={16} />
           </button>
+        </div>
+        <div className="mt-1 border-t border-[#26211D]/60 pt-1">
+          <VersionPill />
         </div>
       </div>
     </div>

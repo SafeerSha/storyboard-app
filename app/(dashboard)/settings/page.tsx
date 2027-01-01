@@ -13,6 +13,7 @@ import {
   Plus,
   Save,
   Send,
+  Rocket,
   ShieldCheck,
   Sparkles,
   User,
@@ -27,9 +28,12 @@ import { ChangePasswordModal } from "@/components/ChangePasswordModal";
 import { toast } from "@/lib/toast";
 import { RemunerationClient } from "@/app/(dashboard)/remuneration/RemunerationClient";
 import { McpServerTab } from "@/components/settings/McpServerTab";
+import { ReleasesAdminTab } from "@/components/settings/ReleasesAdminTab";
+import { VersionPill } from "@/components/releases/VersionPill";
+import { getAppBuildId, getAppSemver, openReleaseNotes } from "@/lib/releases";
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<"general" | "remuneration" | "quotations" | "mcp">("general");
+  const [activeTab, setActiveTab] = useState<"general" | "remuneration" | "quotations" | "mcp" | "releases">("general");
   const [email, setEmail] = useState<string | null>(null);
   const [role, setRole] = useState<string>("freelancer");
   const [name, setName] = useState<string>("");
@@ -158,6 +162,8 @@ export default function SettingsPage() {
         setActiveTab("quotations");
       } else if (tabParam === "mcp" || tabParam === "mcp-server") {
         setActiveTab("mcp");
+      } else if (tabParam === "releases") {
+        setActiveTab("releases");
       }
     }
 
@@ -174,7 +180,7 @@ export default function SettingsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  function handleTabChange(tab: "general" | "remuneration" | "quotations" | "mcp") {
+  function handleTabChange(tab: "general" | "remuneration" | "quotations" | "mcp" | "releases") {
     setActiveTab(tab);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -223,7 +229,9 @@ export default function SettingsPage() {
               ? "Track sent quotations, client review decisions, negotiation discussions, and revocations."
               : activeTab === "mcp"
                 ? "Generate a personal token and connect REQly MCP to your coding agent."
-                : "Account preferences and system configurations."
+                : activeTab === "releases"
+                  ? "Publish Play Store–style version release notes and fixes for logged-in users."
+                  : "Account preferences and system configurations."
         }
         maxWidth="max-w-[1440px]"
       />
@@ -303,10 +311,29 @@ export default function SettingsPage() {
             />
             <span>MCP Server</span>
           </button>
+
+          {role === "super_admin" && (
+            <button
+              type="button"
+              onClick={() => handleTabChange("releases")}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-all ${activeTab === "releases"
+                ? "bg-[#F97316] text-white shadow-[0_4px_16px_rgba(249,115,22,0.3)]"
+                : "bg-[#12100E] border border-[#26211D] text-stone-300 hover:bg-[#1A1614] hover:border-[#F97316]/40 hover:text-white"
+                }`}
+            >
+              <Rocket
+                size={15}
+                className={activeTab === "releases" ? "text-white" : "text-[#F97316]"}
+              />
+              <span>Releases</span>
+            </button>
+          )}
         </div>
 
         {/* Tab Content */}
-        {activeTab === "mcp" ? (
+        {activeTab === "releases" && role === "super_admin" ? (
+          <ReleasesAdminTab />
+        ) : activeTab === "mcp" ? (
           <McpServerTab />
         ) : activeTab === "remuneration" || activeTab === "quotations" ? (
           <div className="animate-in fade-in duration-200">
@@ -590,6 +617,32 @@ export default function SettingsPage() {
                 </section>
               </div>
             )}
+
+            {/* About & Updates Card */}
+            <section className="rounded-2xl border border-[#26211D] bg-[#12100E] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h3 className="text-base font-semibold text-white tracking-tight">
+                  About &amp; Updates
+                </h3>
+                <p className="text-xs text-stone-400">
+                  REQly <span className="font-mono text-zinc-200">v{getAppSemver()}</span> · Build{" "}
+                  <span className="font-mono text-zinc-400">#{getAppBuildId()}</span>
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Rocket size={14} />}
+                  onClick={() => openReleaseNotes()}
+                >
+                  What&apos;s New
+                </Button>
+                <div className="hidden">
+                  <VersionPill autoShowOnNewRelease={false} />
+                </div>
+              </div>
+            </section>
           </div>
         )}
       </main>
