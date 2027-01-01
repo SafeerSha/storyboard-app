@@ -333,6 +333,23 @@ function matchesFilter(filter: FlowFilter, status: string, kind?: string): boole
   return true;
 }
 
+const FLOW_PROJECT_ORDER_KEY = "reqly:flow-map-project-order";
+
+function readSavedProjectOrder(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(FLOW_PROJECT_ORDER_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(parsed.filter((id): id is string => typeof id === "string" && id.length > 0)),
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function ProjectFlowMap({
   projects = [],
   fixedProjectId,
@@ -342,8 +359,32 @@ export function ProjectFlowMap({
   fixedProjectId?: string;
   fixedProjectName?: string;
 }) {
+  const [projectOrder, setProjectOrder] = useState<string[]>(() => readSavedProjectOrder());
+  const orderedProjects = useMemo(() => {
+    if (projectOrder.length === 0) return projects;
+    const rank = new Map(projectOrder.map((id, idx) => [id, idx]));
+    return [...projects].sort((a, b) => {
+      const ra = rank.get(a.id);
+      const rb = rank.get(b.id);
+      if (ra !== undefined && rb !== undefined) return ra - rb;
+      if (ra !== undefined) return -1;
+      if (rb !== undefined) return 1;
+      return 0;
+    });
+  }, [projects, projectOrder]);
+
+  const handleReorderProjects = React.useCallback((orderedIds: string[]) => {
+    const deduped = Array.from(new Set(orderedIds.filter(Boolean)));
+    setProjectOrder(deduped);
+    try {
+      window.localStorage.setItem(FLOW_PROJECT_ORDER_KEY, JSON.stringify(deduped));
+    } catch {
+      // Ignore storage quota or private-mode errors
+    }
+  }, []);
+
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
-    fixedProjectId ?? projects[0]?.id ?? "",
+    fixedProjectId ?? orderedProjects[0]?.id ?? "",
   );
   const [flowData, setFlowData] = useState<FlowPayload | null>(null);
   const [loading, setLoading] = useState(false);
@@ -413,10 +454,10 @@ export function ProjectFlowMap({
       setSelectedProjectId(fixedProjectId);
       return;
     }
-    if (!selectedProjectId && projects[0]?.id) {
-      setSelectedProjectId(projects[0].id);
+    if (!selectedProjectId && orderedProjects[0]?.id) {
+      setSelectedProjectId(orderedProjects[0].id);
     }
-  }, [fixedProjectId, projects, selectedProjectId]);
+  }, [fixedProjectId, orderedProjects, selectedProjectId]);
 
   const fetchFlowData = React.useCallback(
     async (projectId: string, options?: { silent?: boolean; signal?: AbortSignal }) => {
@@ -1576,13 +1617,14 @@ export function ProjectFlowMap({
               <SearchableSelect
                 value={selectedProjectId}
                 onChange={(val) => setSelectedProjectId(val)}
-                options={projects.map((p) => ({ value: p.id, label: p.name }))}
+                options={orderedProjects.map((p) => ({ value: p.id, label: p.name }))}
+                onReorder={handleReorderProjects}
                 placeholder="Select project"
                 searchPlaceholder="Search projects..."
                 ariaLabel="Select project for flow map"
                 size="sm"
-                searchable={projects.length > 5}
-                menuWidthClass="min-w-[200px]"
+                searchable={orderedProjects.length > 5}
+                menuWidthClass="min-w-[240px]"
               />
             )}
           </div>

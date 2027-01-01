@@ -8,7 +8,7 @@ import React, {
   useMemo,
 } from "react";
 import { createPortal } from "react-dom";
-import { Search, ChevronDown, Check, X } from "lucide-react";
+import { Search, ChevronDown, Check, X, GripVertical, ArrowUp, ArrowDown } from "lucide-react";
 import { useDropdownPortal, type SelectOption } from "./Select";
 
 export type SearchableSelectOption = SelectOption;
@@ -31,6 +31,8 @@ export interface SearchableSelectProps {
   ariaLabel?: string;
   id?: string;
   name?: string;
+  /** Optional callback to enable drag-and-drop and up/down reordering of options (disabled while searching). */
+  onReorder?: (orderedValues: string[]) => void;
 }
 
 /**
@@ -56,11 +58,27 @@ export function SearchableSelect({
   ariaLabel = "Select option",
   id,
   name,
+  onReorder,
 }: SearchableSelectProps) {
   const isSearchable = searchable !== undefined ? searchable : options.length > 5;
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
+  const [draggedValue, setDraggedValue] = useState<string | null>(null);
+  const [dragOverValue, setDragOverValue] = useState<string | null>(null);
+
+  const canReorder = Boolean(onReorder && !searchQuery.trim() && options.length > 1);
+
+  const moveOption = (fromIndex: number, toIndex: number) => {
+    if (!onReorder || fromIndex === toIndex) return;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= options.length || toIndex >= options.length) {
+      return;
+    }
+    const next = options.map((o) => o.value);
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    onReorder(next);
+  };
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -293,62 +311,171 @@ export function SearchableSelect({
                 filteredOptions.map((opt, idx) => {
                   const isSelected = opt.value === value;
                   const isHighlighted = idx === highlightedIndex;
+                  const isDragOver = canReorder && dragOverValue === opt.value && draggedValue !== opt.value;
+
+                  if (!canReorder) {
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        disabled={opt.disabled}
+                        aria-selected={isSelected}
+                        onClick={() => handleSelect(opt)}
+                        onMouseEnter={() => {
+                          if (!opt.disabled) setHighlightedIndex(idx);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs text-left transition outline-none ${
+                          opt.disabled
+                            ? "opacity-40 cursor-not-allowed text-zinc-500"
+                            : isSelected
+                            ? "bg-[#F97316]/18 text-[#FB923C] font-semibold border border-[#F97316]/35 cursor-pointer"
+                            : isHighlighted
+                            ? "bg-zinc-800/80 text-zinc-100 cursor-pointer"
+                            : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100 cursor-pointer"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate">{opt.label}</span>
+                              {typeof opt.count === "number" && (
+                                <span
+                                  className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold tabular-nums shrink-0 ${
+                                    isSelected
+                                      ? "bg-[#F97316]/25 text-[#FB923C]"
+                                      : "bg-zinc-800 text-zinc-400"
+                                  }`}
+                                >
+                                  {opt.count}
+                                </span>
+                              )}
+                              {opt.badge && (
+                                <span className="rounded bg-zinc-800 px-1 py-0.2 text-[8.5px] font-semibold text-zinc-300 uppercase tracking-wider shrink-0">
+                                  {opt.badge}
+                                </span>
+                              )}
+                            </div>
+                            {opt.description && (
+                              <p className="text-[10px] text-zinc-400 truncate mt-0.5">
+                                {opt.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {isSelected && (
+                          <Check size={13} className="text-[#F97316] shrink-0 ml-1 stroke-[2.5]" />
+                        )}
+                      </button>
+                    );
+                  }
 
                   return (
-                    <button
+                    <div
                       key={opt.value}
-                      type="button"
                       role="option"
-                      disabled={opt.disabled}
                       aria-selected={isSelected}
-                      onClick={() => handleSelect(opt)}
+                      draggable={!opt.disabled}
+                      onDragStart={(e) => {
+                        setDraggedValue(opt.value);
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", opt.value);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (dragOverValue !== opt.value) setDragOverValue(opt.value);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverValue === opt.value) setDragOverValue(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const fromValue = draggedValue ?? e.dataTransfer.getData("text/plain");
+                        const fromIdx = options.findIndex((o) => o.value === fromValue);
+                        if (fromIdx !== -1 && fromIdx !== idx) {
+                          moveOption(fromIdx, idx);
+                        }
+                        setDraggedValue(null);
+                        setDragOverValue(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedValue(null);
+                        setDragOverValue(null);
+                      }}
                       onMouseEnter={() => {
                         if (!opt.disabled) setHighlightedIndex(idx);
                       }}
-                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs text-left transition outline-none ${
-                        opt.disabled
-                          ? "opacity-40 cursor-not-allowed text-zinc-500"
+                      className={`group/item w-full flex items-center gap-1 px-1.5 py-1 rounded-xl text-xs transition ${
+                        isDragOver
+                          ? "border border-[#F97316] bg-[#F97316]/12"
+                          : opt.disabled
+                          ? "opacity-40 text-zinc-500 border border-transparent"
                           : isSelected
-                          ? "bg-[#F97316]/18 text-[#FB923C] font-semibold border border-[#F97316]/35 cursor-pointer"
+                          ? "bg-[#F97316]/18 text-[#FB923C] font-semibold border border-[#F97316]/35"
                           : isHighlighted
-                          ? "bg-zinc-800/80 text-zinc-100 cursor-pointer"
-                          : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100 cursor-pointer"
+                          ? "bg-zinc-800/80 text-zinc-100 border border-transparent"
+                          : "text-zinc-300 hover:bg-zinc-900 hover:text-zinc-100 border border-transparent"
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        {opt.icon && <span className="shrink-0">{opt.icon}</span>}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate">{opt.label}</span>
-                            {typeof opt.count === "number" && (
-                              <span
-                                className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold tabular-nums shrink-0 ${
-                                  isSelected
-                                    ? "bg-[#F97316]/25 text-[#FB923C]"
-                                    : "bg-zinc-800 text-zinc-400"
-                                }`}
-                              >
-                                {opt.count}
-                              </span>
-                            )}
-                            {opt.badge && (
-                              <span className="rounded bg-zinc-800 px-1 py-0.2 text-[8.5px] font-semibold text-zinc-300 uppercase tracking-wider shrink-0">
-                                {opt.badge}
-                              </span>
+                      <span
+                        title="Drag to reorder"
+                        className="shrink-0 p-0.5 text-zinc-500 hover:text-zinc-200 cursor-grab active:cursor-grabbing"
+                      >
+                        <GripVertical size={12} />
+                      </span>
+                      <button
+                        type="button"
+                        disabled={opt.disabled}
+                        onClick={() => handleSelect(opt)}
+                        className="flex items-center justify-between gap-2 min-w-0 flex-1 py-0.5 text-left outline-none cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          {opt.icon && <span className="shrink-0">{opt.icon}</span>}
+                          <div className="min-w-0 flex-1">
+                            <span className="truncate block">{opt.label}</span>
+                            {opt.description && (
+                              <p className="text-[10px] text-zinc-400 truncate mt-0.5">
+                                {opt.description}
+                              </p>
                             )}
                           </div>
-                          {opt.description && (
-                            <p className="text-[10px] text-zinc-400 truncate mt-0.5">
-                              {opt.description}
-                            </p>
-                          )}
                         </div>
+                        {isSelected && (
+                          <Check size={13} className="text-[#F97316] shrink-0 stroke-[2.5]" />
+                        )}
+                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover/item:opacity-100">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveOption(idx, idx - 1);
+                          }}
+                          title="Move up"
+                          aria-label={`Move ${opt.label} up`}
+                          className="rounded p-0.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700/70 disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                        >
+                          <ArrowUp size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === options.length - 1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveOption(idx, idx + 1);
+                          }}
+                          title="Move down"
+                          aria-label={`Move ${opt.label} down`}
+                          className="rounded p-0.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700/70 disabled:opacity-25 disabled:pointer-events-none cursor-pointer"
+                        >
+                          <ArrowDown size={11} />
+                        </button>
                       </div>
-
-                      {isSelected && (
-                        <Check size={13} className="text-[#F97316] shrink-0 ml-1 stroke-[2.5]" />
-                      )}
-                    </button>
+                    </div>
                   );
                 })
               )}
