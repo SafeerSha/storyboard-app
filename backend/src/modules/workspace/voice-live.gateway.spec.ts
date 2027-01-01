@@ -184,9 +184,9 @@ describe('VoiceLiveGateway', () => {
     });
     mcpTools.executeTool.mockClear();
 
-    // Saying "yes confirm" executes non-destructive action
+    // Saying "confirm" executes non-destructive action
     capturedCallbacks!.onmessage({
-      serverContent: { inputTranscription: { text: 'Yeah, confirm that.' } },
+      serverContent: { inputTranscription: { text: 'confirm' } },
     } as unknown as LiveServerMessage);
     await vi.waitFor(() => {
       expect(mcpTools.executeTool).toHaveBeenCalledWith('start_task_timer', { taskId: 't1' }, actor);
@@ -213,7 +213,7 @@ describe('VoiceLiveGateway', () => {
     expect(mcpTools.executeTool).not.toHaveBeenCalled();
   });
 
-  it('confirms stop_task_timer when user says "Yes, stop it" and across chunked transcripts', async () => {
+  it('confirms stop_task_timer on "execute" and "confirm and execute" across chunked transcripts', async () => {
     const { socket, emitted } = createMockSocket(actor);
     await gateway.handleStart(socket, { lang: 'en-IN' });
 
@@ -227,12 +227,12 @@ describe('VoiceLiveGateway', () => {
     });
     mcpTools.executeTool.mockClear();
 
-    // Chunked speech: "go" then "ahead, stop it" must confirm (not cancel on "stop")
+    // Chunked speech: "confirm" then "and execute" must confirm
     capturedCallbacks!.onmessage({
-      serverContent: { inputTranscription: { text: 'go' } },
+      serverContent: { inputTranscription: { text: 'confirm' } },
     } as unknown as LiveServerMessage);
     capturedCallbacks!.onmessage({
-      serverContent: { inputTranscription: { text: 'ahead, stop it' } },
+      serverContent: { inputTranscription: { text: 'and execute' } },
     } as unknown as LiveServerMessage);
 
     await vi.waitFor(() => {
@@ -240,9 +240,9 @@ describe('VoiceLiveGateway', () => {
     });
   });
 
-  it('confirms non-destructive action on Malayalam "യാ" and cancels on "വേണ്ട"', async () => {
+  it('ignores casual filler words and cancels only on "cancel" (confirms on "execute")', async () => {
     const { socket, emitted } = createMockSocket(actor);
-    await gateway.handleStart(socket, { lang: 'ml-IN' });
+    await gateway.handleStart(socket, { lang: 'en-IN' });
 
     capturedCallbacks!.onmessage({
       toolCall: {
@@ -254,8 +254,16 @@ describe('VoiceLiveGateway', () => {
     });
     mcpTools.executeTool.mockClear();
 
+    // Casual "ok yeah sure" must NOT execute the action
     capturedCallbacks!.onmessage({
-      serverContent: { inputTranscription: { text: 'യാ' } },
+      serverContent: { inputTranscription: { text: 'ok yeah sure' } },
+    } as unknown as LiveServerMessage);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(mcpTools.executeTool).not.toHaveBeenCalled();
+
+    // Explicit "execute" MUST execute it
+    capturedCallbacks!.onmessage({
+      serverContent: { inputTranscription: { text: 'execute' } },
     } as unknown as LiveServerMessage);
     await vi.waitFor(() => {
       expect(mcpTools.executeTool).toHaveBeenCalledWith('stop_task_timer', { taskId: 't3' }, actor);
@@ -268,7 +276,7 @@ describe('VoiceLiveGateway', () => {
       ).toBe(true);
     });
 
-    // Now test Malayalam cancel
+    // Now test explicit "cancel"
     emitted.length = 0;
     mcpTools.executeTool.mockClear();
     capturedCallbacks!.onmessage({
@@ -281,7 +289,7 @@ describe('VoiceLiveGateway', () => {
     });
 
     capturedCallbacks!.onmessage({
-      serverContent: { inputTranscription: { text: 'വേണ്ട' } },
+      serverContent: { inputTranscription: { text: 'cancel' } },
     } as unknown as LiveServerMessage);
     await vi.waitFor(() => {
       expect(
@@ -295,7 +303,7 @@ describe('VoiceLiveGateway', () => {
     expect(mcpTools.executeTool).not.toHaveBeenCalled();
   });
 
-  it('sends only the lean curated voice toolset to Gemini Live', async () => {
+  it('sends only the curated voice toolset (including org and management tools) to Gemini Live', async () => {
     const { socket } = createMockSocket(actor);
     await gateway.handleStart(socket, { lang: 'en-IN' });
 
@@ -303,9 +311,22 @@ describe('VoiceLiveGateway', () => {
       tools: Array<{ name: string }>;
     };
     expect(callArg.tools.length).toBeGreaterThan(15);
-    expect(callArg.tools.length).toBeLessThan(35);
+    expect(callArg.tools.length).toBeLessThan(72);
     const names = callArg.tools.map((t) => t.name);
     expect(names).toContain('list_organizations');
+    expect(names).toContain('update_organization');
+    expect(names).toContain('list_organization_members');
+    expect(names).toContain('add_organization_member');
+    expect(names).toContain('remove_organization_member');
+    expect(names).toContain('update_organization_member_role');
+    expect(names).toContain('lookup_organization_member');
+    expect(names).toContain('update_project');
+    expect(names).toContain('list_project_members');
+    expect(names).toContain('get_task_details');
+    expect(names).toContain('list_inbox_items');
+    expect(names).toContain('list_notifications');
+    expect(names).toContain('list_clients');
+    expect(names).toContain('list_remunerations');
     expect(names).toContain('create_project');
     expect(names).toContain('start_task_timer');
     expect(names).not.toContain('delete_epic');

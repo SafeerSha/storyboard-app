@@ -62,14 +62,36 @@ describe('McpToolsService', () => {
     );
   });
 
-  it('registers all 50 expected MCP tools', () => {
-    expect(MCP_TOOL_DEFINITIONS).toHaveLength(50);
+  it('registers all 72 expected MCP tools', () => {
+    expect(MCP_TOOL_DEFINITIONS).toHaveLength(72);
     const names = MCP_TOOL_DEFINITIONS.map((t) => t.name);
     expect(names).toEqual(
       expect.arrayContaining([
         'list_projects',
         'get_project_details',
+        'update_project',
+        'list_project_members',
         'list_organizations',
+        'update_organization',
+        'list_organization_members',
+        'add_organization_member',
+        'remove_organization_member',
+        'update_organization_member_role',
+        'lookup_organization_member',
+        'create_organization',
+        'get_organization_details',
+        'invite_organization_member',
+        'revoke_organization_invite',
+        'leave_organization',
+        'delete_organization',
+        'delete_expense',
+        'get_task_details',
+        'list_inbox_items',
+        'delete_inbox_item',
+        'list_notifications',
+        'list_clients',
+        'create_client',
+        'list_remunerations',
         'create_project',
         'add_project_member',
         'remove_project_member',
@@ -645,5 +667,293 @@ describe('McpToolsService', () => {
     (prismaMock as any).project = { delete: vi.fn().mockResolvedValue({ id: projectId }) };
     const delRes: any = await service.executeTool('delete_project', { projectId }, freelancer);
     expect(delRes).toEqual({ ok: true, projectId, name: 'App', deleted: true });
+  });
+
+  it('organization management MCP tools enforce actor, validation, and delegation', async () => {
+    const orgId = '77777777-7777-4777-8777-777777777777';
+    const memberId = '66666666-6666-4666-8666-666666666666';
+    const userId = '99999999-9999-4999-8999-999999999999';
+    const client = { id: 'c1', actorType: 'client' as const, role: 'client', name: 'Client' };
+
+    const organizationsServiceMock = {
+      update: vi.fn().mockResolvedValue({ id: orgId, name: 'Acme Labs' }),
+      listMembers: vi.fn().mockResolvedValue({ members: [], pendingInvites: [] }),
+      addMember: vi.fn().mockResolvedValue({ added: true }),
+      removeMember: vi.fn().mockResolvedValue({ removed: true }),
+      updateMember: vi.fn().mockResolvedValue({ id: memberId, role: 'admin', status: 'active' }),
+    };
+    const orgAccessMock = {
+      assertOrgAdmin: vi.fn().mockResolvedValue({ role: 'owner', isSuperAdmin: false }),
+    };
+    (prismaMock as any).organizationMember = {
+      findUnique: vi.fn().mockResolvedValue({ id: memberId }),
+    };
+
+    const orgMcp = new McpToolsService(
+      prismaMock as any,
+      projectAccessMock as any,
+      embeddingsMock as any,
+      undefined,
+      organizationsServiceMock as any,
+      orgAccessMock as any,
+    );
+
+    // Clients are blocked on all 5 tools
+    for (const [tool, args] of [
+      ['update_organization', { organizationId: orgId, name: 'Hacked' }],
+      ['list_organization_members', { organizationId: orgId }],
+      ['add_organization_member', { organizationId: orgId, userId }],
+      ['remove_organization_member', { organizationId: orgId, memberId }],
+      ['update_organization_member_role', { organizationId: orgId, memberId, role: 'admin' }],
+    ] as const) {
+      await expect(orgMcp.executeTool(tool, args, client)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    }
+
+    // update_organization rejects empty updates and unsafe logoUrl schemes
+    await expect(
+      orgMcp.executeTool('update_organization', { organizationId: orgId }, freelancer),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      orgMcp.executeTool(
+        'update_organization',
+        { organizationId: orgId, logoUrl: 'javascript:alert(1)' },
+        freelancer,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      orgMcp.executeTool(
+        'update_organization',
+        { organizationId: orgId, name: 'Acme Labs', slug: 'acme-labs' },
+        freelancer,
+      ),
+    ).resolves.toEqual({ id: orgId, name: 'Acme Labs' });
+    expect(organizationsServiceMock.update).toHaveBeenCalledWith(
+      orgId,
+      { name: 'Acme Labs', slug: 'acme-labs' },
+      freelancer,
+    );
+
+    // list_organization_members delegates cleanly
+    await expect(
+      orgMcp.executeTool('list_organization_members', { organizationId: orgId }, freelancer),
+    ).resolves.toEqual({ members: [], pendingInvites: [] });
+    expect(organizationsServiceMock.listMembers).toHaveBeenCalledWith(orgId, freelancer);
+
+    // add_organization_member validates identifier and role
+    await expect(
+      orgMcp.executeTool('add_organization_member', { organizationId: orgId }, freelancer),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      orgMcp.executeTool(
+        'add_organization_member',
+        { organizationId: orgId, reqlyId: 'alice', role: 'owner' },
+        freelancer,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      orgMcp.executeTool(
+        'add_organization_member',
+        { organizationId: orgId, reqlyId: 'alice', role: 'admin' },
+        freelancer,
+      ),
+    ).resolves.toEqual({ added: true });
+    expect(organizationsServiceMock.addMember).toHaveBeenCalledWith(
+      orgId,
+      { userId: undefined, reqlyId: 'alice', email: undefined, role: 'admin' },
+      freelancer,
+    );
+
+    // remove_organization_member resolves userId only after assertOrgAdmin
+    orgAccessMock.assertOrgAdmin.mockRejectedValueOnce(new ForbiddenException('Not admin'));
+    await expect(
+      orgMcp.executeTool('remove_organization_member', { organizationId: orgId, userId }, freelancer),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect((prismaMock as any).organizationMember.findUnique).not.toHaveBeenCalled();
+
+    await expect(
+      orgMcp.executeTool('remove_organization_member', { organizationId: orgId, userId }, freelancer),
+    ).resolves.toEqual({ removed: true });
+    expect(organizationsServiceMock.removeMember).toHaveBeenCalledWith(orgId, memberId, freelancer);
+
+    // update_organization_member_role validates fields and delegates
+    await expect(
+      orgMcp.executeTool(
+        'update_organization_member_role',
+        { organizationId: orgId, memberId },
+        freelancer,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      orgMcp.executeTool(
+        'update_organization_member_role',
+        { organizationId: orgId, memberId, role: 'admin' },
+        freelancer,
+      ),
+    ).resolves.toEqual({ id: memberId, role: 'admin', status: 'active' });
+    expect(organizationsServiceMock.updateMember).toHaveBeenCalledWith(
+      orgId,
+      memberId,
+      { role: 'admin' },
+      freelancer,
+    );
+  });
+
+  it('new org lifecycle, expense, project, task, inbox, notification, client, and remuneration tools enforce auth and safe output', async () => {
+    const orgId = '77777777-7777-4777-8777-777777777777';
+    const inviteId = '55555555-5555-4555-8555-555555555555';
+    const expenseId = '44444444-4444-4444-8444-444444444444';
+    const projectId = '88888888-8888-4888-8888-888888888888';
+    const taskId = '33333333-3333-4333-8333-333333333333';
+    const inboxId = '22222222-2222-4222-8222-222222222222';
+    const client = { id: 'c1', actorType: 'client' as const, role: 'client', name: 'Client' };
+
+    const organizationsServiceMock = {
+      lookupMember: vi.fn().mockResolvedValue({ found: true, user: { id: 'u1' }, users: [{ id: 'u1' }] }),
+      create: vi.fn().mockResolvedValue({ id: orgId, name: 'New Org', role: 'owner' }),
+      findOne: vi.fn().mockResolvedValue({ id: orgId, name: 'New Org', role: 'owner' }),
+      createInvite: vi.fn().mockResolvedValue({ ok: true, invite: { id: inviteId } }),
+      revokeInvite: vi.fn().mockResolvedValue({ revoked: true }),
+      leaveOrganization: vi.fn().mockResolvedValue({ left: true }),
+      remove: vi.fn().mockResolvedValue({ deleted: true }),
+    };
+    const expensesServiceMock = {
+      remove: vi.fn().mockResolvedValue({ deleted: true, id: expenseId }),
+    };
+    const projectsServiceMock = {
+      update: vi.fn().mockResolvedValue({ id: projectId, name: 'Renamed', status: 'active' }),
+    };
+    const tasksServiceMock = {
+      findOne: vi.fn().mockResolvedValue({ id: taskId, title: 'Fix bug' }),
+    };
+    const inboxServiceMock = {
+      list: vi.fn().mockResolvedValue([{ id: inboxId, title: 'Idea' }]),
+      remove: vi.fn().mockResolvedValue({ deleted: true }),
+    };
+    const clientsServiceMock = {
+      list: vi.fn().mockResolvedValue({ clients: [] }),
+      create: vi.fn().mockResolvedValue({
+        client: { id: 'cl1', name: 'Acme Client', loginId: '123456' },
+        temporaryPassword: 'SECRET_PASSWORD',
+        initialPassword: 'SECRET_PASSWORD',
+        generatedPassword: 'SECRET_PASSWORD',
+      }),
+    };
+    const remunerationServiceMock = {
+      listRemunerations: vi.fn().mockResolvedValue([]),
+    };
+
+    (prismaMock as any).notification = {
+      findMany: vi.fn().mockResolvedValue([{ id: 'n1', title: 'Hello', isRead: false }]),
+      count: vi.fn().mockResolvedValue(1),
+    };
+    (prismaMock as any).project = {
+      ...prismaMock.project,
+      findUnique: vi.fn().mockResolvedValue({
+        id: projectId,
+        name: 'App',
+        ownerId: freelancer.id,
+        organizationId: orgId,
+        projectMembers: [],
+        projectTeamMembers: [],
+      }),
+    };
+
+    const fullMcp = new McpToolsService(
+      prismaMock as any,
+      projectAccessMock as any,
+      embeddingsMock as any,
+      undefined,
+      organizationsServiceMock as any,
+      undefined,
+      expensesServiceMock as any,
+      projectsServiceMock as any,
+      tasksServiceMock as any,
+      inboxServiceMock as any,
+      clientsServiceMock as any,
+      remunerationServiceMock as any,
+    );
+
+    // Clients are denied on internal-only tools
+    for (const [tool, args] of [
+      ['lookup_organization_member', { organizationId: orgId, query: 'alice' }],
+      ['create_organization', { name: 'Evil Org' }],
+      ['delete_organization', { organizationId: orgId }],
+      ['delete_expense', { organizationId: orgId, expenseId }],
+      ['update_project', { projectId, name: 'X' }],
+      ['list_inbox_items', {}],
+      ['delete_inbox_item', { inboxItemId: inboxId }],
+      ['list_clients', {}],
+      ['create_client', { projectId, name: 'C' }],
+      ['list_remunerations', {}],
+    ] as const) {
+      await expect(fullMcp.executeTool(tool, args, client)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    }
+
+    // Org lifecycle delegation
+    await expect(
+      fullMcp.executeTool('lookup_organization_member', { organizationId: orgId, query: 'alice' }, freelancer),
+    ).resolves.toMatchObject({ found: true });
+    await expect(
+      fullMcp.executeTool('create_organization', { name: 'New Org' }, freelancer),
+    ).resolves.toMatchObject({ id: orgId });
+    await expect(
+      fullMcp.executeTool('get_organization_details', { organizationId: orgId }, freelancer),
+    ).resolves.toMatchObject({ id: orgId });
+    await expect(
+      fullMcp.executeTool('invite_organization_member', { organizationId: orgId, reqlyId: 'bob' }, freelancer),
+    ).resolves.toMatchObject({ ok: true });
+    await expect(
+      fullMcp.executeTool('revoke_organization_invite', { organizationId: orgId, inviteId }, freelancer),
+    ).resolves.toEqual({ revoked: true });
+    await expect(
+      fullMcp.executeTool('leave_organization', { organizationId: orgId }, freelancer),
+    ).resolves.toEqual({ left: true });
+    await expect(
+      fullMcp.executeTool('delete_organization', { organizationId: orgId }, freelancer),
+    ).resolves.toEqual({ deleted: true });
+
+    // Expense, project, task, inbox, notification delegation
+    await expect(
+      fullMcp.executeTool('delete_expense', { organizationId: orgId, expenseId }, freelancer),
+    ).resolves.toEqual({ deleted: true, id: expenseId });
+    await expect(
+      fullMcp.executeTool('update_project', { projectId, name: 'Renamed' }, freelancer),
+    ).resolves.toMatchObject({ name: 'Renamed' });
+    await expect(
+      fullMcp.executeTool('list_project_members', { projectId }, freelancer),
+    ).resolves.toMatchObject({ projectId, members: [], teamMembers: [] });
+    await expect(
+      fullMcp.executeTool('get_task_details', { taskId }, freelancer),
+    ).resolves.toMatchObject({ id: taskId });
+    await expect(
+      fullMcp.executeTool('list_inbox_items', { limit: 10 }, freelancer),
+    ).resolves.toMatchObject({ total: 1 });
+    await expect(
+      fullMcp.executeTool('delete_inbox_item', { inboxItemId: inboxId }, freelancer),
+    ).resolves.toEqual({ deleted: true });
+    await expect(
+      fullMcp.executeTool('list_notifications', { unreadOnly: true }, freelancer),
+    ).resolves.toMatchObject({ unreadCount: 1, count: 1 });
+
+    // create_client NEVER leaks temporary/initial/generated passwords
+    const createdClient: any = await fullMcp.executeTool(
+      'create_client',
+      { projectId, name: 'Acme Client' },
+      freelancer,
+    );
+    expect(createdClient.client).toEqual({ id: 'cl1', name: 'Acme Client', loginId: '123456' });
+    expect(createdClient.temporaryPassword).toBeUndefined();
+    expect(createdClient.initialPassword).toBeUndefined();
+    expect(createdClient.generatedPassword).toBeUndefined();
+    expect(JSON.stringify(createdClient)).not.toContain('SECRET_PASSWORD');
+
+    await expect(fullMcp.executeTool('list_clients', {}, freelancer)).resolves.toEqual({ clients: [] });
+    await expect(
+      fullMcp.executeTool('list_remunerations', { projectId }, freelancer),
+    ).resolves.toEqual([]);
   });
 });

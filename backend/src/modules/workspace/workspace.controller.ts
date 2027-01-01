@@ -46,9 +46,20 @@ import {
 
 export const WRITE_MCP_TOOLS = new Set([
   'create_project',
+  'update_project',
   'add_project_member',
   'remove_project_member',
   'delete_project',
+  'create_organization',
+  'update_organization',
+  'delete_organization',
+  'add_organization_member',
+  'remove_organization_member',
+  'update_organization_member_role',
+  'invite_organization_member',
+  'revoke_organization_invite',
+  'leave_organization',
+  'create_client',
   'create_epic',
   'update_epic',
   'delete_epic',
@@ -78,8 +89,10 @@ export const WRITE_MCP_TOOLS = new Set([
   'delete_meeting',
   'create_inbox_item',
   'update_inbox_item',
+  'delete_inbox_item',
   'create_expense',
   'update_expense',
+  'delete_expense',
   'mark_notifications_read',
 ]);
 

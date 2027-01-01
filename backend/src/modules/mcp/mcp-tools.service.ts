@@ -7,12 +7,20 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { OrganizationAccessService } from '../../common/auth/organization-access.service.js';
 import { ProjectAccessService } from '../../common/auth/project-access.service.js';
 import { generateUniqueTrackingCode } from '../../common/utils/tracking-code.js';
 import {
   type EmbeddingEntityType,
   EmbeddingsService,
 } from '../../common/services/embeddings.service.js';
+import { OrganizationsService } from '../organizations/organizations.service.js';
+import { OrganizationExpensesService } from '../organizations/organization-expenses.service.js';
+import { ProjectsService } from '../projects/projects.service.js';
+import { TasksService } from '../tasks/tasks.service.js';
+import { InboxService } from '../inbox/inbox.service.js';
+import { ClientsService } from '../clients/clients.service.js';
+import { RemunerationService } from '../remuneration/remuneration.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import type { AuthActor } from '../../common/auth/auth.types.js';
 
@@ -97,6 +105,312 @@ export const MCP_TOOL_DEFINITIONS: McpToolDefinition[] = [
       type: 'object',
       properties: {
         limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+      },
+    },
+  },
+  {
+    name: 'update_organization',
+    description:
+      'Edit an organization’s name, slug, logoUrl, or status. Requires organization admin/owner or super_admin (status changes require owner or super_admin).',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        name: { type: 'string', minLength: 2, maxLength: 120 },
+        slug: {
+          type: 'string',
+          pattern: '^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$',
+        },
+        logoUrl: { type: 'string', maxLength: 500 },
+        status: { type: 'string', enum: ['active', 'suspended'] },
+      },
+    },
+  },
+  {
+    name: 'list_organization_members',
+    description:
+      'List members of an organization with their roles and statuses. Admins, owners, and super_admin also see member emails and pending invites. Internal freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'add_organization_member',
+    description:
+      'Add an existing active REQly user directly to an organization by userId, reqlyId, or email. Requires organization admin/owner or super_admin (adding an admin requires owner or super_admin).',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        userId: { type: 'string', format: 'uuid' },
+        reqlyId: { type: 'string', maxLength: 40 },
+        email: { type: 'string', maxLength: 200 },
+        role: {
+          type: 'string',
+          enum: ['admin', 'member', 'viewer'],
+          default: 'member',
+        },
+      },
+    },
+  },
+  {
+    name: 'remove_organization_member',
+    description:
+      'Remove a member from an organization (also removes them from non-owned org projects and unassigns their stories/tasks). Pass memberId (membership UUID) or userId. Cannot remove the last active owner.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        memberId: { type: 'string', format: 'uuid' },
+        userId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'update_organization_member_role',
+    description:
+      'Change an organization member’s role (owner, admin, member, viewer) or status (active, disabled). Pass memberId (membership UUID) or userId. Only organization owners or super_admin can manage owner/admin roles, and the last active owner cannot be demoted or disabled.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        memberId: { type: 'string', format: 'uuid' },
+        userId: { type: 'string', format: 'uuid' },
+        role: {
+          type: 'string',
+          enum: ['owner', 'admin', 'member', 'viewer'],
+        },
+        status: {
+          type: 'string',
+          enum: ['active', 'disabled'],
+        },
+      },
+    },
+  },
+  {
+    name: 'lookup_organization_member',
+    description:
+      'Search active REQly users by exact email or partial @reqlyId to add them to an organization. Never exposes email addresses in results. Requires organization admin/owner or super_admin.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId', 'query'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        query: { type: 'string', minLength: 2, maxLength: 200 },
+      },
+    },
+  },
+  {
+    name: 'create_organization',
+    description:
+      'Create a new organization and make the authenticated user its owner. Requires freelancer or super_admin role.',
+    inputSchema: {
+      type: 'object',
+      required: ['name'],
+      properties: {
+        name: { type: 'string', minLength: 2, maxLength: 120 },
+        slug: {
+          type: 'string',
+          pattern: '^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$',
+        },
+        logoUrl: { type: 'string', maxLength: 500 },
+      },
+    },
+  },
+  {
+    name: 'get_organization_details',
+    description:
+      'Get details for a single organization (metadata, role, memberCount, projectCount). Requires organization membership or super_admin.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'invite_organization_member',
+    description:
+      'Send a token-based invitation to join an organization by email or reqlyId. Requires organization admin/owner or super_admin (inviting as admin requires owner or super_admin).',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        email: { type: 'string', maxLength: 200 },
+        reqlyId: { type: 'string', maxLength: 40 },
+        role: {
+          type: 'string',
+          enum: ['admin', 'member', 'viewer'],
+          default: 'member',
+        },
+      },
+    },
+  },
+  {
+    name: 'revoke_organization_invite',
+    description:
+      'Revoke a pending organization invitation by inviteId. Requires organization admin/owner or super_admin.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId', 'inviteId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        inviteId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'leave_organization',
+    description:
+      'Leave an organization as the authenticated user. Organization owners cannot leave.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'delete_organization',
+    description:
+      'Permanently delete an organization that has no linked projects. Requires organization owner or super_admin.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'delete_expense',
+    description:
+      'Delete an organization expense (and any stored receipt). Requires org admin/owner/super_admin, or the member who created it.',
+    inputSchema: {
+      type: 'object',
+      required: ['organizationId', 'expenseId'],
+      properties: {
+        organizationId: { type: 'string', format: 'uuid' },
+        expenseId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'update_project',
+    description:
+      'Update a project’s name, description, or status. Requires project owner or super_admin.',
+    inputSchema: {
+      type: 'object',
+      required: ['projectId'],
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        name: { type: 'string', minLength: 1, maxLength: 120 },
+        description: { type: 'string', maxLength: 2000 },
+        status: { type: 'string', enum: ['active', 'completed', 'archived'] },
+      },
+    },
+  },
+  {
+    name: 'list_project_members',
+    description:
+      'List all members with access to a project (owner, organization project members, and assigned team users).',
+    inputSchema: {
+      type: 'object',
+      required: ['projectId'],
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'get_task_details',
+    description:
+      'Retrieve full details for a single task by UUID, including status, priority, assignees, blocker reason, notes, and time logs.',
+    inputSchema: {
+      type: 'object',
+      required: ['taskId'],
+      properties: {
+        taskId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'list_inbox_items',
+    description:
+      'List inbox items (ideas, leads, requirements) accessible to the authenticated user.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+      },
+    },
+  },
+  {
+    name: 'delete_inbox_item',
+    description: 'Delete an inbox item owned by the authenticated user.',
+    inputSchema: {
+      type: 'object',
+      required: ['inboxItemId'],
+      properties: {
+        inboxItemId: { type: 'string', format: 'uuid' },
+      },
+    },
+  },
+  {
+    name: 'list_notifications',
+    description:
+      'List notifications for the authenticated user, optionally filtering to unread items only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        unreadOnly: { type: 'boolean', default: false },
+        limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+      },
+    },
+  },
+  {
+    name: 'list_clients',
+    description:
+      'List client portal accounts for projects owned by the authenticated user (or all for super_admin). Internal freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'create_client',
+    description:
+      'Create a client portal account for a project. Requires project owner or super_admin. Credentials are never returned in MCP responses—use the REQly UI to reset/share passwords securely.',
+    inputSchema: {
+      type: 'object',
+      required: ['projectId', 'name'],
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
+        name: { type: 'string', minLength: 1, maxLength: 120 },
+        email: { type: 'string', maxLength: 200 },
+        loginId: { type: 'string', maxLength: 60 },
+      },
+    },
+  },
+  {
+    name: 'list_remunerations',
+    description:
+      'List remuneration agreements, installments, and payment summaries across owned projects (or for a specific projectId). Internal freelancer/super_admin only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', format: 'uuid' },
       },
     },
   },
@@ -930,6 +1244,14 @@ export class McpToolsService {
     private readonly projectAccess: ProjectAccessService,
     @Optional() private readonly embeddings?: EmbeddingsService,
     @Optional() private readonly realtime?: RealtimeService,
+    @Optional() private readonly organizationsService?: OrganizationsService,
+    @Optional() private readonly orgAccess?: OrganizationAccessService,
+    @Optional() private readonly organizationExpensesService?: OrganizationExpensesService,
+    @Optional() private readonly projectsService?: ProjectsService,
+    @Optional() private readonly tasksService?: TasksService,
+    @Optional() private readonly inboxService?: InboxService,
+    @Optional() private readonly clientsService?: ClientsService,
+    @Optional() private readonly remunerationService?: RemunerationService,
   ) {}
 
   private isSuperAdmin(actor: AuthActor): boolean {
@@ -1019,6 +1341,50 @@ export class McpToolsService {
         return this.getOrgExpensesSummary(args, actor);
       case 'list_organizations':
         return this.listOrganizations(args, actor);
+      case 'update_organization':
+        return this.updateOrganization(args, actor);
+      case 'list_organization_members':
+        return this.listOrganizationMembers(args, actor);
+      case 'add_organization_member':
+        return this.addOrganizationMember(args, actor);
+      case 'remove_organization_member':
+        return this.removeOrganizationMember(args, actor);
+      case 'update_organization_member_role':
+        return this.updateOrganizationMemberRole(args, actor);
+      case 'lookup_organization_member':
+        return this.lookupOrganizationMember(args, actor);
+      case 'create_organization':
+        return this.createOrganization(args, actor);
+      case 'get_organization_details':
+        return this.getOrganizationDetails(args, actor);
+      case 'invite_organization_member':
+        return this.inviteOrganizationMember(args, actor);
+      case 'revoke_organization_invite':
+        return this.revokeOrganizationInvite(args, actor);
+      case 'leave_organization':
+        return this.leaveOrganization(args, actor);
+      case 'delete_organization':
+        return this.deleteOrganization(args, actor);
+      case 'delete_expense':
+        return this.deleteExpense(args, actor);
+      case 'update_project':
+        return this.updateProject(args, actor);
+      case 'list_project_members':
+        return this.listProjectMembers(args, actor);
+      case 'get_task_details':
+        return this.getTaskDetails(args, actor);
+      case 'list_inbox_items':
+        return this.listInboxItems(args, actor);
+      case 'delete_inbox_item':
+        return this.deleteInboxItem(args, actor);
+      case 'list_notifications':
+        return this.listNotifications(args, actor);
+      case 'list_clients':
+        return this.listClients(actor);
+      case 'create_client':
+        return this.createClient(args, actor);
+      case 'list_remunerations':
+        return this.listRemunerations(args, actor);
       case 'create_project':
         return this.createProject(args, actor);
       case 'add_project_member':
@@ -2672,6 +3038,551 @@ export class McpToolsService {
         memberCount: m.organization._count.members,
       })),
     };
+  }
+
+  private assertInternalActor(actor: AuthActor, message: string) {
+    if (actor.actorType !== 'freelancer' && actor.actorType !== 'super_admin') {
+      throw new ForbiddenException(message);
+    }
+  }
+
+  private requireOrganizationsService(): OrganizationsService {
+    if (!this.organizationsService) {
+      throw new BadRequestException('Organizations service is not available.');
+    }
+    return this.organizationsService;
+  }
+
+  private async resolveOrgMemberId(
+    organizationId: string,
+    args: Record<string, unknown>,
+    actor: AuthActor,
+  ): Promise<string> {
+    if (!this.isMissing(args.memberId)) {
+      return this.assertUuid(args.memberId, 'memberId');
+    }
+    if (this.isMissing(args.userId)) {
+      throw new BadRequestException('Either memberId or userId is required.');
+    }
+    const userId = this.assertUuid(args.userId, 'userId');
+
+    // Enforce admin access before resolving userId -> memberId to prevent membership enumeration.
+    if (this.orgAccess) {
+      await this.orgAccess.assertOrgAdmin(organizationId, actor);
+    }
+
+    const membership = await this.prisma.organizationMember.findUnique({
+      where: {
+        organizationId_userId: { organizationId, userId },
+      },
+      select: { id: true },
+    });
+    if (!membership) {
+      throw new NotFoundException('Organization member not found');
+    }
+    return membership.id;
+  }
+
+  private async updateOrganization(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can edit organizations.');
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+
+    const dto: {
+      name?: string;
+      slug?: string;
+      logoUrl?: string;
+      status?: 'active' | 'suspended';
+    } = {};
+
+    if (!this.isMissing(args.name)) {
+      const name = typeof args.name === 'string' ? args.name.trim() : '';
+      if (name.length < 2 || name.length > 120) {
+        throw new BadRequestException('name must be between 2 and 120 characters.');
+      }
+      dto.name = name;
+    }
+
+    if (!this.isMissing(args.slug)) {
+      const slug = typeof args.slug === 'string' ? args.slug.trim() : '';
+      if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug)) {
+        throw new BadRequestException(
+          'slug must be 3-50 chars of lowercase letters, numbers, and hyphens.',
+        );
+      }
+      dto.slug = slug;
+    }
+
+    if (args.logoUrl !== undefined) {
+      if (args.logoUrl === null || args.logoUrl === '') {
+        dto.logoUrl = '';
+      } else if (typeof args.logoUrl === 'string' && args.logoUrl.trim().length <= 500) {
+        const trimmed = args.logoUrl.trim();
+        if (!/^https?:\/\//i.test(trimmed)) {
+          throw new BadRequestException('logoUrl must use http:// or https://.');
+        }
+        dto.logoUrl = trimmed;
+      } else {
+        throw new BadRequestException('logoUrl must be a string up to 500 characters.');
+      }
+    }
+
+    if (!this.isMissing(args.status)) {
+      if (args.status !== 'active' && args.status !== 'suspended') {
+        throw new BadRequestException('status must be "active" or "suspended".');
+      }
+      dto.status = args.status;
+    }
+
+    if (Object.keys(dto).length === 0) {
+      throw new BadRequestException(
+        'Provide at least one field to update (name, slug, logoUrl, or status).',
+      );
+    }
+
+    return this.requireOrganizationsService().update(organizationId, dto, actor);
+  }
+
+  private async listOrganizationMembers(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(
+      actor,
+      'Organization members are accessible only to freelancers and admins.',
+    );
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    return this.requireOrganizationsService().listMembers(organizationId, actor);
+  }
+
+  private async addOrganizationMember(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(
+      actor,
+      'Only freelancers and admins can add organization members.',
+    );
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+
+    const userId = !this.isMissing(args.userId)
+      ? this.assertUuid(args.userId, 'userId')
+      : undefined;
+    const reqlyId =
+      typeof args.reqlyId === 'string' && args.reqlyId.trim()
+        ? args.reqlyId.trim()
+        : undefined;
+    const email =
+      typeof args.email === 'string' && args.email.trim()
+        ? args.email.trim()
+        : undefined;
+
+    if (!userId && !reqlyId && !email) {
+      throw new BadRequestException('Please specify a userId, reqlyId, or email.');
+    }
+    if (reqlyId && reqlyId.length > 40) {
+      throw new BadRequestException('reqlyId must be at most 40 characters.');
+    }
+    if (email && email.length > 200) {
+      throw new BadRequestException('email must be at most 200 characters.');
+    }
+
+    let role: 'admin' | 'member' | 'viewer' | undefined;
+    if (!this.isMissing(args.role)) {
+      if (args.role !== 'admin' && args.role !== 'member' && args.role !== 'viewer') {
+        throw new BadRequestException('role must be "admin", "member", or "viewer".');
+      }
+      role = args.role;
+    }
+
+    return this.requireOrganizationsService().addMember(
+      organizationId,
+      { userId, reqlyId, email, role },
+      actor,
+    );
+  }
+
+  private async removeOrganizationMember(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(
+      actor,
+      'Only freelancers and admins can remove organization members.',
+    );
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    const memberId = await this.resolveOrgMemberId(organizationId, args, actor);
+    return this.requireOrganizationsService().removeMember(organizationId, memberId, actor);
+  }
+
+  private async updateOrganizationMemberRole(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(
+      actor,
+      'Only freelancers and admins can update organization member roles.',
+    );
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    const memberId = await this.resolveOrgMemberId(organizationId, args, actor);
+
+    const dto: {
+      role?: 'owner' | 'admin' | 'member' | 'viewer';
+      status?: 'active' | 'disabled';
+    } = {};
+
+    if (!this.isMissing(args.role)) {
+      const allowedRoles = ['owner', 'admin', 'member', 'viewer'];
+      if (typeof args.role !== 'string' || !allowedRoles.includes(args.role)) {
+        throw new BadRequestException(
+          'role must be one of "owner", "admin", "member", or "viewer".',
+        );
+      }
+      dto.role = args.role as 'owner' | 'admin' | 'member' | 'viewer';
+    }
+
+    if (!this.isMissing(args.status)) {
+      if (args.status !== 'active' && args.status !== 'disabled') {
+        throw new BadRequestException('status must be "active" or "disabled".');
+      }
+      dto.status = args.status;
+    }
+
+    if (Object.keys(dto).length === 0) {
+      throw new BadRequestException('Provide at least one field to update (role or status).');
+    }
+
+    return this.requireOrganizationsService().updateMember(
+      organizationId,
+      memberId,
+      dto,
+      actor,
+    );
+  }
+
+  private async lookupOrganizationMember(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can look up organization members.');
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    if (query.length < 2 || query.length > 200) {
+      throw new BadRequestException('query must be between 2 and 200 characters.');
+    }
+    return this.requireOrganizationsService().lookupMember(organizationId, query, actor);
+  }
+
+  private async createOrganization(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can create organizations.');
+    const name = typeof args.name === 'string' ? args.name.trim() : '';
+    if (name.length < 2 || name.length > 120) {
+      throw new BadRequestException('name must be between 2 and 120 characters.');
+    }
+
+    const dto: { name: string; slug?: string; logoUrl?: string } = { name };
+    if (!this.isMissing(args.slug)) {
+      const slug = typeof args.slug === 'string' ? args.slug.trim() : '';
+      if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug)) {
+        throw new BadRequestException(
+          'slug must be 3-50 chars of lowercase letters, numbers, and hyphens.',
+        );
+      }
+      dto.slug = slug;
+    }
+    if (!this.isMissing(args.logoUrl)) {
+      const logoUrl = typeof args.logoUrl === 'string' ? args.logoUrl.trim() : '';
+      if (logoUrl.length > 500 || !/^https?:\/\//i.test(logoUrl)) {
+        throw new BadRequestException('logoUrl must be an http:// or https:// URL up to 500 characters.');
+      }
+      dto.logoUrl = logoUrl;
+    }
+
+    return this.requireOrganizationsService().create(dto, actor);
+  }
+
+  private async getOrganizationDetails(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Organizations are accessible only to freelancers and admins.');
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    return this.requireOrganizationsService().findOne(organizationId, actor);
+  }
+
+  private async inviteOrganizationMember(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can invite organization members.');
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+
+    const email =
+      typeof args.email === 'string' && args.email.trim() ? args.email.trim() : undefined;
+    const reqlyId =
+      typeof args.reqlyId === 'string' && args.reqlyId.trim() ? args.reqlyId.trim() : undefined;
+    if (!email && !reqlyId) {
+      throw new BadRequestException('Either email or reqlyId is required.');
+    }
+    if (email && email.length > 200) {
+      throw new BadRequestException('email must be at most 200 characters.');
+    }
+    if (reqlyId && reqlyId.length > 40) {
+      throw new BadRequestException('reqlyId must be at most 40 characters.');
+    }
+
+    let role: 'admin' | 'member' | 'viewer' | undefined;
+    if (!this.isMissing(args.role)) {
+      if (args.role !== 'admin' && args.role !== 'member' && args.role !== 'viewer') {
+        throw new BadRequestException('role must be "admin", "member", or "viewer".');
+      }
+      role = args.role;
+    }
+
+    return this.requireOrganizationsService().createInvite(
+      organizationId,
+      { email, reqlyId, role },
+      actor,
+    );
+  }
+
+  private async revokeOrganizationInvite(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can revoke organization invites.');
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    const inviteId = this.assertUuid(args.inviteId, 'inviteId');
+    return this.requireOrganizationsService().revokeInvite(organizationId, inviteId, actor);
+  }
+
+  private async leaveOrganization(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can leave organizations.');
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    return this.requireOrganizationsService().leaveOrganization(organizationId, actor);
+  }
+
+  private async deleteOrganization(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can delete organizations.');
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    return this.requireOrganizationsService().remove(organizationId, actor);
+  }
+
+  private async deleteExpense(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can delete expenses.');
+    if (!this.organizationExpensesService) {
+      throw new BadRequestException('Organization expenses service is not available.');
+    }
+    const organizationId = this.assertUuid(args.organizationId, 'organizationId');
+    const expenseId = this.assertUuid(args.expenseId, 'expenseId');
+    return this.organizationExpensesService.remove(organizationId, expenseId, actor);
+  }
+
+  private async updateProject(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can update projects.');
+    if (!this.projectsService) {
+      throw new BadRequestException('Projects service is not available.');
+    }
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    const dto: {
+      name?: string;
+      description?: string;
+      status?: 'active' | 'completed' | 'archived';
+    } = {};
+
+    if (!this.isMissing(args.name)) {
+      const name = typeof args.name === 'string' ? args.name.trim() : '';
+      if (!name || name.length > 120) {
+        throw new BadRequestException('name must be between 1 and 120 characters.');
+      }
+      dto.name = name;
+    }
+    if (args.description !== undefined) {
+      if (args.description === null || args.description === '') {
+        dto.description = '';
+      } else if (typeof args.description === 'string' && args.description.length <= 2000) {
+        dto.description = args.description.trim();
+      } else {
+        throw new BadRequestException('description must be a string up to 2000 characters.');
+      }
+    }
+    if (!this.isMissing(args.status)) {
+      if (
+        args.status !== 'active' &&
+        args.status !== 'completed' &&
+        args.status !== 'archived'
+      ) {
+        throw new BadRequestException('status must be "active", "completed", or "archived".');
+      }
+      dto.status = args.status;
+    }
+    if (Object.keys(dto).length === 0) {
+      throw new BadRequestException('Provide at least one field to update (name, description, or status).');
+    }
+
+    return this.projectsService.update(projectId, dto, actor);
+  }
+
+  private async listProjectMembers(args: Record<string, unknown>, actor: AuthActor) {
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    await this.projectAccess.assertProjectAccess(projectId, actor);
+
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: {
+        id: true,
+        name: true,
+        ownerId: true,
+        organizationId: true,
+        projectMembers: {
+          select: {
+            id: true,
+            userId: true,
+            assignedAt: true,
+            user: {
+              select: { id: true, name: true, reqlyId: true, status: true },
+            },
+          },
+          orderBy: { assignedAt: 'asc' },
+        },
+        projectTeamMembers: {
+          select: {
+            id: true,
+            teamUserId: true,
+            assignedAt: true,
+            teamUser: {
+              select: { id: true, name: true, username: true, role: true, status: true },
+            },
+          },
+          orderBy: { assignedAt: 'asc' },
+        },
+      },
+    });
+    if (!project) {
+      throw new NotFoundException('Project not found');
+    }
+
+    return {
+      projectId: project.id,
+      projectName: project.name,
+      ownerId: project.ownerId,
+      organizationId: project.organizationId,
+      members: project.projectMembers.map((m) => ({
+        membershipId: m.id,
+        userId: m.userId,
+        name: m.user.name,
+        reqlyId: m.user.reqlyId,
+        status: m.user.status,
+        isOwner: m.userId === project.ownerId,
+        joinedAt: m.assignedAt,
+      })),
+      teamMembers: project.projectTeamMembers.map((tm) => ({
+        membershipId: tm.id,
+        teamUserId: tm.teamUserId,
+        name: tm.teamUser.name,
+        username: tm.teamUser.username,
+        role: tm.teamUser.role,
+        status: tm.teamUser.status,
+        joinedAt: tm.assignedAt,
+      })),
+    };
+  }
+
+  private async getTaskDetails(args: Record<string, unknown>, actor: AuthActor) {
+    if (!this.tasksService) {
+      throw new BadRequestException('Tasks service is not available.');
+    }
+    const taskId = this.assertUuid(args.taskId, 'taskId');
+    return this.tasksService.findOne(taskId, actor);
+  }
+
+  private async listInboxItems(args: Record<string, unknown>, actor: AuthActor) {
+    if (actor.actorType === 'client') {
+      throw new ForbiddenException('Clients cannot access inbox items.');
+    }
+    if (!this.inboxService) {
+      throw new BadRequestException('Inbox service is not available.');
+    }
+    const limit = this.clampInt(args.limit, 20, 1, 50);
+    const result = (await this.inboxService.list(actor)) as any;
+    if (Array.isArray(result)) {
+      return { items: result.slice(0, limit), total: result.length };
+    }
+    if (result && Array.isArray(result.items)) {
+      return { ...result, items: result.items.slice(0, limit), total: result.items.length };
+    }
+    return result;
+  }
+
+  private async deleteInboxItem(args: Record<string, unknown>, actor: AuthActor) {
+    if (actor.actorType === 'client') {
+      throw new ForbiddenException('Clients cannot delete inbox items.');
+    }
+    if (!this.inboxService) {
+      throw new BadRequestException('Inbox service is not available.');
+    }
+    const inboxItemId = this.assertUuid(args.inboxItemId, 'inboxItemId');
+    return this.inboxService.remove(inboxItemId, actor);
+  }
+
+  private async listNotifications(args: Record<string, unknown>, actor: AuthActor) {
+    const unreadOnly = args.unreadOnly === true;
+    const limit = this.clampInt(args.limit, 20, 1, 50);
+
+    const notifications = await this.prisma.notification.findMany({
+      where: {
+        userId: actor.id,
+        ...(unreadOnly ? { isRead: false } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        message: true,
+        type: true,
+        linkUrl: true,
+        isRead: true,
+        createdAt: true,
+      },
+    });
+
+    const unreadCount = await this.prisma.notification.count({
+      where: { userId: actor.id, isRead: false },
+    });
+
+    return {
+      notifications,
+      unreadCount,
+      count: notifications.length,
+    };
+  }
+
+  private async listClients(actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can list clients.');
+    if (!this.clientsService) {
+      throw new BadRequestException('Clients service is not available.');
+    }
+    return this.clientsService.list(actor);
+  }
+
+  private async createClient(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can create clients.');
+    if (!this.clientsService) {
+      throw new BadRequestException('Clients service is not available.');
+    }
+    const projectId = this.assertUuid(args.projectId, 'projectId');
+    const name = typeof args.name === 'string' ? args.name.trim() : '';
+    if (!name || name.length > 120) {
+      throw new BadRequestException('name must be between 1 and 120 characters.');
+    }
+    const email =
+      typeof args.email === 'string' && args.email.trim() ? args.email.trim() : undefined;
+    if (email && email.length > 200) {
+      throw new BadRequestException('email must be at most 200 characters.');
+    }
+    const loginId =
+      typeof args.loginId === 'string' && args.loginId.trim() ? args.loginId.trim() : undefined;
+    if (loginId && loginId.length > 60) {
+      throw new BadRequestException('loginId must be at most 60 characters.');
+    }
+
+    const result = await this.clientsService.create(
+      { projectId, name, email, loginId },
+      actor,
+    );
+    // Never expose plaintext/generated passwords in MCP JSON-RPC responses or LLM transcripts.
+    return {
+      client: result.client,
+      securityNotice:
+        'Temporary password was intentionally omitted from the MCP response. Set or share credentials securely via the REQly UI.',
+    };
+  }
+
+  private async listRemunerations(args: Record<string, unknown>, actor: AuthActor) {
+    this.assertInternalActor(actor, 'Only freelancers and admins can view remunerations.');
+    if (!this.remunerationService) {
+      throw new BadRequestException('Remuneration service is not available.');
+    }
+    const projectId = !this.isMissing(args.projectId)
+      ? this.assertUuid(args.projectId, 'projectId')
+      : undefined;
+    return this.remunerationService.listRemunerations(actor, projectId);
   }
 
   private async createProject(args: Record<string, unknown>, actor: AuthActor) {
