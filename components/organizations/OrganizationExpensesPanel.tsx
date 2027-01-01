@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   CalendarClock,
   Download,
+  Eye,
   Globe,
   HardDrive,
   Laptop,
@@ -26,6 +27,10 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Select, type SelectOption } from "@/components/ui/Select";
+import {
+  AttachmentPreviewModal,
+  type PreviewableAttachment,
+} from "@/components/attachments/AttachmentPreviewModal";
 import { toast } from "@/lib/toast";
 
 export type ExpenseCategory =
@@ -296,6 +301,8 @@ export function OrganizationExpensesPanel({
   const [deleteTarget, setDeleteTarget] = useState<ExpenseItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [settlingId, setSettlingId] = useState<string | null>(null);
+  const [previewAttachment, setPreviewAttachment] =
+    useState<PreviewableAttachment | null>(null);
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -983,19 +990,26 @@ export function OrganizationExpensesPanel({
                         </span>
                       )}
                       {item.receipt && (
-                        <a
-                          href={item.receipt.downloadUrl}
-                          download={item.receipt.fileName}
-                          title={`Download ${item.receipt.fileName}`}
-                          className="inline-flex items-center gap-1 rounded border border-[#F97316]/35 bg-[#F97316]/10 px-1.5 py-0 text-[10px] font-medium text-[#FB923C] hover:bg-[#F97316]/20 transition"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewAttachment({
+                              name: item.receipt!.fileName,
+                              url: item.receipt!.downloadUrl,
+                              fileType: item.receipt!.mimeType,
+                              fileSize: item.receipt!.fileSize,
+                            })
+                          }
+                          title={`View ${item.receipt.fileName}`}
+                          className="inline-flex items-center gap-1 rounded border border-[#F97316]/35 bg-[#F97316]/10 px-1.5 py-0 text-[10px] font-medium text-[#FB923C] hover:bg-[#F97316]/20 transition cursor-pointer"
                         >
-                          <Download size={9} />
+                          <Eye size={9} />
                           <span>
                             {/\.eml$/i.test(item.receipt.fileName)
                               ? "Receipt (.eml)"
                               : "Receipt"}
                           </span>
-                        </a>
+                        </button>
                       )}
                       {item.canEdit && (
                         <button
@@ -1441,22 +1455,41 @@ export function OrganizationExpensesPanel({
               </div>
             ) : editingExpense?.receipt ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-[#26211D] bg-[#080706] px-2.5 py-1.5 text-[11px] text-zinc-200">
-                <a
-                  href={editingExpense.receipt.downloadUrl}
-                  download={editingExpense.receipt.fileName}
-                  className="truncate flex items-center gap-1.5 text-[#FB923C] hover:underline"
-                >
-                  <Download size={11} className="shrink-0" />
-                  <span className="truncate">{editingExpense.receipt.fileName}</span>
-                </a>
                 <button
                   type="button"
-                  disabled={removingReceipt}
-                  onClick={() => void handleRemoveExistingReceipt()}
-                  className="text-rose-400 hover:text-rose-300 cursor-pointer disabled:opacity-50 shrink-0"
+                  onClick={() =>
+                    setPreviewAttachment({
+                      name: editingExpense.receipt!.fileName,
+                      url: editingExpense.receipt!.downloadUrl,
+                      fileType: editingExpense.receipt!.mimeType,
+                      fileSize: editingExpense.receipt!.fileSize,
+                    })
+                  }
+                  className="truncate flex items-center gap-1.5 text-[#FB923C] hover:underline cursor-pointer"
+                  title="View receipt in app"
                 >
-                  {removingReceipt ? "Removing..." : "Remove"}
+                  <Eye size={11} className="shrink-0" />
+                  <span className="truncate">{editingExpense.receipt.fileName}</span>
                 </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={editingExpense.receipt.downloadUrl}
+                    download={editingExpense.receipt.fileName}
+                    rel="noopener noreferrer"
+                    className="text-zinc-400 hover:text-zinc-100"
+                    title="Download receipt"
+                  >
+                    <Download size={12} />
+                  </a>
+                  <button
+                    type="button"
+                    disabled={removingReceipt}
+                    onClick={() => void handleRemoveExistingReceipt()}
+                    className="text-rose-400 hover:text-rose-300 cursor-pointer disabled:opacity-50"
+                  >
+                    {removingReceipt ? "Removing..." : "Remove"}
+                  </button>
+                </div>
               </div>
             ) : null}
           </div>
@@ -1515,6 +1548,11 @@ export function OrganizationExpensesPanel({
           </div>
         </div>
       </Modal>
+
+      <AttachmentPreviewModal
+        attachment={previewAttachment}
+        onClose={() => setPreviewAttachment(null)}
+      />
     </div>
   );
 }

@@ -113,6 +113,14 @@ export class StoriesController {
     return this.storiesService.listAttachments(id, actor);
   }
 
+  @Get('stories/:id/history')
+  getHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.storiesService.getHistory(id, actor);
+  }
+
   @Post('stories/:id/attachments')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES } }),

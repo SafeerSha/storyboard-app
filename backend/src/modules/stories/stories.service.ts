@@ -16,6 +16,11 @@ import {
   type UploadedAttachmentFile,
 } from '../../common/utils/attachments.js';
 import {
+  diffFieldChanges,
+  recordAuditEvent,
+  serializeAuditEntry,
+} from '../../common/utils/audit.js';
+import {
   buildEntityText,
   EmbeddingsService,
 } from '../../common/services/embeddings.service.js';
@@ -293,6 +298,20 @@ export class StoriesService {
       storyId: created.id,
       story: normalized,
     });
+    await recordAuditEvent(this.prisma, {
+      action: 'story.created',
+      actor,
+      targetType: 'story',
+      targetId: created.id,
+      details: {
+        projectId: created.projectId,
+        title: created.title,
+        status: created.status,
+        storyType: created.storyType,
+        epicId: created.epicId ?? null,
+        trackingCode: created.trackingCode ?? null,
+      },
+    });
     if (this.realtime && created.storyType === 'bug') {
       const proj = await this.prisma.project.findUnique({
         where: { id: created.projectId },
@@ -412,6 +431,35 @@ export class StoriesService {
     });
 
     const normalized = this.normalizeStory(updated);
+    const changes = diffFieldChanges(
+      existing as unknown as Record<string, unknown>,
+      updated as unknown as Record<string, unknown>,
+      [
+        { key: 'title', label: 'Title' },
+        { key: 'description', label: 'Description' },
+        { key: 'status', label: 'Status' },
+        { key: 'storyType', label: 'Type' },
+        { key: 'epicId', label: 'Module / Epic' },
+        { key: 'acceptanceCriteria', label: 'Acceptance Criteria' },
+        { key: 'assumptions', label: 'Assumptions' },
+        { key: 'clarifications', label: 'Clarifications' },
+        { key: 'featureBranch', label: 'Feature Branch' },
+        { key: 'pullRequestUrl', label: 'Pull Request URL' },
+      ],
+    );
+    if (changes.length > 0) {
+      await recordAuditEvent(this.prisma, {
+        action: 'story.updated',
+        actor,
+        targetType: 'story',
+        targetId: updated.id,
+        details: {
+          projectId: existing.projectId,
+          title: updated.title,
+          changes,
+        },
+      });
+    }
     this.realtime?.emitToProject(existing.projectId, 'story:updated', {
       projectId: existing.projectId,
       storyId: updated.id,
@@ -449,6 +497,17 @@ export class StoriesService {
     if (!existing) throw new NotFoundException('Story not found');
     await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
     await this.prisma.story.delete({ where: { id } });
+    await recordAuditEvent(this.prisma, {
+      action: 'story.deleted',
+      actor,
+      targetType: 'story',
+      targetId: id,
+      details: {
+        projectId: existing.projectId,
+        title: existing.title,
+        trackingCode: existing.trackingCode ?? null,
+      },
+    });
     this.embeddings?.deleteEntitySafe('story', id);
     await this.syncEpicStatus(existing.epicId);
     this.realtime?.emitToProject(existing.projectId, 'story:deleted', {
@@ -715,6 +774,17 @@ export class StoriesService {
       reviewers: [publicReviewer],
       reviewer_ids: [resolvedTeamUser.id],
     });
+    await recordAuditEvent(this.prisma, {
+      action: 'story.reviewer_assigned',
+      actor,
+      targetType: 'story',
+      targetId: story.id,
+      details: {
+        projectId: story.projectId,
+        assigneeName: publicReviewer.name,
+        assigneeUsername: publicReviewer.username,
+      },
+    });
 
     // Resolve assignee's real freelancer_profiles.id for in-app notification
     if (this.realtime) {
@@ -784,6 +854,16 @@ export class StoriesService {
       storyId: story.id,
       reviewers: [],
       reviewer_ids: [],
+    });
+    await recordAuditEvent(this.prisma, {
+      action: 'story.reviewer_removed',
+      actor,
+      targetType: 'story',
+      targetId: story.id,
+      details: {
+        projectId: story.projectId,
+        teamUserId,
+      },
     });
     return { removed: true };
   }
@@ -888,6 +968,18 @@ export class StoriesService {
         },
       });
       const serialized = serializeAttachment(created);
+      await recordAuditEvent(this.prisma, {
+        action: 'story.attachment_added',
+        actor,
+        targetType: 'story',
+        targetId: storyId,
+        details: {
+          projectId: story.projectId,
+          fileName: validated.fileName,
+          fileType: validated.mimeType,
+          fileSize: validated.buffer.length,
+        },
+      });
       return { ...serialized, attachment: serialized };
     }
 
@@ -913,7 +1005,61 @@ export class StoriesService {
       },
     });
     const serialized = serializeAttachment(created);
+    await recordAuditEvent(this.prisma, {
+      action: 'story.attachment_added',
+      actor,
+      targetType: 'story',
+      targetId: storyId,
+      details: {
+        projectId: story.projectId,
+        fileName: safeName,
+      },
+    });
     return { ...serialized, attachment: serialized };
+  }
+
+  async getHistory(storyId: string, actor: AuthActor) {
+    const story = await this.prisma.story.findUnique({
+      where: { id: storyId },
+      select: { id: true, projectId: true },
+    });
+    if (!story) throw new NotFoundException('Story not found');
+    await this.projectAccess.assertProjectAccess(story.projectId, actor);
+
+    const [auditRows, revisionRows] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where: { targetType: 'story', targetId: storyId },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      this.prisma.storyRevision.findMany({
+        where: { storyId },
+        select: {
+          id: true,
+          revisionNumber: true,
+          title: true,
+          status: true,
+          createdBy: true,
+          createdAt: true,
+        },
+        orderBy: { revisionNumber: 'desc' },
+        take: 30,
+      }),
+    ]);
+
+    return {
+      history: auditRows.map((row) => serializeAuditEntry(row)),
+      revisions: revisionRows.map((r) => ({
+        id: r.id,
+        revisionNumber: r.revisionNumber,
+        revision_number: r.revisionNumber,
+        title: r.title,
+        status: r.status,
+        createdBy: r.createdBy,
+        createdAt: r.createdAt,
+        created_at: r.createdAt,
+      })),
+    };
   }
 
   async downloadAttachment(storyId: string, attachmentId: string, actor: AuthActor) {
@@ -942,11 +1088,21 @@ export class StoriesService {
     await this.projectAccess.assertProjectAccess(story.projectId, actor);
     const existing = await this.prisma.storyAttachment.findFirst({
       where: { id: attachmentId, storyId },
-      select: { id: true, fileKey: true },
+      select: { id: true, name: true, fileKey: true },
     });
     if (existing) {
       await this.prisma.storyAttachment.delete({ where: { id: existing.id } });
       await deleteAttachmentFile(existing.fileKey, this.storage);
+      await recordAuditEvent(this.prisma, {
+        action: 'story.attachment_removed',
+        actor,
+        targetType: 'story',
+        targetId: storyId,
+        details: {
+          projectId: story.projectId,
+          fileName: existing.name,
+        },
+      });
     }
     return { deleted: true };
   }

@@ -29,6 +29,11 @@ import {
   type UploadedAttachmentFile,
 } from '../../common/utils/attachments.js';
 import {
+  diffFieldChanges,
+  recordAuditEvent,
+  serializeAuditEntry,
+} from '../../common/utils/audit.js';
+import {
   buildEntityText,
   EmbeddingsService,
 } from '../../common/services/embeddings.service.js';
@@ -42,6 +47,7 @@ import type {
   StartTimerDto,
   TaskAiSuggestDto,
   UpdateTaskDto,
+  UpdateTaskNoteDto,
 } from './tasks.dto.js';
 
 @Injectable()
@@ -363,6 +369,22 @@ export class TasksService {
       projectId: created.projectId,
       taskId: created.id,
     });
+    await recordAuditEvent(this.prisma, {
+      action: 'task.created',
+      actor,
+      targetType: 'task',
+      targetId: created.id,
+      details: {
+        projectId: created.projectId,
+        title: created.title,
+        status: created.status,
+        priority: created.priority,
+        category: created.category ?? null,
+        assigneeName: created.assigneeName ?? null,
+        storyId: created.storyId ?? null,
+        trackingCode: created.trackingCode ?? null,
+      },
+    });
 
     return { ...normalized, task: normalized };
   }
@@ -521,19 +543,12 @@ export class TasksService {
       author_type: n.authorType,
       author_name: n.authorName,
       created_at: n.createdAt,
+      updated_at: n.updatedAt,
     }));
 
-    const normalizedAttachments = task.attachments.map((a) => ({
-      ...a,
-      task_id: a.taskId,
-      file_url: a.fileUrl,
-      file_key: a.fileKey,
-      file_type: a.fileType,
-      file_size: a.fileSize !== null ? Number(a.fileSize) : null,
-      uploaded_by_id: a.uploadedById,
-      uploaded_by_name: a.uploadedByName,
-      created_at: a.createdAt,
-    }));
+    const normalizedAttachments = task.attachments.map((a) =>
+      serializeAttachment(a),
+    );
 
     return {
       task: {
@@ -733,6 +748,35 @@ export class TasksService {
       taskId: updated.id,
     });
 
+    const changes = diffFieldChanges(
+      existing as unknown as Record<string, unknown>,
+      updated as unknown as Record<string, unknown>,
+      [
+        { key: 'title', label: 'Title' },
+        { key: 'description', label: 'Description' },
+        { key: 'status', label: 'Status' },
+        { key: 'blockerReason', label: 'Blocker Reason' },
+        { key: 'priority', label: 'Priority' },
+        { key: 'category', label: 'Category' },
+        { key: 'dueDate', label: 'Due Date' },
+        { key: 'storyId', label: 'Linked Story' },
+        { key: 'assigneeName', label: 'Assignee' },
+      ],
+    );
+    if (changes.length > 0) {
+      await recordAuditEvent(this.prisma, {
+        action: 'task.updated',
+        actor,
+        targetType: 'task',
+        targetId: updated.id,
+        details: {
+          projectId: updated.projectId,
+          title: updated.title,
+          changes,
+        },
+      });
+    }
+
     return { ...normalized, task: normalized };
   }
 
@@ -745,6 +789,17 @@ export class TasksService {
       await this.projectAccess.assertProjectOwnerOrAdmin(existing.projectId, actor);
     }
     await this.prisma.task.delete({ where: { id } });
+    await recordAuditEvent(this.prisma, {
+      action: 'task.deleted',
+      actor,
+      targetType: 'task',
+      targetId: id,
+      details: {
+        projectId: existing.projectId,
+        title: existing.title,
+        trackingCode: existing.trackingCode ?? null,
+      },
+    });
     this.embeddings?.deleteEntitySafe('task', id);
     this.realtime?.emitToProject(existing.projectId, 'task:updated', {
       projectId: existing.projectId,
@@ -833,10 +888,19 @@ export class TasksService {
     const task = await this.prisma.task.findUnique({ where: { id: taskId } });
     if (!task) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
-    return this.prisma.taskNote.findMany({
+    const rows = await this.prisma.taskNote.findMany({
       where: { taskId },
       orderBy: { createdAt: 'asc' },
     });
+    const notes = rows.map((n) => ({
+      ...n,
+      task_id: n.taskId,
+      author_id: n.authorId,
+      author_type: n.authorType,
+      author_name: n.authorName,
+      created_at: n.createdAt,
+    }));
+    return { notes };
   }
 
   async addNote(taskId: string, dto: CreateTaskNoteDto, actor: AuthActor) {
@@ -844,7 +908,7 @@ export class TasksService {
     if (!task) throw new NotFoundException('Task not found');
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
 
-    return this.prisma.taskNote.create({
+    const note = await this.prisma.taskNote.create({
       data: {
         taskId,
         authorId: actor.id,
@@ -853,6 +917,87 @@ export class TasksService {
         content: dto.content,
       },
     });
+    await recordAuditEvent(this.prisma, {
+      action: 'task.note_added',
+      actor,
+      targetType: 'task',
+      targetId: taskId,
+      details: {
+        projectId: task.projectId,
+        preview: dto.content.trim().slice(0, 140),
+      },
+    });
+    const normalized = {
+      ...note,
+      task_id: note.taskId,
+      author_id: note.authorId,
+      author_type: note.authorType,
+      author_name: note.authorName,
+      created_at: note.createdAt,
+      updated_at: note.updatedAt,
+    };
+    return { ...normalized, note: normalized };
+  }
+
+  async updateNote(
+    taskId: string,
+    noteId: string,
+    dto: UpdateTaskNoteDto,
+    actor: AuthActor,
+  ) {
+    const task = await this.prisma.task.findUnique({ where: { id: taskId } });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const existing = await this.prisma.taskNote.findFirst({
+      where: { id: noteId, taskId },
+    });
+    if (!existing) throw new NotFoundException('Note not found');
+
+    const isAdmin =
+      actor.actorType === 'super_admin' || actor.role === 'super_admin';
+    if (!isAdmin && existing.authorId !== actor.id) {
+      throw new ForbiddenException('Only the note author can edit this note.');
+    }
+
+    const trimmed = (dto.content ?? '').trim();
+    if (!trimmed) {
+      throw new BadRequestException('Note content cannot be empty.');
+    }
+
+    const updated = await this.prisma.taskNote.update({
+      where: { id: existing.id },
+      data: { content: trimmed },
+    });
+
+    if (existing.content !== trimmed) {
+      await recordAuditEvent(this.prisma, {
+        action: 'task.note_updated',
+        actor,
+        targetType: 'task',
+        targetId: taskId,
+        details: {
+          projectId: task.projectId,
+          noteId: existing.id,
+          changes: diffFieldChanges(
+            { content: existing.content },
+            { content: trimmed },
+            [{ key: 'content', label: 'Note' }],
+          ),
+        },
+      });
+    }
+
+    const normalized = {
+      ...updated,
+      task_id: updated.taskId,
+      author_id: updated.authorId,
+      author_type: updated.authorType,
+      author_name: updated.authorName,
+      created_at: updated.createdAt,
+      updated_at: updated.updatedAt,
+    };
+    return { ...normalized, note: normalized };
   }
 
   async listAttachments(taskId: string, actor: AuthActor) {
@@ -902,6 +1047,18 @@ export class TasksService {
         },
       });
       const serialized = serializeAttachment(created);
+      await recordAuditEvent(this.prisma, {
+        action: 'task.attachment_added',
+        actor,
+        targetType: 'task',
+        targetId: taskId,
+        details: {
+          projectId: task.projectId,
+          fileName: validated.fileName,
+          fileType: validated.mimeType,
+          fileSize: validated.buffer.length,
+        },
+      });
       return { ...serialized, attachment: serialized };
     }
 
@@ -927,7 +1084,33 @@ export class TasksService {
       },
     });
     const serialized = serializeAttachment(created);
+    await recordAuditEvent(this.prisma, {
+      action: 'task.attachment_added',
+      actor,
+      targetType: 'task',
+      targetId: taskId,
+      details: {
+        projectId: task.projectId,
+        fileName: safeName,
+      },
+    });
     return { ...serialized, attachment: serialized };
+  }
+
+  async getHistory(taskId: string, actor: AuthActor) {
+    const task = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, projectId: true },
+    });
+    if (!task) throw new NotFoundException('Task not found');
+    await this.projectAccess.assertProjectAccess(task.projectId, actor);
+
+    const rows = await this.prisma.auditLog.findMany({
+      where: { targetType: 'task', targetId: taskId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return { history: rows.map((row) => serializeAuditEntry(row)) };
   }
 
   async downloadAttachment(taskId: string, attachmentId: string, actor: AuthActor) {
@@ -956,11 +1139,21 @@ export class TasksService {
     await this.projectAccess.assertProjectAccess(task.projectId, actor);
     const existing = await this.prisma.taskAttachment.findFirst({
       where: { id: attachmentId, taskId },
-      select: { id: true, fileKey: true },
+      select: { id: true, name: true, fileKey: true },
     });
     if (existing) {
       await this.prisma.taskAttachment.delete({ where: { id: existing.id } });
       await deleteAttachmentFile(existing.fileKey, this.storage);
+      await recordAuditEvent(this.prisma, {
+        action: 'task.attachment_removed',
+        actor,
+        targetType: 'task',
+        targetId: taskId,
+        details: {
+          projectId: task.projectId,
+          fileName: existing.name,
+        },
+      });
     }
     return { deleted: true };
   }

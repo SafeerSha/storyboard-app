@@ -30,6 +30,7 @@ import {
   StartTimerDto,
   TaskAiSuggestDto,
   UpdateTaskDto,
+  UpdateTaskNoteDto,
 } from './tasks.dto.js';
 import { TasksService } from './tasks.service.js';
 import { parseCursorPagination } from '../../common/utils/pagination.js';
@@ -115,12 +116,30 @@ export class TasksController {
     return this.tasksService.addNote(id, dto, actor);
   }
 
+  @Patch('tasks/:id/notes/:noteId')
+  updateNote(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('noteId', ParseUUIDPipe) noteId: string,
+    @Body() dto: UpdateTaskNoteDto,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.tasksService.updateNote(id, noteId, dto, actor);
+  }
+
   @Get('tasks/:id/attachments')
   listAttachments(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentActor() actor: AuthActor,
   ) {
     return this.tasksService.listAttachments(id, actor);
+  }
+
+  @Get('tasks/:id/history')
+  getHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: AuthActor,
+  ) {
+    return this.tasksService.getHistory(id, actor);
   }
 
   @Post('tasks/:id/attachments')

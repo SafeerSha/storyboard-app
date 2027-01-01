@@ -2547,8 +2547,8 @@ html.light .reqly-halo-stage .bg-\[\#1A1614\]:hover {
 }
 
 .reqly-flow-edge-blocked {
-  stroke-dasharray: 5 5;
-  animation: reqly-flow-dash 0.65s linear infinite;
+  stroke-dasharray: none;
+  animation: none;
 }
 
 .reqly-flow-edge-qa {

@@ -5,6 +5,7 @@ import {
   Paperclip,
   Upload,
   Download,
+  Eye,
   Trash2,
   Loader2,
   FileText,
@@ -12,6 +13,10 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import {
+  AttachmentPreviewModal,
+  type PreviewableAttachment,
+} from "@/components/attachments/AttachmentPreviewModal";
 
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
@@ -63,6 +68,8 @@ export function StoryAttachmentsSection({
   const [attachments, setAttachments] = useState<StoryAttachment[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [previewAttachment, setPreviewAttachment] =
+    useState<PreviewableAttachment | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadAttachments = useCallback(async () => {
@@ -210,10 +217,28 @@ export function StoryAttachmentsSection({
             const fileType = att.file_type ?? att.fileType;
             const fileSize = att.file_size ?? att.fileSize;
             const uploadedBy = att.uploaded_by_name ?? att.uploadedByName ?? "Member";
+            const openPreview = () =>
+              setPreviewAttachment({
+                name: att.name,
+                url,
+                fileType,
+                fileSize,
+                uploadedByName: uploadedBy,
+              });
             return (
               <div
                 key={att.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-[rgba(15,23,42,0.08)] bg-white p-2.5 hover:border-[#F97316]/30 transition-colors"
+                onClick={openPreview}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    openPreview();
+                  }
+                }}
+                title="Click to view in app"
+                className="flex items-center justify-between gap-2 rounded-lg border border-[rgba(15,23,42,0.08)] bg-white p-2.5 hover:border-[#F97316]/40 transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="h-7 w-7 rounded-md bg-zinc-100 grid place-items-center shrink-0">
@@ -229,12 +254,23 @@ export function StoryAttachmentsSection({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div
+                  className="flex items-center gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={openPreview}
+                    className="rounded-lg p-1.5 text-[#334155] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition-colors cursor-pointer"
+                    title="View in app"
+                    aria-label="View attachment"
+                  >
+                    <Eye size={14} />
+                  </button>
                   <a
                     href={url}
-                    target="_blank"
-                    rel="noreferrer"
                     download={att.name}
+                    rel="noopener noreferrer"
                     className="rounded-lg p-1.5 text-[#334155] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition-colors"
                     title="Download"
                   >
@@ -256,6 +292,11 @@ export function StoryAttachmentsSection({
           })}
         </div>
       )}
+
+      <AttachmentPreviewModal
+        attachment={previewAttachment}
+        onClose={() => setPreviewAttachment(null)}
+      />
     </div>
   );
 }

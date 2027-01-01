@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DevStickerAvatar } from "@/components/ui/DevStickerAvatar";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import {
   ArrowRight,
   Bug,
@@ -268,7 +269,7 @@ function getStatusMeta(status: string, kind?: string) {
   if (kind === "bug" || s === "blocked") {
     return {
       stroke: "#F43F5E",
-      edgeClass: "reqly-flow-edge-blocked",
+      edgeClass: "",
       badgeClass: "bg-rose-500/15 text-rose-500 border-rose-500/35",
       dotClass: "bg-rose-500",
       label: s === "blocked" ? "Blocked" : "Bug",
@@ -1480,7 +1481,7 @@ export function ProjectFlowMap({
             kind: edge.kind,
             path: computeEdgePath(edge, a, b),
             stroke: meta.stroke,
-            dashed: edge.kind === "bug_link" || normalizeFlowStatus(edge.status) === "blocked",
+            dashed: false,
           };
         })
         .filter((item): item is NonNullable<typeof item> => item !== null);
@@ -1557,18 +1558,17 @@ export function ProjectFlowMap({
                 {fixedProjectName ?? flowData?.project.name ?? "Project Flow"}
               </span>
             ) : (
-              <select
+              <SearchableSelect
                 value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                aria-label="Select project for flow map"
-                className="h-8 rounded-lg border border-[#2E2722] bg-[#0B0907] px-2.5 text-xs font-semibold text-stone-100 focus:border-[#F97316] focus:outline-none cursor-pointer"
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSelectedProjectId(val)}
+                options={projects.map((p) => ({ value: p.id, label: p.name }))}
+                placeholder="Select project"
+                searchPlaceholder="Search projects..."
+                ariaLabel="Select project for flow map"
+                size="sm"
+                searchable={projects.length > 5}
+                menuWidthClass="min-w-[200px]"
+              />
             )}
           </div>
 
@@ -1971,9 +1971,6 @@ export function ProjectFlowMap({
                     !(activeHighlightSet.has(edge.from) && activeHighlightSet.has(edge.to));
                   const norm = normalizeFlowStatus(edge.status);
                   const isBugLink = edge.kind === "bug_link";
-                  const isBugLinkActive =
-                    isBugLink &&
-                    (norm === "in_progress" || norm === "blocked" || norm === "qa_review");
                   // Running timer flows upward: person -> task -> story -> module (epic)
                   const timerStage =
                     a.type === "task" && a.timerOn && b.type === "person"
@@ -1991,17 +1988,15 @@ export function ProjectFlowMap({
                         ? "#F97316"
                         : meta.stroke;
                   const edgeClass = isBugLink
-                    ? isBugLinkActive
-                      ? "reqly-flow-edge-blocked"
-                      : ""
+                    ? ""
                     : isTimerFlow
                       ? "reqly-flow-edge-active-reverse"
                       : norm === "in_progress"
                         ? ""
                         : meta.edgeClass;
                   const showParticle = isBugLink
-                    ? isBugLinkActive
-                    : isTimerFlow || norm === "blocked" || norm === "qa_review";
+                    ? false
+                    : isTimerFlow || norm === "qa_review";
                   const dur =
                     norm === "blocked"
                       ? "1.8s"

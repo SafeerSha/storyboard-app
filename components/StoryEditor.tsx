@@ -32,6 +32,7 @@ import { TaskDetailDrawer } from "@/components/tasks/TaskDetailDrawer";
 import type { Task } from "@/lib/types/task";
 import { AiAgentPromptModal } from "@/components/stories/AiAgentPromptModal";
 import { StoryAttachmentsSection } from "@/components/stories/StoryAttachmentsSection";
+import { HistoryTimeline } from "@/components/audit/HistoryTimeline";
 import {
   STORY_TYPE_CONFIG,
   cleanStoryDescription,
@@ -1314,6 +1315,17 @@ export function StoryEditor({
               />
             )}
 
+            {/* Story History & Audit */}
+            {storyId && (
+              <HistoryTimeline
+                entityType="story"
+                entityId={storyId}
+                refreshKey={(story as { updated_at?: string }).updated_at || story.status}
+                collapsible
+                defaultOpen={false}
+              />
+            )}
+
           </div>
         </div>
       ) : (
@@ -1818,6 +1830,17 @@ export function StoryEditor({
             <StoryAttachmentsSection
               storyId={storyId}
               readOnly={isReadOnly}
+            />
+          )}
+
+          {/* Story History & Audit */}
+          {storyId && (
+            <HistoryTimeline
+              entityType="story"
+              entityId={storyId}
+              refreshKey={(story as { updated_at?: string }).updated_at || story.status}
+              collapsible
+              defaultOpen={false}
             />
           )}
 

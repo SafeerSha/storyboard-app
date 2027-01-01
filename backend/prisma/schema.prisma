@@ -204,6 +204,7 @@ model AuditLog {
 
   @@index([action], map: "idx_audit_logs_action")
   @@index([createdAt], map: "idx_audit_logs_created_at")
+  @@index([targetType, targetId, createdAt(sort: Desc)], map: "idx_audit_logs_target_created")
   @@map("audit_logs")
 }
 

@@ -7,6 +7,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  History,
   MessageSquare,
   Paperclip,
   User,
@@ -16,6 +17,7 @@ import {
   Send,
   Upload,
   Download,
+  Eye,
   ExternalLink,
   AlertCircle,
   FileText,
@@ -39,6 +41,11 @@ import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import {
+  AttachmentPreviewModal,
+  type PreviewableAttachment,
+} from "@/components/attachments/AttachmentPreviewModal";
+import { HistoryTimeline } from "@/components/audit/HistoryTimeline";
 import { toast } from "@/lib/toast";
 import { normalizeAssigneesResponse, normalizeStoryOptionsResponse } from "@/lib/normalize";
 import type {
@@ -76,16 +83,22 @@ export function TaskDetailDrawer({
 }: TaskDetailDrawerProps) {
   const [task, setTask] = useState<Task | null>(null);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<"notes" | "attachments">("notes");
+  const [activeTab, setActiveTab] = useState<"notes" | "attachments" | "history">("notes");
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
 
   // Notes state
   const [notes, setNotes] = useState<TaskNote[]>([]);
   const [newNoteContent, setNewNoteContent] = useState("");
   const [submittingNote, setSubmittingNote] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteContent, setEditingNoteContent] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
 
   // Attachments state
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [previewAttachment, setPreviewAttachment] =
+    useState<PreviewableAttachment | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Re-assign / Story linking state
@@ -228,6 +241,7 @@ export function TaskDetailDrawer({
       if (!res.ok) throw new Error(data.error);
 
       setTask((prev) => (prev ? { ...prev, status: newStatus } : null));
+      setHistoryRefreshKey((k) => k + 1);
       onTaskUpdated(data.task ?? data);
       toast.success(`Task status moved to ${getTaskStatusLabel(newStatus)}`);
     } catch (err: any) {
@@ -256,6 +270,7 @@ export function TaskDetailDrawer({
       if (!res.ok) throw new Error(data.error);
 
       setTask((prev) => (prev ? { ...prev, ...payload } : null));
+      setHistoryRefreshKey((k) => k + 1);
       onTaskUpdated(data.task);
       toast.success(
         selected
@@ -308,19 +323,83 @@ export function TaskDetailDrawer({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: newNoteContent.trim() }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data?.message)
+          ? data.message.join(", ")
+          : data?.error || data?.message || "Failed to add note";
+        throw new Error(msg);
+      }
 
-      setNotes((prev) => [...prev, data.note]);
+      const createdNote: TaskNote | null =
+        data?.note ?? (data?.id ? (data as TaskNote) : null);
+      if (createdNote) {
+        setNotes((prev) => [...prev, createdNote]);
+      }
       setNewNoteContent("");
       setTask((prev) =>
         prev ? { ...prev, notes_count: (prev.notes_count || 0) + 1 } : null
       );
+      setHistoryRefreshKey((k) => k + 1);
       toast.success("Note added");
     } catch (err: any) {
       toast.error(err.message || "Failed to add note");
     } finally {
       setSubmittingNote(false);
+    }
+  };
+
+  const handleStartEditNote = (note: TaskNote) => {
+    setEditingNoteId(note.id);
+    setEditingNoteContent(note.content || "");
+  };
+
+  const handleCancelEditNote = () => {
+    setEditingNoteId(null);
+    setEditingNoteContent("");
+  };
+
+  const handleSaveEditNote = async (noteId: string) => {
+    if (!task) return;
+    const trimmed = editingNoteContent.trim();
+    if (!trimmed) {
+      toast.error("Note content cannot be empty");
+      return;
+    }
+
+    setSavingNote(true);
+    try {
+      const res = await fetch(
+        `/api/tasks/${encodeURIComponent(task.id)}/notes/${encodeURIComponent(noteId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: trimmed }),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = Array.isArray(data?.message)
+          ? data.message.join(", ")
+          : data?.error || data?.message || "Failed to update note";
+        throw new Error(msg);
+      }
+
+      const updated: TaskNote | null =
+        data?.note ?? (data?.id ? (data as TaskNote) : null);
+      if (updated) {
+        setNotes((prev) =>
+          prev.map((n) => (n.id === noteId ? { ...n, ...updated } : n))
+        );
+      }
+      setEditingNoteId(null);
+      setEditingNoteContent("");
+      setHistoryRefreshKey((k) => k + 1);
+      toast.success("Note updated");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update note");
+    } finally {
+      setSavingNote(false);
     }
   };
 
@@ -439,6 +518,7 @@ export function TaskDetailDrawer({
       }
       const nextTask: Task = data.task ?? { ...task, ...payload };
       setTask((prev) => (prev ? { ...prev, ...nextTask } : nextTask));
+      setHistoryRefreshKey((k) => k + 1);
       onTaskUpdated(nextTask);
       setIsEditing(false);
       toast.success("Task updated successfully");
@@ -916,6 +996,24 @@ export function TaskDetailDrawer({
                     <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#F97316]" />
                   )}
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("history")}
+                  className={`pb-2 text-xs font-bold transition-colors relative ${
+                    activeTab === "history"
+                      ? "text-[#C2410C]"
+                      : "text-[#334155] hover:text-[#0F172A]"
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5">
+                    <History size={14} />
+                    History
+                  </span>
+                  {activeTab === "history" && (
+                    <span className="absolute bottom-0 inset-x-0 h-0.5 bg-[#F97316]" />
+                  )}
+                </button>
               </div>
 
               {/* Tab: Notes */}
@@ -924,34 +1022,96 @@ export function TaskDetailDrawer({
                   {/* Notes Timeline */}
                   <div className="space-y-3">
                     {notes.length > 0 ? (
-                      notes.map((note) => (
-                        <div
-                          key={note.id}
-                          className="rounded-xl border border-[rgba(15,23,42,0.06)] bg-[#F8F9FB] p-3.5"
-                        >
-                          <div className="flex items-center justify-between mb-1 text-[11px]">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-[#0F172A]">
-                                {note.author_name}
-                              </span>
-                              <span className="rounded bg-zinc-200/70 px-1.5 py-0.2 text-[9px] font-semibold text-zinc-700 capitalize">
-                                {note.author_type}
-                              </span>
+                      notes.map((note) => {
+                        const isEditingNote = editingNoteId === note.id;
+                        const updatedAt = (note as TaskNote & { updated_at?: string }).updated_at;
+                        const wasEdited =
+                          updatedAt &&
+                          note.created_at &&
+                          new Date(updatedAt).getTime() - new Date(note.created_at).getTime() > 2000;
+                        return (
+                          <div
+                            key={note.id}
+                            className="rounded-xl border border-[rgba(15,23,42,0.06)] bg-[#F8F9FB] p-3.5"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1 text-[11px]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-semibold text-[#0F172A] truncate">
+                                  {note.author_name}
+                                </span>
+                                <span className="rounded bg-zinc-200/70 px-1.5 py-0.2 text-[9px] font-semibold text-zinc-700 capitalize shrink-0">
+                                  {note.author_type}
+                                </span>
+                                {wasEdited && (
+                                  <span className="text-[10px] text-[#64748B] italic shrink-0">
+                                    (edited)
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[#64748B]">
+                                  {new Date(note.created_at).toLocaleString([], {
+                                    month: "short",
+                                    day: "numeric",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </span>
+                                {!isEditingNote && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEditNote(note)}
+                                    className="rounded p-1 text-[#64748B] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition-colors cursor-pointer"
+                                    title="Edit note"
+                                    aria-label="Edit note"
+                                  >
+                                    <Edit2 size={12} />
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                            <span className="text-[#64748B]">
-                              {new Date(note.created_at).toLocaleString([], {
-                                month: "short",
-                                day: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </span>
+                            {isEditingNote ? (
+                              <div className="space-y-2 mt-2">
+                                <textarea
+                                  value={editingNoteContent}
+                                  onChange={(e) => setEditingNoteContent(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Escape") handleCancelEditNote();
+                                  }}
+                                  rows={3}
+                                  autoFocus
+                                  className="w-full rounded-lg border border-[#F97316]/60 bg-white p-2.5 text-xs text-[#0F172A] focus:border-[#F97316] focus:outline-none focus:ring-2 focus:ring-[#F97316]/20 resize-y"
+                                />
+                                <div className="flex items-center justify-end gap-2">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={savingNote}
+                                    onClick={handleCancelEditNote}
+                                  >
+                                    Cancel
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="primary"
+                                    size="sm"
+                                    isLoading={savingNote}
+                                    disabled={!editingNoteContent.trim()}
+                                    onClick={() => handleSaveEditNote(note.id)}
+                                  >
+                                    Save
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-xs text-[#0F172A] whitespace-pre-wrap leading-relaxed">
+                                {note.content}
+                              </p>
+                            )}
                           </div>
-                          <p className="text-xs text-[#0F172A] whitespace-pre-wrap leading-relaxed">
-                            {note.content}
-                          </p>
-                        </div>
-                      ))
+                        );
+                      })
                     ) : (
                       <p className="text-xs text-[#64748B] text-center py-6 border border-dashed rounded-xl">
                         No notes yet. Add updates or comments below.
@@ -1019,47 +1179,78 @@ export function TaskDetailDrawer({
                   {/* Attachments List */}
                   <div className="space-y-2">
                     {attachments.length > 0 ? (
-                      attachments.map((att) => (
-                        <div
-                          key={att.id}
-                          className="flex items-center justify-between p-3 rounded-xl border border-[rgba(15,23,42,0.08)] bg-white hover:border-[#F97316]/30 transition-colors"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="h-8 w-8 rounded-lg bg-zinc-100 grid place-items-center shrink-0">
-                              {getFileIcon(att.file_type)}
+                      attachments.map((att) => {
+                        const openPreview = () =>
+                          setPreviewAttachment({
+                            name: att.name,
+                            url: att.file_url,
+                            fileType: att.file_type,
+                            fileSize: att.file_size,
+                            uploadedByName: att.uploaded_by_name,
+                          });
+                        return (
+                          <div
+                            key={att.id}
+                            onClick={openPreview}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openPreview();
+                              }
+                            }}
+                            title="Click to view in app"
+                            className="flex items-center justify-between p-3 rounded-xl border border-[rgba(15,23,42,0.08)] bg-white hover:border-[#F97316]/40 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="h-8 w-8 rounded-lg bg-zinc-100 grid place-items-center shrink-0">
+                                {getFileIcon(att.file_type)}
+                              </div>
+                              <div className="flex flex-col min-w-0">
+                                <span className="text-xs font-semibold text-[#0F172A] truncate">
+                                  {att.name}
+                                </span>
+                                <span className="text-[10px] text-[#64748B]">
+                                  {formatFileSize(att.file_size)} • Uploaded by {att.uploaded_by_name || "Member"}
+                                </span>
+                              </div>
                             </div>
-                            <div className="flex flex-col min-w-0">
-                              <span className="text-xs font-semibold text-[#0F172A] truncate">
-                                {att.name}
-                              </span>
-                              <span className="text-[10px] text-[#64748B]">
-                                {formatFileSize(att.file_size)} • Uploaded by {att.uploaded_by_name || "Member"}
-                              </span>
-                            </div>
-                          </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <a
-                              href={att.file_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              download={att.name}
-                              className="rounded-lg p-1.5 text-[#334155] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition-colors"
-                              title="Download"
+                            <div
+                              className="flex items-center gap-1.5 shrink-0"
+                              onClick={(e) => e.stopPropagation()}
                             >
-                              <Download size={14} />
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteAttachment(att.id)}
-                              className="rounded-lg p-1.5 text-[#334155] hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                              title="Delete Attachment"
-                            >
-                              <Trash2 size={14} />
-                            </button>
+                              <button
+                                type="button"
+                                onClick={openPreview}
+                                className="rounded-lg p-1.5 text-[#334155] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition-colors cursor-pointer"
+                                title="View in app"
+                                aria-label="View attachment"
+                              >
+                                <Eye size={14} />
+                              </button>
+                              <a
+                                href={att.file_url}
+                                download={att.name}
+                                rel="noopener noreferrer"
+                                className="rounded-lg p-1.5 text-[#334155] hover:text-[#C2410C] hover:bg-[rgba(249,115,22,0.08)] transition-colors"
+                                title="Download"
+                              >
+                                <Download size={14} />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAttachment(att.id)}
+                                className="rounded-lg p-1.5 text-[#334155] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                title="Delete Attachment"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))
+                        );
+                      })
                     ) : (
                       <p className="text-xs text-[#64748B] text-center py-6 border border-dashed rounded-xl">
                         No attachments uploaded yet.
@@ -1067,6 +1258,15 @@ export function TaskDetailDrawer({
                     )}
                   </div>
                 </div>
+              )}
+
+              {/* Tab: History */}
+              {activeTab === "history" && (
+                <HistoryTimeline
+                  entityType="task"
+                  entityId={task.id}
+                  refreshKey={historyRefreshKey}
+                />
               )}
             </div>
           </div>
@@ -1116,6 +1316,12 @@ export function TaskDetailDrawer({
         confirmLabel="Delete Task"
         variant="danger"
         isLoading={deleting}
+      />
+
+      {/* In-App Attachment Preview Modal */}
+      <AttachmentPreviewModal
+        attachment={previewAttachment}
+        onClose={() => setPreviewAttachment(null)}
       />
     </>
   );

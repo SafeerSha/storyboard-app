@@ -273,6 +273,12 @@ export class CreateTaskNoteDto {
   content!: string;
 }
 
+export class UpdateTaskNoteDto {
+  @IsString()
+  @MaxLength(5000)
+  content!: string;
+}
+
 export class CreateTaskAttachmentDto {
   @IsOptional()
   @IsString()
